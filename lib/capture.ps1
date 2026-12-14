@@ -145,6 +145,8 @@ try {
     $stat = (& git diff --cached --stat=100) -replace '^\s+', '' -join "`n"
     Invoke-Native git commit --quiet -m "Capture $Machine, $today" -m $stat
     Invoke-Native git push --quiet --set-upstream origin HEAD
+    # Describe the whole pull request, which may hold earlier captures too.
+    $stat = (& git diff --stat=100 origin/main...HEAD) -replace '^\s+', '' -join "`n"
 
     $body = @("Captured from **$Machine** by ``kitroll capture`` on $today.", '', '```', $stat, '```')
     if ($notes.Count) { $body += @('', '### Worth a look', '') + @($notes | ForEach-Object { "- $_" }) }

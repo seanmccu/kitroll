@@ -242,6 +242,8 @@ gitleaks git --pre-commit --staged --redact --no-banner ||
 stat=$(git diff --cached --stat=100 | sed 's/^ *//')
 git commit --quiet -m "Capture $MACHINE, $today" -m "$stat"
 git push --quiet --set-upstream origin HEAD
+# Describe the whole pull request, which may hold earlier captures too.
+stat=$(git diff --stat=100 origin/main...HEAD | sed 's/^ *//')
 
 {
   echo "Captured from **$MACHINE** by \`kitroll capture\` on $today."
