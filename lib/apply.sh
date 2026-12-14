@@ -70,9 +70,13 @@ if wants apps; then
   done | awk '$1 != "off" { $1 = ""; sub(/^ +/, ""); print }' | sort -u > "$work/want-extensions" || true
   if [[ -s $work/want-extensions ]]; then
     safari_extensions | cut -f1 > "$work/installed-extensions"
-    plist safari-extensions 2>/dev/null | awk -F'\t' '$2 == "on" { print $1 }' > "$work/on-extensions" || true
+    known=1
+    plist safari-extensions > "$work/states" 2>/dev/null || known=0
+    awk -F'\t' '$2 == "on" { print $1 }' "$work/states" > "$work/on-extensions"
     : > "$work/todo"
     while read -r id app; do
+      app=${app#(}
+      app=${app%)}
       if ! grep -qxF -- "$id" "$work/installed-extensions"; then
         echo "  $app: install the app first, then turn on $id" >> "$work/todo"
       elif ! grep -qxF -- "$id" "$work/on-extensions"; then
@@ -82,6 +86,7 @@ if wants apps; then
     if [[ -s $work/todo ]]; then
       echo "Turn these on in Safari > Settings > Extensions (only you can):"
       cat "$work/todo"
+      if ((!known)); then echo "  (Some may be on already: to let kitroll check, $(full_disk_access).)"; fi
     fi
   fi
 fi
