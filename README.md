@@ -22,6 +22,8 @@ shared/files/          files for every machine, laid out as in the home folder
 macos/                 every Mac
   Brewfile             apps (Homebrew and the App Store)
   settings.conf        settings (`defaults` keys)
+  settings/            the values of settings that are lists or dictionaries
+  dock.txt             the apps in the Dock, if you track them
   files/
 windows/               every Windows PC
   winget.txt           apps (winget)
@@ -31,6 +33,7 @@ machines/<name>/       one machine, only where it differs
   machine.conf         which system it runs
   Brewfile or winget.txt
   other-apps.txt       apps installed by hand, which kitroll can't install
+  safari-extensions.txt  Safari extensions, and which are turned on
   settings.conf
   files/
 kitroll.conf           marks the folder as a settings repo
@@ -39,7 +42,8 @@ kitroll.conf           marks the folder as a settings repo
 **capture** records, on a new branch, then opens a pull request:
 
 - **Apps.** Everything installed, less what the shared list already has, into the machine's
-  `Brewfile` or `winget.txt`. Apps installed by hand go into `other-apps.txt`.
+  `Brewfile` or `winget.txt`. Apps installed by hand go into `other-apps.txt`, and on a Mac,
+  Safari extensions into `safari-extensions.txt`.
 - **Settings.** The current value of each setting in a `settings.conf`, in the file it's in.
   Capture doesn't discover new settings: you choose them with `kitroll track`.
 - **Files.** The current copy of each tracked file, in the layer it's in.
@@ -50,11 +54,13 @@ The pull request lists what needs a look, such as a shared app this machine does
 
 **apply** installs missing apps (never upgrading or removing any), writes the settings that
 differ, and copies the files that differ into the home folder, keeping each file it replaces in
-`~/.kitroll-backup/`. `--dry-run` shows what it would change. It's safe to run again.
+`~/.kitroll-backup/`. It ends the apps part with the Safari extensions to turn on: Safari lets
+only you do that. `--dry-run` shows what it would change. It's safe to run again.
 
 ## Install
 
-**Mac**: needs Homebrew, then `brew install gh gitleaks mas` (git and jq come with macOS).
+**Mac**: needs the command line tools (`xcode-select --install`, for git and python3) and
+Homebrew, then `brew install gh gitleaks mas`. jq comes with macOS.
 
 ```
 git clone https://github.com/seanmccu/kitroll ~/git/kitroll
@@ -104,8 +110,42 @@ kitroll track setting com.apple.dock autohide --to macos
 machine (files only). On Windows, add files under `files/` and registry values to
 `settings.conf` by hand.
 
-A setting is a `bool`, `int`, `float` or `string` (on Windows, a `dword`, `qword`, `string` or
-`expandstring` under HKCU). Lists and dictionaries, such as the apps in the Dock, aren't tracked.
+On a Mac, a setting can be:
+
+- **A value**: `bool`, `int`, `float` or `string`, written in `settings.conf` as
+  `autohide = bool true`.
+- **A list or dictionary**, such as Finder's view options or keyboard shortcuts: `settings.conf`
+  says `FK_DefaultIconViewSettings = plist`, and the value is an XML file under `settings/`.
+- **Kept for each Mac separately**, such as which icons the menu bar shows. macOS keeps these
+  apart (`defaults -currentHost`); track them with `--current-host`, and `settings.conf` puts
+  them under `[currentHost DOMAIN]`.
+- **The apps in the Dock**: `kitroll track dock` keeps them in `dock.txt`, a path a line, so a
+  Dock can be set up on a Mac where the apps sit in the same places. The Dock's own setting holds
+  data that only works on the Mac it came from.
+
+On Windows, a setting is a `dword`, `qword`, `string` or `expandstring` under HKCU.
+
+### Protected apps, such as Safari
+
+macOS keeps the settings of sandboxed apps such as Safari, Mail and Notes where other apps can't
+read them. kitroll can track them only if the app you run it in (Terminal, iTerm, your editor)
+has **Full Disk Access**, in System Settings > Privacy & Security. Weigh that first: anything you
+run in that app can then read your mail, messages and other apps' data. Without it, kitroll says
+which settings it skipped and why, and `watch-settings` doesn't watch those apps.
+
+Safari extensions are listed either way, from the apps that provide them. Whether each one is
+turned on is in Safari's protected folder, so without Full Disk Access the list marks them `?`.
+Safari lets only you turn an extension on, so `apply` prints a list to do by hand. If you turn on
+"Share across devices" in Safari's Extensions settings, iCloud keeps your Macs in step instead.
+
+### What kitroll can't capture
+
+- Privacy permissions (camera, microphone, screen recording, Accessibility), login items,
+  FileVault, Touch ID and your Apple Account: macOS lets only you, or a device management
+  server, change them.
+- Finder's sidebar and a folder's own view settings (kept in that folder's hidden `.DS_Store`).
+- Settings an app keeps somewhere other than `defaults`, such as in its own database.
+- Safari's bookmarks, tabs, history and profiles: iCloud already syncs them.
 
 ## Secrets
 
@@ -128,5 +168,5 @@ whoever can change it decides what runs on your machines.
 
 ```
 shellcheck bin/kitroll lib/*.sh tests/*.sh
-tests/smoke.sh      # runs every macOS command on a throwaway repo and home folder
+tests/smoke.sh      # runs every macOS command on a throwaway repo, home folder and settings domain
 ```

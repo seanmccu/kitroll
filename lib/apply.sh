@@ -12,7 +12,8 @@ Sets this Mac up from your settings repo, each layer in turn (shared, macos, the
 specific winning):
   apps       installs what macos/Brewfile and machines/NAME/Brewfile list (never upgrades or
              removes anything)
-  settings   writes each setting in macos/settings.conf and machines/NAME/settings.conf
+  settings   writes each setting in macos/settings.conf and machines/NAME/settings.conf, and
+             the Dock's apps if a dock.txt tracks them
   files      copies each file under shared/files, macos/files and machines/NAME/files into the
              home folder; a file it replaces is kept in ~/.kitroll-backup first
 
@@ -62,13 +63,51 @@ if wants apps; then
     echo "Install these by hand (machines/$MACHINE/other-apps.txt):"
     grep -v -e '^#' -e '^$' "$MACHINE_DIR/other-apps.txt" | sed 's/^/  /'
   fi
+
+  # Safari extensions to turn on: those marked on or ? in any layer, less those already on.
+  layers | while IFS= read -r layer; do
+    [[ -f $layer/safari-extensions.txt ]] && grep -v -e '^#' -e '^[[:space:]]*$' "$layer/safari-extensions.txt"
+  done | awk '$1 != "off" { $1 = ""; sub(/^ +/, ""); print }' | sort -u > "$work/want-extensions" || true
+  if [[ -s $work/want-extensions ]]; then
+    safari_extensions | cut -f1 > "$work/installed-extensions"
+    plist safari-extensions 2>/dev/null | awk -F'\t' '$2 == "on" { print $1 }' > "$work/on-extensions" || true
+    : > "$work/todo"
+    while read -r id app; do
+      if ! grep -qxF -- "$id" "$work/installed-extensions"; then
+        echo "  $app: install the app first, then turn on $id" >> "$work/todo"
+      elif ! grep -qxF -- "$id" "$work/on-extensions"; then
+        echo "  $app ($id)" >> "$work/todo"
+      fi
+    done < "$work/want-extensions"
+    if [[ -s $work/todo ]]; then
+      echo "Turn these on in Safari > Settings > Extensions (only you can):"
+      cat "$work/todo"
+    fi
+  fi
 fi
 
 if wants settings; then
   echo "== Settings"
-  changed=0
-  while IFS=$'\t' read -r domain key type value; do
+  changed=0 skipped=0
+  while IFS=$'\t' read -r domain key type layer value; do
+    if blocked "$domain"; then
+      echo "[$domain] $key: skipped, macOS won't let kitroll read or write it"
+      skipped=1
+      continue
+    fi
     now=$(setting_now "$domain" "$key")
+    if [[ $type == plist ]]; then
+      wanted=$(plist_file "$layer" "$domain" "$key")
+      [[ -f $wanted ]] || die "${wanted#"$REPO"/} is missing: run kitroll capture on a Mac that has [$domain] $key"
+      if [[ ${now%%$'\t'*} == plist ]] && setting_plist "$domain" "$key" > "$work/now.plist" &&
+        cmp -s "$work/now.plist" "$wanted"; then
+        continue
+      fi
+      printf '[%s] %s: set to %s\n' "$domain" "$key" "${wanted#"$REPO"/}"
+      changed=1
+      ((dry)) || setting_write "$domain" "$key" plist '' "$wanted"
+      continue
+    fi
     [[ $now == "$type"$'\t'"$value" ]] && continue
     printf '[%s] %s: %s -> %s %s\n' "$domain" "$key" "${now:-unset}" "$type" "$value" | tr '\t' ' '
     changed=1
@@ -76,12 +115,25 @@ if wants settings; then
   # In order, so a machine's own line wins.
   done < <({ settings_list "$REPO/macos/settings.conf"; settings_list "$MACHINE_DIR/settings.conf"; } | awk -F'\t' '{ last[$1 FS $2] = $0; order[NR] = $1 FS $2 }
     END { for (i = 1; i <= NR; i++) if (!(order[i] in done)) { done[order[i]]; print last[order[i]] } }')
+
+  dock=$(dock_file)
+  if [[ -n $dock ]]; then
+    grep -v -e '^#' -e '^[[:space:]]*$' "$dock" > "$work/dock-wanted" || true
+    dock_now > "$work/dock-now"
+    if ! cmp -s "$work/dock-wanted" "$work/dock-now"; then
+      echo "The Dock's apps: set to ${dock#"$REPO"/}"
+      changed=1
+      ((dry)) || defaults write com.apple.dock persistent-apps "$(plist dock-array "$dock")"
+    fi
+  fi
+
   if ((!changed)); then
     echo "Every setting already matches."
   elif ((!dry)); then
-    killall Dock Finder SystemUIServer 2>/dev/null || true
+    killall Dock Finder SystemUIServer ControlCenter 2>/dev/null || true
     echo "Some settings take effect only after you sign out and back in."
   fi
+  if ((skipped)); then echo "To set the ones skipped, $(full_disk_access)."; fi
 fi
 
 if wants files; then

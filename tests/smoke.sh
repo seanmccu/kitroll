@@ -6,7 +6,7 @@ set -euo pipefail
 kitroll=$(cd "$(dirname "$0")/.." && pwd)/bin/kitroll
 tmp=$(mktemp -d)
 domain=dev.kitroll.smoke.$$
-trap 'rm -rf "$tmp"; defaults delete "$domain" >/dev/null 2>&1 || true' EXIT
+trap 'rm -rf "$tmp"; defaults delete "$domain" >/dev/null 2>&1 || true; defaults -currentHost delete "$domain" >/dev/null 2>&1 || true' EXIT
 fails=0
 
 check() {
@@ -22,6 +22,8 @@ echo key > "$tmp/home/.ssh/id_ed25519"
 defaults write "$domain" flag -bool true
 defaults write "$domain" size -int 45
 defaults write "$domain" 'Spaced Key' -string 'Clear Dark'
+defaults write "$domain" view -dict iconSize 64 arrangeBy name
+defaults -currentHost write "$domain" hostflag -bool true
 
 "$kitroll" init "$tmp/repo" >/dev/null
 check "init makes the layout" test -f "$tmp/repo/kitroll.conf" -a -f "$tmp/repo/.gitignore" -a -f "$tmp/repo/macos/Brewfile"
@@ -69,6 +71,65 @@ check "a machine's file wins over a shared one" grep -qx four "$tmp/home/.config
 
 check "a folder that isn't a settings repo is refused" bash -c "! (cd '$tmp' && '$kitroll' apply --only files --machine test-mac) 2>/dev/null"
 check "--repo finds the settings repo from anywhere" bash -c "cd / && HOME='$tmp/home' '$kitroll' --repo '$tmp/repo' apply --only files --machine test-mac --dry-run >/dev/null"
+
+# --- per-Mac settings, lists and dictionaries ------------------------------------------------
+
+k track setting --current-host "$domain" hostflag >/dev/null
+k track setting "$domain" view --to macos >/dev/null
+view=$tmp/repo/macos/settings/$domain/view.plist
+check "track writes a per-Mac setting under currentHost" bash -c "grep -A1 -x '\\[currentHost $domain\\]' '$tmp/repo/machines/test-mac/settings.conf' | grep -qx 'hostflag = bool true'"
+check "track writes a dictionary as plist" grep -qx 'view = plist' "$tmp/repo/macos/settings.conf"
+check "track keeps a dictionary's value in its own file" grep -q '<string>64</string>' "$view"
+
+defaults -currentHost write "$domain" hostflag -bool false
+defaults write "$domain" view -dict iconSize 48 arrangeBy name
+k capture --only settings --no-pr >/dev/null
+check "capture updates a per-Mac setting" grep -qx 'hostflag = bool false' "$tmp/repo/machines/test-mac/settings.conf"
+check "capture updates a dictionary" grep -q '<string>48</string>' "$view"
+
+defaults -currentHost write "$domain" hostflag -bool true
+defaults write "$domain" view -dict iconSize 16
+k apply --only settings >/dev/null
+check "apply writes a per-Mac setting" test "$(defaults -currentHost read "$domain" hostflag)" = 0
+check "apply writes a dictionary" bash -c "defaults read '$domain' view | grep -q 'iconSize = 48'"
+check "apply again finds no setting to change" bash -c "(cd '$tmp/repo' && '$kitroll' apply --only settings --machine test-mac) | grep -q 'already matches'"
+
+# --- the Dock, watch-settings and protected apps, without touching the real ones ----------------
+
+plistpy=$(dirname "$kitroll")/../lib/plist.py
+python3 - "$tmp/dock.plist" <<'EOF'
+import plistlib, sys
+tile = lambda url: {"tile-type": "file-tile", "tile-data": {"book": b"x", "file-data": {"_CFURLString": url, "_CFURLStringType": 15}}}
+dock = {"persistent-apps": [tile("file:///System/Applications/Mail.app/"), {"tile-type": "spacer-tile", "tile-data": {}},
+                            tile("file:///System/Applications/App%20Store.app/")]}
+plistlib.dump(dock, open(sys.argv[1], "wb"))
+EOF
+/usr/bin/python3 -I "$plistpy" dock-list < "$tmp/dock.plist" > "$tmp/dock.txt"
+check "the Dock's apps read as paths" test "$(tr '\n' '|' < "$tmp/dock.txt")" = '/System/Applications/Mail.app|spacer|/System/Applications/App Store.app|'
+echo '/Applications/Not Installed.app' >> "$tmp/dock.txt"
+/usr/bin/python3 -I "$plistpy" dock-array "$tmp/dock.txt" > "$tmp/dock-array.xml" 2>/dev/null
+check "the Dock list writes back, without apps that aren't installed" bash -c "grep -c '<string>file-tile</string>' '$tmp/dock-array.xml' | grep -qx 2 && grep -q 'App%20Store.app/' '$tmp/dock-array.xml' && ! grep -q 'Not' '$tmp/dock-array.xml'"
+
+mkdir -p "$tmp/before/currentHost" "$tmp/after/currentHost"
+python3 - "$tmp" <<'EOF'
+import plistlib, sys
+t = sys.argv[1]
+plistlib.dump({"autohide": False, "lastShowTime": 1}, open(f"{t}/before/com.example.dock.plist", "wb"))
+plistlib.dump({"autohide": True, "lastShowTime": 2, "panes": {"a": 1}}, open(f"{t}/after/com.example.dock.plist", "wb"))
+plistlib.dump({"Battery": 2}, open(f"{t}/after/currentHost/com.example.cc.plist", "wb"))
+EOF
+/usr/bin/python3 -I "$plistpy" watch "$tmp/before" "$tmp/after" > "$tmp/watch.txt"
+check "watch-settings suggests a changed setting" grep -q '^kitroll track setting com.example.dock autohide ' "$tmp/watch.txt"
+check "watch-settings suggests a changed dictionary" grep -q '^kitroll track setting com.example.dock panes ' "$tmp/watch.txt"
+check "watch-settings suggests a per-Mac setting" grep -q '^kitroll track setting --current-host com.example.cc Battery ' "$tmp/watch.txt"
+check "watch-settings skips noise" bash -c "! grep -q lastShowTime '$tmp/watch.txt'"
+
+# shellcheck source=lib/common.sh
+if (source "$(dirname "$kitroll")/../lib/common.sh" && blocked com.apple.Safari); then
+  check "a protected app's setting is refused with a way out" bash -c "(cd '$tmp/repo' && '$kitroll' track setting com.apple.Safari ShowFullURLInSmartSearchField --machine test-mac) 2>&1 | grep -q 'Full Disk Access'"
+else
+  echo "skip  a protected app's setting is refused (this Mac can read Safari's settings)"
+fi
 
 if ((fails)); then echo "$fails failed"; exit 1; fi
 echo "All passed."

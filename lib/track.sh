@@ -7,9 +7,15 @@ source "$(dirname "$0")/common.sh"
 usage() {
   cat <<'EOF'
 Usage: kitroll track file PATH [--to shared|macos|machine] [--machine NAME]
-       kitroll track setting DOMAIN KEY [--to macos|machine] [--machine NAME]
+       kitroll track setting [--current-host] DOMAIN KEY [--to macos|machine] [--machine NAME]
+       kitroll track dock [--to macos|machine] [--machine NAME]
 
-Adds a file in your home folder, or a `defaults` setting, to your settings repo with its value on this Mac.
+Adds to your settings repo, with its value on this Mac:
+  file      a file in your home folder
+  setting   a `defaults` setting; --current-host for one macOS keeps for each Mac
+            separately (in ~/Library/Preferences/ByHost), such as menu bar items
+  dock      the apps in the Dock, in dock.txt
+
   --to machine   only this machine (the default): machines/NAME
   --to macos     every Mac: macos/
   --to shared    every machine, Mac or Windows (files only): shared/
@@ -19,12 +25,13 @@ EOF
 }
 
 what=${1:-}
-[[ $what == file || $what == setting ]] || { usage >&2; exit 2; }
+[[ $what == file || $what == setting || $what == dock ]] || { usage >&2; exit 2; }
 shift
-args=() to=machine machine=''
+args=() to=machine machine='' host=''
 while (($#)); do
   case $1 in
     --to) to=${2:?--to needs shared, macos or machine}; shift ;;
+    --current-host) host='currentHost ' ;;
     --machine) machine=${2:?--machine needs a name}; shift ;;
     -h|--help) usage; exit 0 ;;
     *) args+=("$1") ;;
@@ -37,7 +44,7 @@ use_machine "$machine"
 case $to in
   machine) layer=$MACHINE_DIR ;;
   macos) layer=$REPO/macos ;;
-  shared) [[ $what == file ]] || die "settings differ between Mac and Windows: use --to macos or --to machine"
+  shared) [[ $what == file ]] || die "Mac and Windows settings differ: use --to macos or --to machine"
           layer=$REPO/shared ;;
   *) die "--to takes shared, macos or machine, not $to" ;;
 esac
@@ -69,15 +76,33 @@ if [[ $what == file ]]; then
   exit 0
 fi
 
+if [[ $what == dock ]]; then
+  ((${#args[@]} == 0)) || { usage >&2; exit 2; }
+  current=$(dock_file)
+  [[ -z $current ]] || die "the Dock is already tracked in ${current#"$REPO"/}: move that file to change where"
+  {
+    echo "# The apps in the Dock, in order: a path a line, or spacer. kitroll capture rewrites the"
+    echo "# list below; lines starting with # stay."
+    dock_now
+  } > "$layer/dock.txt"
+  echo "Tracking the Dock's apps in ${layer#"$REPO"/}/dock.txt"
+  exit 0
+fi
+
 ((${#args[@]} == 2)) || { usage >&2; exit 2; }
-domain=${args[0]} key=${args[1]}
+domain=$host${args[0]} key=${args[1]}
+if blocked "$domain"; then die "macOS won't let kitroll read [$domain]: $(full_disk_access)"; fi
 now=$(setting_now "$domain" "$key")
-[[ -n $now ]] || die "[$domain] $key is not set on this Mac"
+[[ -n $now ]] || die "[$domain] $key is not set on this Mac${host:+ (for this Mac alone)}"
 type=${now%%$'\t'*} value=${now#*$'\t'}
-[[ $type != unsupported ]] || die "[$domain] $key is not a bool, int, float or string, so kitroll can't track it"
 file=$layer/settings.conf
 if grep -qxF -- "$domain"$'\t'"$key" < <(settings_list "$file" | cut -f1,2); then
   die "[$domain] $key is already in ${file#"$REPO"/}"
+fi
+if [[ $type == plist ]]; then
+  target=$(plist_file "$layer" "$domain" "$key")
+  mkdir -p "$(dirname "$target")"
+  setting_plist "$domain" "$key" > "$target"
 fi
 touch "$file"
 SECTION="[$domain]" LINE="$key = $type${value:+ $value}" awk '
@@ -90,4 +115,8 @@ SECTION="[$domain]" LINE="$key = $type${value:+ $value}" awk '
     if (!at) { if (NR) print ""; print ENVIRON["SECTION"]; print ENVIRON["LINE"] }
   }' "$file" > "$file.new"
 mv "$file.new" "$file"
-echo "Tracking [$domain] $key = $type $value in ${file#"$REPO"/}"
+if [[ $type == plist ]]; then
+  echo "Tracking [$domain] $key in ${file#"$REPO"/}, its value in ${target#"$REPO"/}"
+else
+  echo "Tracking [$domain] $key = $type $value in ${file#"$REPO"/}"
+fi

@@ -10,10 +10,11 @@ Usage: kitroll capture [--machine NAME] [--only apps|settings|files] [--no-pr]
 
 Records this Mac in your settings repo:
   apps       everything Homebrew and the App Store installed, in machines/NAME/Brewfile
-             (less what macos/Brewfile already lists), and apps installed by hand in
-             machines/NAME/other-apps.txt
+             (less what macos/Brewfile already lists), apps installed by hand in
+             machines/NAME/other-apps.txt, and Safari extensions in
+             machines/NAME/safari-extensions.txt
   settings   the current value of each setting in macos/settings.conf and
-             machines/NAME/settings.conf
+             machines/NAME/settings.conf, and the Dock's apps if a dock.txt tracks them
   files      the current copy of each file under shared/files, macos/files and
              machines/NAME/files
 
@@ -125,6 +126,30 @@ if wants apps; then
   else
     rm -f "$MACHINE_DIR/other-apps.txt"
   fi
+
+  safari_extensions > "$work/extensions"
+  if [[ -s $work/extensions ]]; then
+    states=$work/states
+    if plist safari-extensions > "$states" 2>/dev/null; then readable=1; else readable=0; : > "$states"; fi
+    {
+      echo "# Safari extensions on $MACHINE: on, off, or ? when kitroll couldn't read Safari's settings."
+      echo "# kitroll capture rewrites this file. kitroll apply lists the ones to turn on in"
+      echo "# Safari > Settings > Extensions, since only you can turn an extension on."
+      echo
+      while IFS=$'\t' read -r id app; do
+        state=$(awk -F'\t' -v id="$id" '$1 == id { print $2; exit }' "$states")
+        if ((readable)); then state=${state:-off}; else state='?'; fi
+        printf '%-3s  %s  (%s)\n' "$state" "$id" "$app"
+      done < "$work/extensions"
+    } > "$MACHINE_DIR/safari-extensions.txt"
+    if ((!readable)); then
+      note "Safari extensions are listed without whether each is on: $(full_disk_access)"
+    elif [[ ! -s $states ]]; then
+      note "Couldn't tell which Safari extensions are on: Safari's files weren't where kitroll looks"
+    fi
+  else
+    rm -f "$MACHINE_DIR/safari-extensions.txt"
+  fi
 fi
 
 # --- settings ----------------------------------------------------------------------------------
@@ -135,6 +160,7 @@ if wants settings; then
   # Most specific first, so a machine's own line wins over the one in macos/.
   for file in "$MACHINE_DIR/settings.conf" "$REPO/macos/settings.conf"; do
     [[ -f $file ]] || continue
+    layer=$(dirname "$file")
     domain=''
     while IFS= read -r line || [[ -n $line ]]; do
       line=${line%$'\r'}
@@ -146,20 +172,39 @@ if wants settings; then
       key=${key#"$indent"}
       if grep -qxF -- "$domain"$'\t'"$key" "$work/claimed"; then printf '%s\n' "$line"; continue; fi
       printf '%s\t%s\n' "$domain" "$key" >> "$work/claimed"
+      if blocked "$domain"; then
+        note "Can't read [$domain] $key, left as it was: $(full_disk_access)"
+        printf '%s\n' "$line"
+        continue
+      fi
       now=$(setting_now "$domain" "$key")
       if [[ -z $now ]]; then
         note "Not set here, left as it was: [$domain] $key"
         printf '%s\n' "$line"
-      elif [[ ${now%%$'\t'*} == unsupported ]]; then
-        note "Not a bool, int, float or string here, left as it was: [$domain] $key"
-        printf '%s\n' "$line"
-      else
-        value=${now#*$'\t'}
-        printf '%s%s = %s%s\n' "$indent" "$key" "${now%%$'\t'*}" "${value:+ $value}"
+        continue
       fi
+      type=${now%%$'\t'*} value=${now#*$'\t'}
+      if [[ $type == plist ]]; then
+        target=$(plist_file "$layer" "$domain" "$key")
+        setting_plist "$domain" "$key" > "$work/value.plist"
+        if ! cmp -s "$work/value.plist" "$target"; then
+          mkdir -p "$(dirname "$target")"
+          cp "$work/value.plist" "$target"
+        fi
+      fi
+      printf '%s%s = %s%s\n' "$indent" "$key" "$type" "${value:+ $value}"
     done < "$file" > "$work/settings.conf"
     cmp -s "$work/settings.conf" "$file" || cp "$work/settings.conf" "$file"
   done
+
+  dock=$(dock_file)
+  if [[ -n $dock ]]; then
+    {
+      sed -n '/^#/p' "$dock"
+      dock_now
+    } > "$work/dock.txt"
+    cmp -s "$work/dock.txt" "$dock" || cp "$work/dock.txt" "$dock"
+  fi
 fi
 
 # --- files -------------------------------------------------------------------------------------
