@@ -198,6 +198,22 @@ files_list() {
   done
 }
 
+# hand_installed_apps: the apps in /Applications that neither Homebrew nor the App Store installed,
+# and that aren't Apple's, one name a line, without .app.
+hand_installed_apps() {
+  local casks app name id
+  casks=$(brew info --cask --installed --json=v2 | jq -r '.casks[].artifacts[] | .app? // empty | .[] | strings')
+  for app in /Applications/*.app; do
+    [[ -d $app ]] || continue
+    name=$(basename "$app")
+    [[ -d $app/Contents/_MASReceipt ]] && continue
+    grep -qxF -- "$name" <<< "$casks" && continue
+    id=$(defaults read "$app/Contents/Info" CFBundleIdentifier 2>/dev/null || true)
+    [[ $id == com.apple.* ]] && continue
+    printf '%s\n' "${name%.app}"
+  done
+}
+
 # brewfile_entries FILE: prints the install lines of a Brewfile, without comments.
 brewfile_entries() {
   [[ -f $1 ]] || return 0

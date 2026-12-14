@@ -126,6 +126,67 @@ check "watch-settings suggests a changed dictionary" grep -q '^kitroll track set
 check "watch-settings suggests a per-Mac setting" grep -q '^kitroll track setting --current-host com.example.cc Battery ' "$tmp/watch.txt"
 check "watch-settings skips noise" bash -c "! grep -q lastShowTime '$tmp/watch.txt'"
 
+# --- suggest ----------------------------------------------------------------------------------
+
+mkdir -p "$tmp/snap/currentHost" "$tmp/apps"
+cat > "$tmp/list.conf" <<'EOF'
+[com.example.finder]
+ShowPathbar = bool false  # Show the path bar
+ShowSidebar = bool true  # Show the sidebar
+Style = string icnv  # Default view
+location = string -  # Where screenshots go
+speed = float ?  # Tracking speed
+Tracked = bool false  # Already tracked
+Unset = bool false  # Not set here
+
+[currentHost com.example.cc]
+Battery = bool false  # Battery percentage
+
+[com.example.locked]
+Hidden = bool false  # In a protected app
+EOF
+python3 - "$tmp" <<'EOF'
+import plistlib, sys
+t = sys.argv[1]
+plistlib.dump({"ShowPathbar": True, "ShowSidebar": 1, "Style": "icnv", "location": "~/Shots", "speed": 2.5,
+               "Tracked": True}, open(f"{t}/snap/com.example.finder.plist", "wb"))
+plistlib.dump({"Battery": True}, open(f"{t}/snap/currentHost/com.example.cc.plist", "wb"))
+open(f"{t}/snap/com.example.locked.blocked", "w").close()
+plistlib.dump({"launchAtLogin": True, "delay": 3, "SUEnableAutomaticChecks": True, "NSWindow Frame x": "1",
+               "licenseKey": "x", "theme": "dark"}, open(f"{t}/apps/com.example.small.plist", "wb"))
+plistlib.dump({f"option{i}": i for i in range(40)}, open(f"{t}/apps/com.example.big.plist", "wb"))
+open(f"{t}/apps/com.example.sandboxed.blocked", "w").close()
+EOF
+printf 'com.example.finder\tTracked\n' > "$tmp/tracked"
+printf 'com.example.small\tSmall\ncom.example.big\tBig\ncom.example.sandboxed\tSandboxed\n' > "$tmp/apps.tsv"
+/usr/bin/python3 -I "$plistpy" suggest-settings "$tmp/list.conf" "$tmp/snap" "$tmp/tracked" > "$tmp/suggest.txt"
+/usr/bin/python3 -I "$plistpy" suggest-apps "$tmp/apps.tsv" "$tmp/apps" "$tmp/tracked" >> "$tmp/suggest.txt"
+check "suggest lists a setting that differs from its default" grep -q '^kitroll track setting com.example.finder ShowPathbar .*now true; default false' "$tmp/suggest.txt"
+check "suggest skips a setting at its default" bash -c "! grep -qE ' (ShowSidebar|Style) ' '$tmp/suggest.txt'"
+check "suggest lists a setting macOS leaves unset" grep -q ' location .*macOS leaves it unset' "$tmp/suggest.txt"
+check "suggest lists a setting whose default isn't known" grep -q ' speed .*now 2.5; default not known' "$tmp/suggest.txt"
+check "suggest skips a tracked or unset setting" bash -c "! grep -qE ' (Tracked|Unset) ' '$tmp/suggest.txt'"
+check "suggest lists a per-Mac setting" grep -q '^kitroll track setting --current-host com.example.cc Battery ' "$tmp/suggest.txt"
+check "suggest names a protected domain it couldn't read" grep -q 'Not checked: 1 settings in \[com.example.locked\]' "$tmp/suggest.txt"
+check "suggest lists an app's settings" bash -c "grep -q ' com.example.small launchAtLogin ' '$tmp/suggest.txt' && grep -q ' com.example.small delay .*# 3$' '$tmp/suggest.txt'"
+check "suggest shows no app string's value" grep -q ' com.example.small theme .*# a string$' "$tmp/suggest.txt"
+check "suggest skips an app's own state and private keys" bash -c "! grep -qE 'SUEnable|NSWindow|licenseKey' '$tmp/suggest.txt'"
+check "suggest sums up an app with many settings" grep -q '# Big (com.example.big): 40 settings, too many' "$tmp/suggest.txt"
+check "suggest names a protected app" grep -q 'read their settings: Sandboxed\.' "$tmp/suggest.txt"
+
+echo '[user]' > "$tmp/home/.gitconfig"
+mkdir -p "$tmp/home/.someapp"
+echo 'a = 1' > "$tmp/home/.someapp/config.toml"
+echo '{}' > "$tmp/home/.someapp/state.json"
+echo '{}' > "$tmp/home/.someapp/token.json"
+printf 'bin\0ary' > "$tmp/home/.someapp/blob.conf"
+k suggest --only files > "$tmp/suggest-files.txt" 2>/dev/null
+check "suggest lists a common config file" grep -q '^kitroll track file ~/.gitconfig ' "$tmp/suggest-files.txt"
+check "suggest lists an app's config file" grep -q '^kitroll track file ~/.someapp/config.toml ' "$tmp/suggest-files.txt"
+check "suggest skips a tracked file" bash -c "! grep -qF '.config/app/app.conf' '$tmp/suggest-files.txt'"
+check "suggest skips state, secrets and binary files" bash -c "! grep -qE 'state.json|token.json|blob.conf' '$tmp/suggest-files.txt'"
+check "suggest offers the Dock when it isn't tracked" grep -qx 'kitroll track dock --to macos' "$tmp/suggest-files.txt"
+
 # shellcheck source=lib/common.sh
 if (source "$(dirname "$kitroll")/../lib/common.sh" && blocked com.apple.Safari); then
   check "a protected app's setting is refused with a way out" bash -c "(cd '$tmp/repo' && '$kitroll' track setting com.apple.Safari ShowFullURLInSmartSearchField --machine test-mac) 2>&1 | grep -q 'Full Disk Access'"

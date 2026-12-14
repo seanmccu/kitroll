@@ -9,6 +9,14 @@ line tools (3.9 or later). Standard library only.
                          Exits 2 if Safari's folder can't be read (it needs Full Disk Access).
   watch BEFORE AFTER     compares two snapshots of `defaults export` files and prints a
                          kitroll track line for each setting that changed.
+  list-domains LIST      prints each domain in LIST (macos-defaults.conf), one a line.
+  suggest-settings LIST SNAPSHOT TRACKED
+                         prints a kitroll track line for each setting in LIST that is set in
+                         SNAPSHOT (`defaults export` files, DOMAIN.blocked for one macOS won't
+                         let kitroll read) to something other than its default, unless TRACKED
+                         (domain<TAB>key lines) has it.
+  suggest-apps APPS SNAPSHOT TRACKED
+                         the same for the settings of the apps in APPS (id<TAB>name lines).
 """
 
 import os
@@ -108,13 +116,7 @@ KINDS = {bool: "bool", int: "int", float: "float", str: "string"}
 
 
 def watch(before, after):
-    def load(path):
-        try:
-            with open(path, "rb") as f:
-                return plistlib.load(f)
-        except (OSError, plistlib.InvalidFileException, ValueError):
-            return {}
-
+    load = load_plist
     found = 0
     for host in ("", "currentHost"):
         folder = os.path.join(after, host)
@@ -152,6 +154,166 @@ def watch(before, after):
         print("\nRun a line above to track that setting on this machine, or add --to macos for every Mac.")
 
 
+def load_plist(path):
+    try:
+        with open(path, "rb") as f:
+            data = plistlib.load(f)
+    except (OSError, plistlib.InvalidFileException, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def snapshot_path(folder, domain):
+    if domain.startswith("currentHost "):
+        return os.path.join(folder, "currentHost", domain[len("currentHost "):])
+    return os.path.join(folder, domain)
+
+
+def load_tracked(path):
+    with open(path) as f:
+        return {tuple(line.rstrip("\n").split("\t", 1)) for line in f if "\t" in line}
+
+
+def read_list(path):
+    """Yields (domain, key, type, default, about) for each line of a macos-defaults.conf."""
+    domain = None
+    with open(path) as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            header = re.fullmatch(r"\[(.+)\]", line.strip())
+            if header:
+                domain = header.group(1)
+                continue
+            body, _, about = line.partition("  # ")
+            key, _, rest = body.partition(" = ")
+            kind, _, default = rest.strip().partition(" ")
+            yield domain, key.strip(), kind, default.strip(), about.strip()
+
+
+def show(value):
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, (int, float, str)):
+        return str(value)
+    return {dict: "a dictionary", list: "a list", bytes: "data"}.get(type(value), type(value).__name__)
+
+
+def same(value, kind, default):
+    if kind == "bool" and isinstance(value, (bool, int)):
+        return bool(value) == (default == "true")
+    if kind in ("int", "float") and isinstance(value, (int, float)):
+        try:
+            return float(value) == float(default)
+        except ValueError:
+            return False
+    if kind == "string" and isinstance(value, str):
+        return value == default
+    return False
+
+
+def track_line(domain, key):
+    flag = ""
+    if domain.startswith("currentHost "):
+        flag, domain = "--current-host ", domain[len("currentHost "):]
+    return f"kitroll track setting {flag}{shlex.quote(domain)} {shlex.quote(key)}"
+
+
+def list_domains(path):
+    seen = []
+    for domain, *_ in read_list(path):
+        if domain not in seen:
+            seen.append(domain)
+    print("\n".join(seen))
+
+
+def suggest_settings(path, snapshot, tracked_path):
+    tracked = load_tracked(tracked_path)
+    lines, blocked = [], {}
+    for domain, key, kind, default, about in read_list(path):
+        if (domain, key) in tracked:
+            continue
+        where = snapshot_path(snapshot, domain)
+        if os.path.exists(where + ".blocked"):
+            blocked[domain] = blocked.get(domain, 0) + 1
+            continue
+        data = load_plist(where + ".plist")
+        if key not in data:
+            continue
+        value = data[key]
+        if default == "-":
+            note = "macOS leaves it unset"
+        elif default == "?":
+            note = "default not known"
+        elif same(value, kind, default):
+            continue
+        else:
+            note = f"default {default}"
+        lines.append(f"{track_line(domain, key):<72} # {about} (now {show(value)}; {note})")
+    if lines:
+        print("# Settings that differ from macOS's defaults")
+        print("\n".join(lines))
+    for domain, count in blocked.items():
+        reason = os.environ.get("KITROLL_FDA", "it needs Full Disk Access")
+        print(f"# Not checked: {count} settings in [{domain}], which macOS won't let kitroll read.")
+        print(f"# To check them, {reason}.")
+    return bool(lines)
+
+
+# Keys in an app's domain that are its own state rather than a choice you made: update checks,
+# AppKit's window and panel state, first-run flags, versions.
+APP_NOISE = re.compile(
+    r"^SU[A-Z]|^NS|^Apple[A-Z]|^com\.apple\.|^MSAppCenter|^WebKit|HasSeen|HasShown|DidShow|Onboard"
+    r"|FirstRun|FirstLaunch|LaunchCount|RunCount|Version$|version$|BuildNumber|^Squirrel|cached|Window|DidSet"
+)
+# Key names that may hold a secret or something personal. Never suggested.
+PRIVATE = re.compile(
+    r"token|secret|passw|credential|licen|serial|auth|session|cookie|e-?mail|account|api.?key"
+    r"|private|user.?name|purchase|receipt|device.?id|identifier",
+    re.IGNORECASE,
+)
+MOST_KEYS = 15
+
+
+def suggest_apps(apps_path, snapshot, tracked_path):
+    tracked = load_tracked(tracked_path)
+    found, protected = False, []
+    with open(apps_path) as f:
+        apps = [line.rstrip("\n").split("\t", 1) for line in f if "\t" in line]
+    for app_id, name in apps:
+        where = os.path.join(snapshot, app_id)
+        if os.path.exists(where + ".blocked"):
+            protected.append(name)
+            continue
+        data = load_plist(where + ".plist")
+        keys = [k for k in sorted(data) if not NOISE.search(k) and not APP_NOISE.search(k)]
+        private = [k for k in keys if PRIVATE.search(k)]
+        keys = [k for k in keys if k not in private and (app_id, k) not in tracked]
+        if not keys:
+            continue
+        found = True
+        if len(keys) > MOST_KEYS:
+            print(f"\n# {name} ({app_id}): {len(keys)} settings, too many to pick from here. The app's own")
+            print("# export or sync may serve better; to find the ones you changed, use kitroll watch-settings.")
+            continue
+        print(f"\n# {name} ({app_id})")
+        for key in keys:
+            value = data[key]
+            # Only numbers and switches: a string may be a path, a name or an address.
+            note = "a string" if isinstance(value, str) else show(value)
+            print(f"{track_line(app_id, key):<72} # {note}")
+        if private:
+            print(f"# (and {len(private)} that may hold a secret or personal detail, left out)")
+    if protected:
+        reason = os.environ.get("KITROLL_FDA", "it needs Full Disk Access")
+        print(f"\n# Not checked, macOS won't let kitroll read their settings: {', '.join(protected)}.")
+        print(f"# To check them, {reason}.")
+    return found
+
+
 def main():
     command, args = sys.argv[1], sys.argv[2:]
     if command == "extract":
@@ -166,6 +328,12 @@ def main():
         safari_extensions()
     elif command == "watch":
         watch(args[0], args[1])
+    elif command == "list-domains":
+        list_domains(args[0])
+    elif command == "suggest-settings":
+        suggest_settings(*args[:3])
+    elif command == "suggest-apps":
+        suggest_apps(*args[:3])
     else:
         sys.exit(f"plist.py: unknown command {command}")
 

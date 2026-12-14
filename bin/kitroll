@@ -10,6 +10,7 @@ Usage: kitroll [--repo DIR] COMMAND [options]
   capture          record this machine's apps, settings and files, and open a pull request
   apply            set this machine up from the settings repo
   track            start tracking a file or a setting
+  suggest          list what on this Mac may be worth tracking
   watch-settings   find the keys behind a setting while you change it
 
 kitroll COMMAND --help shows a command's options. The settings repo is --repo DIR, then
@@ -38,7 +39,7 @@ set -- ${args[@]+"${args[@]}"}
 
 command=${1:-}
 case $command in
-  init|capture|apply|track|watch-settings) shift; exec bash "$lib/$command.sh" "$@" ;;
+  init|capture|apply|track|suggest|watch-settings) shift; exec bash "$lib/$command.sh" "$@" ;;
   ''|-h|--help|help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

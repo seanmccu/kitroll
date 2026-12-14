@@ -5,7 +5,8 @@ How my machines are set up: apps, settings and config files, kept by
 
 - `kitroll capture` records the machine you're on and opens a pull request.
 - `kitroll apply --dry-run` shows what setting a machine up would change; `kitroll apply` does it.
-- `kitroll track` adds a file or a setting, and `kitroll watch-settings` finds a setting's key.
+- `kitroll suggest` lists what on a Mac may be worth tracking, `kitroll track` adds a file or a
+  setting, and `kitroll watch-settings` finds a setting's key.
 
 The folders, from least to most specific (the most specific wins):
 

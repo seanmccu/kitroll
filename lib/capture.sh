@@ -103,22 +103,12 @@ if wants apps; then
     note "In macos/Brewfile but not installed here: \`$entry\`"
   done < <(comm -23 "$work/shared" "$work/here")
 
-  brew info --cask --installed --json=v2 | jq -r '.casks[].artifacts[] | .app? // empty | .[] | strings' > "$work/cask-apps"
-  : > "$work/other-apps"
-  for app in /Applications/*.app; do
-    [[ -d $app ]] || continue
-    name=$(basename "$app")
-    [[ -d $app/Contents/_MASReceipt ]] && continue
-    grep -qxF -- "$name" "$work/cask-apps" && continue
-    id=$(defaults read "$app/Contents/Info" CFBundleIdentifier 2>/dev/null || true)
-    [[ $id == com.apple.* ]] && continue
-    echo "${name%.app}" >> "$work/other-apps"
-  done
+  hand_installed_apps > "$work/other-apps"
   if [[ -s $work/other-apps ]]; then
     {
       echo "# Apps in /Applications on $MACHINE that no Brewfile installs: they were downloaded by hand."
-      echo "# kitroll capture rewrites this file. To have Homebrew manage one, find its cask with"
-      echo "# brew search --cask NAME, then brew install --cask --adopt CASK, and capture again."
+      echo "# kitroll capture rewrites this file. kitroll suggest finds the ones a Homebrew cask can"
+      echo "# take over (brew install --cask --adopt CASK), and Homebrew then keeps them up to date."
       echo
       cat "$work/other-apps"
     } > "$MACHINE_DIR/other-apps.txt"
