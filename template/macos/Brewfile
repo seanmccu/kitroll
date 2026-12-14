@@ -1,0 +1,9 @@
+# Apps and tools for every Mac. kitroll apply installs these, then the machine's own Brewfile.
+# Capture never edits this file: a new app lands in machines/<name>/Brewfile, and you move it
+# here when every Mac should have it.
+
+# kitroll's own tools
+brew "gh"
+brew "git"
+brew "gitleaks"
+brew "mas"

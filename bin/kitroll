@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# kitroll: keeps how your machines are set up in a git repo, and sets machines up from it.
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: kitroll [--repo DIR] COMMAND [options]
+
+  init DIR         make DIR a settings repo
+  capture          record this machine's apps, settings and files, and open a pull request
+  apply            set this machine up from the settings repo
+  track            start tracking a file or a setting
+  watch-settings   find the keys behind a setting while you change it
+
+kitroll COMMAND --help shows a command's options. The settings repo is --repo DIR, then
+$KITROLL_REPO, then the repo you're in.
+EOF
+}
+
+# Follow symlinks to find the real lib folder, so kitroll can be linked into a folder on PATH.
+src=$0
+while [[ -L $src ]]; do
+  dir=$(dirname "$src")
+  src=$(readlink "$src")
+  [[ $src == /* ]] || src=$dir/$src
+done
+lib=$(cd "$(dirname "$src")/../lib" && pwd)
+
+args=()
+while (($#)); do
+  case $1 in
+    --repo) export KITROLL_REPO=${2:?--repo needs a folder}; shift ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+set -- ${args[@]+"${args[@]}"}
+
+command=${1:-}
+case $command in
+  init|capture|apply|track|watch-settings) shift; exec bash "$lib/$command.sh" "$@" ;;
+  ''|-h|--help|help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

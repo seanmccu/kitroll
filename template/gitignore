@@ -1,0 +1,3 @@
+# Which machine this clone is on: set by the scripts on first run.
+.machine
+.DS_Store

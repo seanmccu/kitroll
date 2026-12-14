@@ -1,0 +1,4 @@
+# Messages show paths as ~/path on purpose.
+disable=SC2088
+shell=bash
+external-sources=true
