@@ -24,7 +24,7 @@ function Get-Repo {
 $DenyPatterns = @(
     '.ssh/*', '.gnupg/*', '.aws/*', '.azure/*', '.kube/*', '.docker/config.json',
     '.netrc', '.npmrc', '.pypirc', '.git-credentials', '.config/gh/hosts.yml',
-    'AppData/Roaming/GitHub CLI/hosts.yml', '.config/1Password/*', '.claude.json*',
+    'AppData/Roaming/GitHub CLI/hosts.yml', '.config/1Password/*', '.claude.json*', '.parsec/user.bin', 'AppData/Roaming/Parsec/user.bin',
     '*.pem', '*.key', '*.p12', '*.pfx', '*id_rsa*', '*id_ed25519*', '*id_ecdsa*',
     '*.env', '*.env.*', '*secret*', '*token*', '*credential*', '*password*'
 )

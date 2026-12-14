@@ -32,6 +32,8 @@ check "init leaves existing files alone" bash -c "echo mine > '$tmp/repo/README.
 
 k track file '~/.config/app/app.conf' --to macos >/dev/null
 check "track copies a file into its layer" grep -qx one "$tmp/repo/macos/files/.config/app/app.conf"
+mkdir -p "$tmp/home/.parsec" && echo session > "$tmp/home/.parsec/user.bin"
+check "track refuses Parsec's login" bash -c "! (cd '$tmp/repo' && HOME='$tmp/home' '$kitroll' track file '$tmp/home/.parsec/user.bin' --machine test-mac) 2>/dev/null"
 check "track refuses a key file" bash -c "! (cd '$tmp/repo' && HOME='$tmp/home' '$kitroll' track file '$tmp/home/.ssh/id_ed25519' --machine test-mac) 2>/dev/null"
 k track setting "$domain" flag --to macos >/dev/null
 k track setting "$domain" size --to macos >/dev/null

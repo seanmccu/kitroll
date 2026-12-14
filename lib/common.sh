@@ -27,7 +27,7 @@ use_repo() {
 DENY_PATTERNS=(
   '.ssh/*' '.gnupg/*' '.aws/*' '.azure/*' '.kube/*' '.docker/config.json'
   '.netrc' '.npmrc' '.pypirc' '.git-credentials' '.config/gh/hosts.yml'
-  '.config/1Password/*' '.claude.json*'
+  '.config/1Password/*' '.claude.json*' '.parsec/user.bin'
   '*.pem' '*.key' '*.p12' '*.pfx' '*id_rsa*' '*id_ed25519*' '*id_ecdsa*'
   '*.env' '*.env.*' '*secret*' '*token*' '*credential*' '*password*'
 )
