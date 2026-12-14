@@ -80,7 +80,7 @@ mkdir -p "$MACHINE_DIR"
 
 if wants apps; then
   echo "Recording apps"
-  brew bundle dump --file="$work/Brewfile" --force --describe
+  brew bundle dump --file="$work/Brewfile" --force
   brewfile_entries macos/Brewfile | sort -u > "$work/shared"
   brewfile_entries "$work/Brewfile" | sort -u > "$work/here"
   {
