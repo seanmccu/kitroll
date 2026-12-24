@@ -51,7 +51,7 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 
 | Path | What |
 |---|---|
-| `src/kitroll/` | the package; `cli.py` is the `kitroll` command |
+| `src/kitroll/` | the package; `cli.py` is the `kitroll` command, and `defaults.toml` lists the settings |
 | `tests/` | its tests (pytest); `check_skills.py` checks the skills for coding agents |
 | `README.md` | what kitroll is; PyPI shows it too |
 | `docs/cli.md` | the command-line interface |

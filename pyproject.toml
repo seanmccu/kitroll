@@ -59,12 +59,17 @@ target-version = "py312"
 src = ["src"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "T20"]
+select = ["E", "F", "W", "I", "B", "UP", "T20", "TID251"]
 
-# T20: no print. Only cli.py prints; the tests' own scripts print for whoever runs them
+# T20: no print. Only cli.py prints; the tests' own scripts print for whoever runs them.
+# TID251: no subprocess. Only runner.py runs programs
 [tool.ruff.lint.per-file-ignores]
 "src/kitroll/cli.py" = ["T20"]
-"tests/**" = ["T20"]
+"src/kitroll/runner.py" = ["TID251"]
+"tests/**" = ["T20", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+subprocess.msg = "Run a program through a Runner (runner.py), which logs it and which tests replace"
 
 [tool.mypy]
 strict = true

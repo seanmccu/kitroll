@@ -1,22 +1,144 @@
 # kitroll's command-line interface
 
-This is kitroll's interface: its commands, options, output and exit codes. A change to it changes this file in the same
-pull request. Why kitroll works the way it does is in [design.md](design.md).
+This is kitroll's interface: its commands, options, output, exit codes and settings. A change to it changes this file in
+the same pull request. Why kitroll works the way it does is in [design.md](design.md).
 
-kitroll has no commands yet. `kitroll` alone prints the help.
+## Commands
 
-## Options
+| Command | What it does | What it changes |
+|---|---|---|
+| [`kitroll config`](#config) | shows the settings and where each came from | nothing |
+
+`kitroll` with no command prints the help.
+
+## Options on every command
 
 | Option | What it does |
 |---|---|
+| `--config FILE` | reads this settings file instead of `~/.kitroll/config.toml` |
+| `--quiet` | prints only problems: `!!` and `FAIL` lines, warnings and errors |
+| `--verbose` | shows what kitroll does as it happens: the lines of [its log](#the-log), on standard error |
 | `--version` | prints `kitroll <version>` and exits |
-| `--help` | prints the help and exits |
+| `--help` | prints the help, for kitroll or for one command, and exits |
 
-An option can't be shortened: `--vers` is an error.
+They work before or after the command: `kitroll --quiet config` and `kitroll config --quiet` are the same. An option
+can't be shortened: `--quie` is an error.
+
+`--config` changes which settings are read, not where kitroll keeps its logs.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | done |
-| 2 | wrong usage, such as an unknown option |
+| 1 | something failed: a `FAIL` line or `kitroll: error: ...` says what |
+| 2 | wrong usage, such as an unknown command or option |
+| 130 | stopped with Ctrl+C |
+
+## Output
+
+**A result goes to standard output.** What a command found or did, item by item, is a report:
+
+| Line | What it is |
+|---|---|
+| `==> <heading>` | what the lines under it are about |
+| `    <item>` | one item |
+| `    ok <item>` | it is as it should be |
+| `    !! <item>` | worth knowing. The command can still pass |
+| `    FAIL <item>` | it failed, and the command exits with 1 |
+
+**A message about the run goes to standard error:** `kitroll: error: ...`, `kitroll: warning: ...`, or `kitroll: ...`
+for a note.
+
+The text is for people and can change in any version. Scripts use `--json` or the exit code.
+
+`--json` prints one JSON object, in UTF-8, and nothing else on standard output, and `--quiet` doesn't hide it. On an
+error, standard output is empty. A script should ignore fields it doesn't know.
+
+### The log
+
+Every command writes a log to `~/.kitroll/logs/<date>-<time>-<command>-<process ID>.log`, such as
+`20261223-183000-config-4242.log`. The newest 10 of each command are kept. A command that exits with 1 ends with where
+its log is: `kitroll: the log is ...`. If the log can't be written, the command warns and carries on. The help, the
+version and wrong usage leave none.
+
+- **What is in it:** the command and kitroll's version, each program kitroll ran, with its arguments, its exit code and
+  how long it took, what was printed, and where in the code an error nobody expected came from. So it names apps,
+  settings and folders.
+- **What never is:** the value of a setting, what a program was given on standard input or in its environment, what it
+  printed, and the text of a config file or of an app's export. `***` stands in the place of a value, and of what signs
+  in to a host in a URL. The screen does show values, and the end of what a failed program printed.
+
+`--verbose` shows the log's lines on standard error as they happen, and so does the environment variable
+`KITROLL_DEBUG=1`. The format of the log can change in any version.
+
+## The commands
+
+### config
+
+```
+kitroll config [--json]
+```
+
+Shows each setting, its value and where it came from: `default`, `file` or the environment variable.
+
+```
+Settings file: /Users/you/.kitroll/config.toml
+
+repo.url      https://github.com/you/my-macs.git  file
+machine.name  desktop                             KITROLL_MACHINE_NAME
+```
+
+With `--json`:
+
+| Field | What it is |
+|---|---|
+| `file` | the settings file that was read, or `null` if there is none |
+| `settings` | a list with the `key`, the `value` (`null` if there is none) and the `source` of each: `default`, `file` or `environment` |
+
+## Settings
+
+```toml
+[repo]
+url = "https://github.com/you/my-macs.git"
+
+[machine]
+name = "desktop"
+```
+
+| Key | Environment variable | What it is |
+|---|---|---|
+| `repo.url` | `KITROLL_REPO_URL` | the settings repo |
+| `machine.name` | `KITROLL_MACHINE_NAME` | what this Mac is called: the name of its folder in the settings repo |
+
+kitroll reads them from three places. A later one wins:
+
+1. the defaults that ship with kitroll. Neither setting has a value there;
+2. `~/.kitroll/config.toml`, or the file that `--config` or else `KITROLL_CONFIG` names, which has to exist;
+3. environment variables. An empty one counts as not set.
+
+These are errors, and all of them are shown at once:
+
+- a setting or a `KITROLL_` variable that kitroll doesn't know;
+- a value that isn't text;
+- a `repo.url` with a user name, password or token in it, since git signs in by itself. An SSH URL can have its user
+  name.
+
+The settings file is this Mac's own. It is never synced.
+
+### Other environment variables
+
+| Variable | What it does |
+|---|---|
+| `KITROLL_CONFIG` | names another settings file, as `--config` does |
+| `KITROLL_HOME` | names another home folder than `~/.kitroll` |
+| `KITROLL_DEBUG` | any value but `0` does what `--verbose` does |
+
+## The home folder
+
+`~/.kitroll` holds everything kitroll keeps on a Mac:
+
+| Path | What it is |
+|---|---|
+| `config.toml` | the [settings](#settings) |
+| `logs/` | the [logs](#the-log) |

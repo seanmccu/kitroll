@@ -1,0 +1,9 @@
+# kitroll's settings and their defaults. Every setting is listed here. Empty text means the setting has no value.
+
+[repo]
+# The URL of the settings repo
+url = ""
+
+[machine]
+# What this Mac is called: the name of its folder in the settings repo
+name = ""

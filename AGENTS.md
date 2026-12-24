@@ -35,7 +35,15 @@ real setting, and never install, update or remove an app.
 - Every change in behavior comes with a test that fails without it.
 - Keep functions small and side effects at the edges: the command line in `cli.py`, logic elsewhere, so tests need no
   terminal and no network.
-- Only `cli.py` prints: ruff's `T20` fails a `print` elsewhere.
+- **Only `cli.py` prints** (ruff's `T20` fails a `print` elsewhere). A command adds what it found or did to the `Report`
+  it gets, which goes to standard output. `_show` is for a result that isn't a report, such as JSON, and `_message` for
+  a message about the run, on standard error. An error is raised as a `KitrollError`.
+- **Only `runner.py` runs programs** (ruff's `TID251` fails an import of `subprocess` elsewhere). Code that needs one
+  takes a `Runner`, and its tests pass a fake.
+- **A log never has a value:** not of a setting, not in a program's output, input or environment, and not in a config
+  file's text. Pass an argument with a value in it as `Hidden(...)`, a value in a report as its `value`, and one in an
+  error as `unlogged`. A module logs through `logging.getLogger(__name__)`, and only `cli.py` starts the log.
+- A new setting goes in `defaults.toml`, `settings.py` and `docs/cli.md`.
 - Standard library first. A new dependency goes through `uv add` (or `uv add --dev`), which pins it in `uv.lock`;
   say why it's needed in the pull request.
 
