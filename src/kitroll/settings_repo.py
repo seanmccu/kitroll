@@ -174,6 +174,10 @@ class SettingsRepo:
                 break  # nobody pushed in between: it failed for another reason
         raise CommandFailed("git push", f"exit {pushed.returncode}", pushed.stderr)
 
+    def is_pushed(self) -> bool:
+        """Whether GitHub had everything that is committed here, at the last fetch or push. Doesn't use the network."""
+        return self._run_git(["merge-base", "--is-ancestor", "HEAD", UPSTREAM], check=False).returncode == 0
+
     def last_saved(self, mac: str) -> datetime | None:
         """When kitroll last saved this Mac's folder, of what GitHub had at the last fetch or push. None if it never
         did. Doesn't use the network. A change somebody made by hand is no save."""

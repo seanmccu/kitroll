@@ -28,7 +28,7 @@ STOPPED = 130
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
-    "kitroll is being rebuilt. So far it only saves config files."
+    "kitroll is being rebuilt. So far it only knows config files."
 )
 
 _log = logging.getLogger(__name__)
@@ -43,10 +43,13 @@ def parser() -> argparse.ArgumentParser:
     init.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
     init.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
-    for p_yes in (init, save):
-        p_yes.add_argument("--yes", action="store_true", help="save what it lists without asking")
+    apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
+    for p_yes, what in ((init, "save"), (save, "save"), (apply, "apply")):
+        p_yes.add_argument("--yes", action="store_true", help=f"{what} what it lists without asking")
+    status = _add_command(names, "status", "show what differs between this Mac and the settings repo. Changes nothing")
     config = _add_command(names, "config", "show the settings and where each came from. Changes nothing")
-    config.add_argument("--json", action="store_true", help="print one JSON object, for scripts")
+    for p_json in (status, config):
+        p_json.add_argument("--json", action="store_true", help="print one JSON object, for scripts")
     return p
 
 
@@ -174,8 +177,14 @@ def run(
     )
     if args.command == "init":
         commands.init(kitroll, args.url, args.name, yes=args.yes)
-    else:
+    elif args.command == "save":
         commands.save(kitroll, yes=args.yes)
+    elif args.command == "apply":
+        commands.apply(kitroll, yes=args.yes)
+    elif args.json:
+        _show(progress, commands.status_json(kitroll))
+    else:
+        commands.status(kitroll)
 
 
 def _line(progress: Progress, line: Line, *, quiet: bool) -> None:

@@ -39,6 +39,11 @@ class Home:
         return self.root / "waiting.json"
 
     @property
+    def backup(self) -> Path:
+        """What each apply replaced on this Mac, in a folder for each."""
+        return self.root / "backup"
+
+    @property
     def lock(self) -> Path:
         """What keeps two runs from overlapping (lock.py)."""
         return self.root / "lock"
