@@ -8,6 +8,7 @@ the same pull request. Why kitroll works the way it does is in [design.md](desig
 | Command | What it does | What it changes |
 |---|---|---|
 | [`kitroll init`](#init) | saves the first Mac to a settings repo that has none yet | the settings repo, `~/.kitroll` |
+| [`kitroll join`](#join) | adds this Mac to a settings repo that has others, or sets up one of those again | the settings repo, `~/.kitroll` |
 | [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
 | [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
 | [`kitroll status`](#status) | shows what differs, what waits for an apply and what isn't saved | nothing |
@@ -146,9 +147,42 @@ It refuses:
 - a repo that is public, or that it can't tell is private. That is checked again before every push;
 - a URL that isn't an HTTPS or SSH one, or that has a user name, password or token in it. git has to be signed in
   already: kitroll never asks for a password;
-- a repo that has Macs in it. `kitroll join` is going to add another one
-  ([#1](https://github.com/seanmccu/kitroll/issues/1));
+- a repo that has Macs in it. [`kitroll join`](#join) adds another one;
 - a Mac that is set up already.
+
+### join
+
+```
+kitroll join <repo-url> [--as-is] [--name NAME] [--yes]
+```
+
+Sets up this Mac with a settings repo that has others. It clones the repo and asks what this Mac is called, as
+[`init`](#init) does, with the same options and settings as answers. The name says what comes next:
+
+| The name is | What it does |
+|---|---|
+| one that the repo has | asks whether this is that Mac, set up again: one that was wiped, or a new one in place of an old one. A yes takes over its folder, and so does `--yes`. A no asks for another name |
+| a new one, with `--as-is` | gives this Mac a folder of its own and saves what is on it, as `init` does for the first Mac. It lists what it is going to save, and asks. `--yes` answers it |
+| a new one, without `--as-is` | is an error. Starting as a copy of another Mac comes with [#1](https://github.com/seanmccu/kitroll/issues/1) |
+
+```
+$ kitroll join https://github.com/you/my-macs.git
+What is this Mac called? It is the name of its folder in the repo [desktop]
+The settings repo has a Mac called desktop. Is this that Mac, set up again? [y/N] y
+==> This Mac is set up as desktop
+    to get what the settings repo has for it, run kitroll apply
+```
+
+- **Taking over a folder changes nothing in it, and installs and sets nothing on this Mac.** What differs waits for
+  [`kitroll apply`](#apply), and a save before that leaves it in the folder.
+- **Never take over the folder of a Mac that is still in use.** Both would save to it, and undo each other's changes.
+- **`--as-is` always makes a new folder,** so a name that the repo has is an error with it, also with `--yes`.
+- **It writes `repo.url` and `machine.name`** to the settings file, as `init` does.
+
+If it stops before the push, or before it takes over a folder, by an error or by a no, this Mac and the repo are as they
+were.
+
+It refuses the same repos, URLs and Macs as `init`, but for one: here the repo has to have a Mac in it.
 
 ### save
 
@@ -335,7 +369,7 @@ The settings file is this Mac's own. It is never synced.
 |---|---|
 | `config.toml` | the [settings](#settings) |
 | `repo/` | the clone of the [settings repo](settings-repo.md) |
-| `repo.new/` | the clone while `init` is working on it |
+| `repo.new/` | the clone while `init` or `join` is working on it |
 | `backup/` | what each [apply](#apply) replaced, in a folder for each |
 | `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |
 | `logs/` | the [logs](#the-log) |

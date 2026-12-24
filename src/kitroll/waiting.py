@@ -27,5 +27,9 @@ def read(path: Path) -> dict[str, str] | None:
     return names
 
 
-def write(path: Path, names: Mapping[str, str]) -> None:
-    files.replace(path, (json.dumps(names, indent=2, sort_keys=True) + "\n").encode())
+def write(path: Path, names: Mapping[str, str] | None) -> None:
+    """None removes the list, so that everything in the folder waits."""
+    if names is None:
+        path.unlink(missing_ok=True)
+    else:
+        files.replace(path, (json.dumps(names, indent=2, sort_keys=True) + "\n").encode())

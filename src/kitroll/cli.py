@@ -40,12 +40,20 @@ def parser() -> argparse.ArgumentParser:
     _add_common_options(p)
     names = p.add_subparsers(title="commands", dest="command", metavar="<command>")
     init = _add_command(names, "init", "save the first Mac to a settings repo that has none yet")
-    init.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
-    init.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
+    join = _add_command(names, "join", "add this Mac to a settings repo that has others, or set up one of those again")
+    for p_new in (init, join):
+        p_new.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
+        p_new.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
+    join.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
     for p_yes, what in ((init, "save"), (save, "save"), (apply, "apply")):
         p_yes.add_argument("--yes", action="store_true", help=f"{what} what it lists without asking")
+    join.add_argument(
+        "--yes",
+        action="store_true",
+        help="without asking, take over the folder of the Mac by that name, or with --as-is save what it lists",
+    )
     status = _add_command(names, "status", "show what differs between this Mac and the settings repo. Changes nothing")
     config = _add_command(names, "config", "show the settings and where each came from. Changes nothing")
     for p_json in (status, config):
@@ -177,6 +185,8 @@ def run(
     )
     if args.command == "init":
         commands.init(kitroll, args.url, args.name, yes=args.yes)
+    elif args.command == "join":
+        commands.join(kitroll, args.url, args.name, as_is=args.as_is, yes=args.yes)
     elif args.command == "save":
         commands.save(kitroll, yes=args.yes)
     elif args.command == "apply":
