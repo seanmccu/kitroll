@@ -1,0 +1,70 @@
+"""A stand-in for macOS's defaults, for the tests, and for plutil, which kitroll has read what defaults prints. The
+settings are in files in a throwaway home folder, where macOS has them, so that they stay from one command to the
+next."""
+
+import os
+import plistlib
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from kitroll.runner import Completed
+
+# What export prints starts with this, in place of Apple's XML. Python can't read all of that, so kitroll may not try
+XML = b"only plutil can read this\n"
+PLUTIL = ["plutil", "-convert", "binary1", "-o", "-", "-"]
+
+
+class Defaults:
+    def __init__(self, home: Path) -> None:
+        self._library = home / "Library"
+
+    def here(self, domain: str, *, this_mac_only: bool = False) -> dict[str, Any]:
+        """The settings of a domain on this Mac. Empty if they can't be read, as with the real one."""
+        path = self._path(domain, this_mac_only)
+        settings: dict[str, Any] = plistlib.loads(path.read_bytes()) if os.access(path, os.R_OK) else {}
+        return settings
+
+    def set(self, domain: str, settings: Mapping[str, object], *, this_mac_only: bool = False) -> None:
+        """Make these the only settings of a domain."""
+        path = self._path(domain, this_mac_only)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(plistlib.dumps(dict(settings), fmt=plistlib.FMT_BINARY))
+
+    def protect(self, domain: str, *, this_mac_only: bool = False, sandboxed: bool = True) -> None:
+        """Give a domain settings that macOS doesn't let kitroll read."""
+        library = self._library / "Containers" / domain / "Data/Library" if sandboxed else self._library
+        path = library / "Preferences" / ("ByHost" if this_mac_only else f"{domain}.plist")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.mkdir() if this_mac_only else path.touch()
+        path.chmod(0)
+
+    def _path(self, domain: str, this_mac_only: bool) -> Path:
+        return (
+            self._library / "Preferences" / (f"ByHost/{domain}.MADE-UP.plist" if this_mac_only else f"{domain}.plist")
+        )
+
+    def run(
+        self,
+        args: Sequence[str],
+        *,
+        input: bytes = b"",
+        env: Mapping[str, str] | None = None,
+        cwd: Path | None = None,
+        timeout: float | None = None,
+        check: bool = True,
+    ) -> Completed:
+        if args == PLUTIL:
+            assert input.startswith(XML), "it gets what defaults printed"
+            return Completed(0, input.removeprefix(XML), "")
+        this_mac_only = args[1] == "-currentHost"
+        what, domain, *rest = args[2 if this_mac_only else 1 :]
+        # Nothing else, and above all not a delete, or a write with a value on the command line
+        assert args[0] == "defaults" and what in ("export", "import") and rest == ["-"], f"kitroll may not run {args}"
+        here = self.here(domain, this_mac_only=this_mac_only)
+        if what == "export":
+            return Completed(0, XML + plistlib.dumps(here, fmt=plistlib.FMT_BINARY), "")
+        # What has "broken" in its name can't be written. The real one can fail like this too, without an error
+        if "broken" not in domain:
+            self.set(domain, here | plistlib.loads(input), this_mac_only=this_mac_only)
+        return Completed(0, b"", "")
