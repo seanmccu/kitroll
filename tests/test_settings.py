@@ -7,7 +7,7 @@ import pytest
 from kitroll import home as home_folder
 from kitroll.errors import SettingsError
 from kitroll.home import Home
-from kitroll.settings import Settings, Source, has_credentials, load
+from kitroll.settings import Settings, Source, has_credentials, load, with_values
 
 URL = "https://example.com/you/my-macs.git"
 
@@ -117,3 +117,28 @@ def test_a_file_that_cant_be_read_is_an_error(home: Home) -> None:
     home.config.unlink()
     home.config.mkdir()
     assert problems(home) == (f"can't read {home.config}: Is a directory",)
+
+
+def test_the_settings_file_gets_what_it_lacks(home: Home) -> None:
+    values = {"repo.url": URL, "machine.name": "desktop"}
+    text = with_values(load(home, {}), values)
+    assert text is not None and text.startswith("# kitroll's settings on this Mac.")
+    write(home.config, text)
+    settings = load(home, {})
+    assert (settings.repo_url, settings.machine_name) == (URL, "desktop")
+    assert with_values(settings, values) is None  # it has them all
+    # A value from the environment is gone the next time, so it is written too
+    write(home.config, f'# mine\n[repo]\n# this one\nurl = "{URL}"\n')
+    text = with_values(load(home, {"KITROLL_MACHINE_NAME": "desktop"}), values)
+    assert text == f'# mine\n\n[machine]\nname = "desktop"\n\n[repo]\n# this one\nurl = "{URL}"\n'
+
+
+def test_a_setting_that_says_something_else_is_never_replaced(home: Home) -> None:
+    write(home.config, '[machine]\nname = "laptop"\n')
+    settings = load(home, {"KITROLL_REPO_URL": "https://example.com/other.git"})
+    with pytest.raises(SettingsError) as error:
+        with_values(settings, {"repo.url": URL, "machine.name": "desktop"})
+    variable, file = error.value.problems
+    assert variable.startswith("KITROLL_REPO_URL is set, to something else")
+    assert file.startswith(f"{home.config}: machine.name is set, to something else")
+    assert "laptop" not in file and "other" not in variable

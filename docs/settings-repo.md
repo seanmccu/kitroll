@@ -37,6 +37,23 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 **`Brewfile`, `settings.toml`, `data/` and `checklist.toml` come later,** with the issues in the last column. Until
 then, no folder has them.
 
+## Working in the repo by hand
+
+The clone in `~/.kitroll/repo` is a normal git repo, and you can also edit on GitHub. kitroll only ever changes this
+Mac's folder in it, and only uses the branch `main`.
+
+| You change | kitroll |
+|---|---|
+| this Mac's `kitroll.toml`, here or on GitHub | keeps it, and the next save commits it if you didn't |
+| it both here and on GitHub | stops. Put what you want to keep in the one here, and undo the change on GitHub |
+| another file in this Mac's folder | puts it back at the next save or apply |
+| anything else, such as a README, `.gitleaksignore` or another Mac's folder | stops until you commit and push it, or undo it |
+
+- **Your git settings only count for reaching the repo,** such as how you sign in. Hooks, signing, line endings and
+  ignored files don't, also not those in a `.gitignore` or `.gitattributes` in the repo.
+- **Each commit of kitroll's is by the Mac,** with its name and the address `kitroll@localhost`.
+- **What you commit yourself isn't scanned for secrets.** kitroll scans what it commits.
+
 ## `kitroll.toml`
 
 It can stay as kitroll made it: every key is optional. Edit it in `~/.kitroll/repo/machines/<name>/`, and the next save
@@ -130,8 +147,8 @@ remote_login = true
 Every save is scanned with [gitleaks](https://github.com/gitleaks/gitleaks), and one with a secret in it stops before
 anything is committed. If it is a real secret, take it out of the file, or the file out of `files`.
 
-If it is harmless, add the finding's fingerprint to `.gitleaksignore` at the top of the settings repo, on a line of its
-own, and save again. Make the file if there is none, and commit it, so that your other Macs have it too:
+If it is harmless, add the finding's line from the error, its fingerprint, to `.gitleaksignore` at the top of the
+settings repo. Make the file if there is none, commit and push it, and save again:
 
 ```
 # An example token from the manual

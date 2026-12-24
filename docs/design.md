@@ -45,6 +45,27 @@ no Mac can change or undo another, and there is no order between them. What is i
 A setup that Macs share, with each one's differences on top, was weighed and not chosen: every change would raise the
 question whether it is for all Macs or for one, and a wrong answer spreads a change nobody wanted, or hides one.
 
+## A Mac is set up once all of it worked
+
+`init` works in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a Mac that
+has `~/.kitroll/repo` is set up, and there is nothing in between to repair: an `init` that failed is run again.
+
+## The repo has to be private
+
+kitroll asks the server the way a stranger's git would, without signing in, before the clone and before every push. Only
+an answer that says to sign in first counts as private. If it can't tell, it stops: a push can't be taken back.
+
+It doesn't use GitHub's API or `gh`, so the repo can be anywhere that has an HTTPS address.
+
+## Every save is scanned for secrets
+
+[gitleaks](https://github.com/gitleaks/gitleaks) looks at what is about to be committed. Once a secret is in a commit,
+it stays in the history. kitroll saves nothing without gitleaks, and doesn't count a scan that failed as a clean one.
+
+gitleaks asks git what changed, and some git settings hide that from it: with colors in every output it finds
+nothing, and it skips what git calls binary. So git and gitleaks run without the user's own git settings in the clone,
+but for what reaches the network.
+
 ## Which side wins
 
 The command says it: a save makes the folder match the Mac, and an apply makes the Mac match the folder.

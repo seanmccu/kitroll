@@ -7,6 +7,8 @@ the same pull request. Why kitroll works the way it does is in [design.md](desig
 
 | Command | What it does | What it changes |
 |---|---|---|
+| [`kitroll init`](#init) | saves the first Mac to a settings repo that has none yet | the settings repo, `~/.kitroll` |
+| [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
 | [`kitroll config`](#config) | shows the settings and where each came from | nothing |
 
 `kitroll` with no command prints the help.
@@ -97,7 +99,86 @@ version and wrong usage leave none.
 `--verbose` shows the log's lines on standard error as they happen, and so does the environment variable
 `KITROLL_DEBUG=1`. The format of the log can change in any version.
 
+### The names of items
+
+Each thing that kitroll saves has a name, which is the same in every command. It is also what goes under `skip` in
+[`kitroll.toml`](settings-repo.md#kitrolltoml). The first word says what it is:
+
+| Item | Such as |
+|---|---|
+| a config file | `file .zprofile` |
+
+More come with the issues for apps ([#14](https://github.com/seanmccu/kitroll/issues/14)) and settings
+([#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15)).
+
 ## The commands
+
+### init
+
+```
+kitroll init <repo-url> [--name NAME] [--yes]
+```
+
+Saves the first Mac to the settings repo: a private git repo of your own, which can be empty.
+
+1. It clones the repo to `~/.kitroll/repo`.
+2. It asks what this Mac is called, which is the name of its folder in the repo. Return takes the computer's name.
+   `--name` answers it, and so does `machine.name` in the [settings](#settings). A name has small letters, digits and
+   dashes.
+3. It lists what it is going to save, and asks. `--yes` answers it.
+4. It saves this Mac, as [`kitroll save`](#save) does, with a [`kitroll.toml`](settings-repo.md#kitrolltoml) that has
+   every key explained and empty.
+5. It writes `repo.url` and `machine.name` to the settings file.
+
+If it stops before the push, by an error or by a no, this Mac and the repo are as they were.
+
+It refuses:
+
+- a repo that is public, or that it can't tell is private. That is checked again before every push;
+- a URL that isn't an HTTPS or SSH one, or that has a user name, password or token in it. git has to be signed in
+  already: kitroll never asks for a password;
+- a repo that has Macs in it. `kitroll join` is going to add another one
+  ([#1](https://github.com/seanmccu/kitroll/issues/1));
+- a Mac that is set up already.
+
+### save
+
+```
+kitroll save [--yes]
+```
+
+Makes this Mac's folder in the settings repo match the Mac. It gets what the repo has, lists what changed here, asks,
+looks for secrets, commits to `main` and pushes.
+
+```
+$ kitroll save
+==> To save
+    kitroll.toml: changed
+    file .vimrc: new
+    file .zprofile: changed
+==> Waiting for an apply
+    file .gitconfig: it can't be written: Permission denied
+Save this to the settings repo? [y/N] y
+==> Saved desktop: 2 config files, kitroll.toml
+```
+
+| Under "To save" | What the save does |
+|---|---|
+| `new` | adds it to the folder |
+| `changed`, or the old and the new value | records what this Mac has |
+| `gone` | takes it out of the folder, because this Mac doesn't have it any more |
+| `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it |
+
+- **What waits for an apply stays in the folder.** [design.md](design.md#what-waits) says what waits and why.
+- **An edit of this Mac's `kitroll.toml`** in `~/.kitroll/repo` is saved too. If it was also changed on GitHub, kitroll
+  stops and says so.
+- **It needs [gitleaks](https://github.com/gitleaks/gitleaks),** and saves nothing without it. If that finds a secret,
+  nothing is committed, and the error says where it is.
+  [settings-repo.md](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret) says what to do.
+- **If the push fails,** the save is committed on this Mac, and the next one pushes it.
+- **If a part of the setup can't be read,** such as a config file without permission, that part is left alone, with a
+  `FAIL` line, and the others are saved.
+- **Other Macs' folders are never changed.**
 
 ### config
 
@@ -166,5 +247,8 @@ The settings file is this Mac's own. It is never synced.
 | Path | What it is |
 |---|---|
 | `config.toml` | the [settings](#settings) |
+| `repo/` | the clone of the [settings repo](settings-repo.md) |
+| `repo.new/` | the clone while `init` is working on it |
+| `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |
 | `logs/` | the [logs](#the-log) |
 | `lock` | keeps two runs from overlapping: a second kitroll waits until the first one is done. An empty file that can stay, since a kitroll that ends lets go of it, also after a crash |

@@ -260,6 +260,10 @@ def test_a_folder_that_is_there_already_is_left_alone(desktop: Mac) -> None:
     assert desktop.files()["kitroll.toml"] == "edited"
 
 
+def test_a_clone_knows_the_url_it_was_made_with(desktop: Mac) -> None:
+    assert desktop.repo.url() == URL  # and not where the user's settings send git instead
+
+
 # pull
 
 
@@ -494,6 +498,23 @@ def test_nothing_is_committed_without_gitleaks(desktop: Mac) -> None:
     with pytest.raises(KitrollError, match="brew install gitleaks"):
         desktop.repo.commit("desktop", "desktop: 1 setting")
     assert desktop.git("rev-parse", "HEAD") == head and desktop.git("status", "--short") == ""
+
+
+@pytest.mark.parametrize("committed", [False, True])
+def test_a_folder_can_be_put_back(committed: bool, github: Path, tmp_path: Path) -> None:
+    """As after a save that couldn't write all of it."""
+    mac = Mac(tmp_path / "desktop")
+    if committed:
+        mac.save(kitroll="mine", settings="a = 1\n")
+        assert not mac.repo.edited("desktop")
+    before = mac.files()
+    mac.put("kitroll.toml", "edited")
+    assert mac.repo.edited("desktop")
+    mac.put("settings.toml", "a = 2\n")
+    mac.put("files/new", "")
+    mac.repo.put_back("desktop")
+    assert mac.files() == before | {"kitroll.toml": "edited"}
+    assert mac.repo.edited("desktop") and mac.git("diff", "--cached", "--name-only") == ""
 
 
 @pytest.mark.parametrize("answer", [Completed(1, b"", ""), Completed(0, b"[]", "[git] fatal: no")])

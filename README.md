@@ -24,7 +24,8 @@ you choose it.
 
 ## Commands
 
-So far, only `kitroll config`, which shows kitroll's own settings and where each came from. It is in
+So far, `kitroll init` and `kitroll save` save the config files you name, and `kitroll config` shows kitroll's own
+settings and where each came from. They are in
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md), with the options, output, exit codes and log
 that every command has.
 

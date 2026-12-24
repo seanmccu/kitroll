@@ -24,6 +24,21 @@ class Home:
         return self.root / "logs"
 
     @property
+    def repo(self) -> Path:
+        """The clone of the settings repo. A Mac that has one is set up."""
+        return self.root / "repo"
+
+    @property
+    def draft(self) -> Path:
+        """The clone while init works on it. It becomes repo as the last step."""
+        return self.root / "repo.new"
+
+    @property
+    def waiting(self) -> Path:
+        """What still waits for an apply (waiting.py)."""
+        return self.root / "waiting.json"
+
+    @property
     def lock(self) -> Path:
         """What keeps two runs from overlapping (lock.py)."""
         return self.root / "lock"

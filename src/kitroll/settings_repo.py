@@ -65,6 +65,10 @@ class SettingsRepo:
         """This Mac's folder. It doesn't have to be there yet."""
         return self.path / _inside(mac)
 
+    def url(self) -> str:
+        """The URL that the repo was cloned from."""
+        return self._git("config", "--get", "remote.origin.url").strip()
+
     def macs(self) -> list[str]:
         """The Macs in the repo, by name."""
         return sorted(file.parent.name for file in (self.path / MACHINES).glob(f"*/{MAC_FILE}"))
@@ -137,10 +141,20 @@ class SettingsRepo:
             self._stop_at_secrets()
             self._git("commit", "--quiet", "--file=-", input=message.encode(), env=_signed_by(mac))
         except BaseException:
-            self._put_back(folder)
-            self._unstage(folder)
+            self.put_back(mac)
             raise
         return True
+
+    def put_back(self, mac: str) -> None:
+        """Make this Mac's folder again what git has, but for what the user wrote in kitroll.toml."""
+        folder = _inside(mac)
+        self._put_back(folder)
+        self._unstage(folder)
+
+    def edited(self, mac: str) -> bool:
+        """Whether the user changed this Mac's kitroll.toml and it isn't committed yet."""
+        mac_file = f"{_inside(mac)}/{MAC_FILE}"
+        return self._hash(mac_file) != self._id(f"HEAD:{mac_file}")
 
     def push(self, mac: str) -> None:
         """Push what is committed, also by an earlier save, after checking that the repo is private. If there is nothing
