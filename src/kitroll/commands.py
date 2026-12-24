@@ -15,18 +15,20 @@ from pathlib import Path
 from kitroll import compare, files, machine_file, waiting
 from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
+from kitroll.choosing import Choices
 from kitroll.compare import Comparison, Difference, still_waiting
 from kitroll.errors import KitrollError
 from kitroll.home import Home
 from kitroll.lock import hold
-from kitroll.parts import Item, Result
+from kitroll.parts import Item, Part, Result
 from kitroll.progress import Progress
 from kitroll.report import Report
 from kitroll.runner import Runner
 from kitroll.settings import Settings, with_values
-from kitroll.settings_repo import MAC_FILE, SettingsRepo
+from kitroll.settings_repo import MAC_FILE, SecretFound, SettingsRepo
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
+EDITED = f"{MAC_FILE}: changed"  # the line about the user's own edit of it
 
 
 @dataclass(frozen=True)
@@ -54,57 +56,172 @@ class Kitroll:
 
     def look(self, folder: Path) -> list[Comparison]:
         """Compare this Mac with its folder in the settings repo."""
+        parts, skip = self._parts(folder)
+        return compare.compare(parts, folder, skip, waiting.read(self.home.waiting))
+
+    def look_across(self, other: Path, folder: Path) -> list[Comparison]:
+        """Compare this Mac, as it is now, with another Mac's folder, by its own kitroll.toml. None of it waits."""
+        parts, skip = self._parts(folder)
+        return compare.compare(parts, other, skip, {})
+
+    def look_at(self, other: Path, folder: Path) -> list[Comparison]:
+        """Compare another Mac's folder with this Mac's: what this Mac's would get from it."""
+        parts, skip = self._parts(folder)
+        return compare.compare_folders(parts, other, folder, skip)
+
+    def _parts(self, folder: Path) -> tuple[Sequence[Part], Collection[str]]:
+        """The parts of this Mac's setup, and what is under skip, as the kitroll.toml in its folder says."""
         choices = machine_file.read(folder / MAC_FILE)
-        parts = parts_of(Mac(self.user, self.runner, choices))
-        return compare.compare(parts, folder, choices.skip, waiting.read(self.home.waiting))
+        return parts_of(Mac(self.user, self.runner, choices)), choices.skip
 
 
 def init(kitroll: Kitroll, url: str, name: str | None, *, yes: bool) -> None:
-    """Set up the first Mac: give it a folder in the settings repo, and save it there.
+    """Set up the first Mac: give it a folder in the settings repo, and save it there."""
+    with _draft(kitroll, url) as repo:
+        if macs := repo.macs():
+            raise KitrollError(
+                f"the settings repo has Macs in it already ({', '.join(macs)}): add this one with kitroll join"
+            )
+        name = _checked(name or kitroll.settings.machine_name or _ask_name(kitroll))
+        _add_as_it_is(kitroll, repo, url, name, yes=yes)
 
-    All of it happens in a draft of the clone, which gets its real name as the last step. So a Mac with a clone is set
-    up, and one where init failed isn't: running it again starts over."""
-    home, progress = kitroll.home, kitroll.progress
+
+def join(kitroll: Kitroll, url: str, name: str | None, *, copy: str | None, as_is: bool, yes: bool) -> None:
+    """Set up a Mac with a settings repo that has others: as one of those, set up again, or with a new folder. copy is
+    the Mac to start as a copy of, and with as_is it starts as it is now. Without either, it asks."""
+    with _draft(kitroll, url) as repo:
+        macs = repo.macs()
+        if not macs:
+            raise KitrollError("the settings repo has no Macs in it yet: save the first one with kitroll init")
+        if copy is not None and copy not in macs:
+            raise KitrollError(f"the settings repo has no Mac called {copy} to copy, only {', '.join(macs)}")
+        name = _checked(name or kitroll.settings.machine_name or _ask_name(kitroll))
+        while name in macs:
+            if as_is or copy is not None:
+                option = "--as-is" if as_is else "--copy"
+                raise KitrollError(
+                    f"the settings repo has a Mac called {name} already, and {option} makes a new folder: give this "
+                    f"Mac another name, or leave out {option} if it is that Mac, set up again"
+                )
+            question = f"The settings repo has a Mac called {name}. Is this that Mac, set up again?"
+            if yes or kitroll.asker.yes(question, "--yes"):
+                _take_over(kitroll, url, name)
+                return
+            name = _checked(_ask_name(kitroll))
+        if copy is None and not as_is:
+            copy = _ask_start(kitroll, repo, name)
+        if copy is None:
+            _add_as_it_is(kitroll, repo, url, name, yes=yes)
+        else:
+            _add_as_copy(kitroll, repo, url, name, copy, yes=yes)
+
+
+@contextmanager
+def _draft(kitroll: Kitroll, url: str) -> Iterator[SettingsRepo]:
+    """A clone of the settings repo to set this Mac up with. It is a draft until _finish gives it its real name, and is
+    gone if that never happens. So a Mac with a clone is set up, and one where init or join failed isn't: running it
+    again starts over."""
+    home = kitroll.home
     with kitroll.alone():
         if home.repo.exists():
             raise KitrollError(f"this Mac is set up already, with the clone in {home.repo}: kitroll save saves it")
-        shutil.rmtree(home.draft, ignore_errors=True)  # from an init that was cut off
+        shutil.rmtree(home.draft, ignore_errors=True)  # from a run that was cut off
         repo = kitroll.repo(home.draft)
         try:
-            with progress.show("cloning the settings repo"):
+            with kitroll.progress.show("cloning the settings repo"):
                 repo.clone(url)
-            if macs := repo.macs():
-                raise KitrollError(
-                    f"the settings repo has Macs in it already ({', '.join(macs)}): add this one with kitroll join"
-                )
-            name = _checked(name or kitroll.settings.machine_name or _ask_name(kitroll))
-            config = with_values(kitroll.settings, {"repo.url": url, "machine.name": name})
-            folder = repo.folder(name)
-            if folder.exists():
-                raise KitrollError(
-                    f"the settings repo has a folder for {name} that kitroll didn't make: remove it first"
-                )
-            files.replace(folder / MAC_FILE, machine_file.NEW_TEXT.encode(), 0o644)
-            with progress.show("looking at this Mac"):
-                found = kitroll.look(folder)
-            _show(kitroll.report, found, [f"{MAC_FILE}: new"])
-            if not yes and not kitroll.asker.yes(f"Save this Mac to the settings repo as {name}?", "--yes"):
-                shutil.rmtree(home.draft)
-                kitroll.report.heading("Nothing was saved, and this Mac isn't set up")
-                return
-            _save(kitroll, repo, name, found, [f"{MAC_FILE}: new"], what="a new Mac")
-        except BaseException:
+            yield repo
+        finally:
             shutil.rmtree(home.draft, ignore_errors=True)
-            raise
-        if config is not None:
-            files.replace(kitroll.settings.file or home.config, config.encode())
-        home.draft.rename(home.repo)
-        # Last: on a Mac that isn't set up, a list would say that nothing waits in a folder it takes over later
-        waiting.write(home.waiting, {})
+
+
+def _ask_start(kitroll: Kitroll, repo: SettingsRepo, name: str) -> str | None:
+    """How a new Mac starts: as a copy of the one that this gives, or for None as it is now."""
+    macs = repo.macs()
+    ways = [f"as a copy of {mac}, {_saved_when(repo.last_saved(mac))}" for mac in macs] + ["as it is now"]
+    _list(kitroll.report, "This Mac can start", [(f"{number}  {way}", "") for number, way in enumerate(ways, 1)])
+    question = f"The settings repo has no Mac called {name}. How does this one start?"
+    number = kitroll.asker.number(question, len(ways), "--copy MAC or --as-is")
+    return macs[number - 1] if number <= len(macs) else None
+
+
+def _add_as_it_is(kitroll: Kitroll, repo: SettingsRepo, url: str, name: str, *, yes: bool) -> None:
+    """Give this Mac a new folder in the settings repo, and save what is on it there."""
+    config = _config(kitroll, url, name)
+    folder = _new_folder(repo, name, machine_file.NEW_TEXT.encode())
+    with kitroll.progress.show("looking at this Mac"):
+        found = kitroll.look(folder)
+    _show(kitroll.report, found, [f"{MAC_FILE}: new"])
+    if not yes and not kitroll.asker.yes(f"Save this Mac to the settings repo as {name}?", "--yes"):
+        kitroll.report.heading("Nothing was saved, and this Mac isn't set up")
+        return
+    _save(kitroll, repo, name, found, [f"{MAC_FILE}: new"], what="a new Mac")
+    _finish(kitroll, config, {})
     kitroll.report.item(
-        f"to keep config files too, list them in {home.repo / folder.relative_to(home.draft) / MAC_FILE}, and run "
-        "kitroll save"
+        f"to keep config files too, list them in {kitroll.home.repo / folder.relative_to(repo.path) / MAC_FILE}, and "
+        "run kitroll save"
     )
+
+
+def _add_as_copy(kitroll: Kitroll, repo: SettingsRepo, url: str, name: str, other: str, *, yes: bool) -> None:
+    """Give this Mac a new folder in the settings repo, with what another Mac has there, but for what the user takes
+    out. This Mac stays as it is, and all of it waits."""
+    config = _config(kitroll, url, name)
+    folder = _new_folder(repo, name, (repo.folder(other) / MAC_FILE).read_bytes())
+    with kitroll.progress.show(f"looking at what {other} has"):
+        found = kitroll.look_at(repo.folder(other), folder)
+    kitroll.report.heading(f"To copy from {other}, with its {MAC_FILE}")
+    choices = Choices(found, _there)
+    choices.show(kitroll.report)
+    if not yes:
+        left_out = choices.ask(kitroll.asker, "Which of these don't belong on this Mac?", "--yes")
+        found = compare.only(found, lambda item: item not in left_out)
+    try:
+        _save(kitroll, repo, name, found, [f"{MAC_FILE}: new"], what=f"a copy of {other}")
+    except SecretFound as e:
+        raise SecretFound(
+            e.where,
+            f"It comes from {other}. Take it out there and save that Mac, or leave it out of the copy. If it is no "
+            f"secret, add that line to .gitleaksignore in the settings repo: on GitHub, or on {other} with a commit "
+            "and a push. Then run this again",
+        ) from None
+    _finish(kitroll, config, None)
+    _apply_is_next(kitroll.report)
+
+
+def _new_folder(repo: SettingsRepo, name: str, mac_file: bytes) -> Path:
+    """Make a folder for this Mac in the settings repo, with this kitroll.toml."""
+    folder = repo.folder(name)
+    if folder.exists():
+        raise KitrollError(f"the settings repo has a folder for {name} that kitroll didn't make: remove it first")
+    files.replace(folder / MAC_FILE, mac_file, 0o644)
+    return folder
+
+
+def _take_over(kitroll: Kitroll, url: str, name: str) -> None:
+    """Take over the folder that the settings repo has for this Mac. Nothing in it changes, and all of it waits."""
+    _finish(kitroll, _config(kitroll, url, name), None)
+    kitroll.report.heading(f"This Mac is set up as {name}")
+    _apply_is_next(kitroll.report)
+
+
+def _apply_is_next(report: Report) -> None:
+    report.item("to get what the settings repo has for it, run kitroll apply")
+
+
+def _config(kitroll: Kitroll, url: str, name: str) -> str | None:
+    """The text of the settings file for this Mac. None if it says all of it already."""
+    return with_values(kitroll.settings, {"repo.url": url, "machine.name": name})
+
+
+def _finish(kitroll: Kitroll, config: str | None, waits: Mapping[str, str] | None) -> None:
+    """Make the draft this Mac's clone, with the settings file and the waiting list that go with it. The clone comes
+    last: with it, this Mac is set up, and a list from an earlier setup would count for it."""
+    home = kitroll.home
+    if config is not None:
+        files.replace(kitroll.settings.file or home.config, config.encode())
+    waiting.write(home.waiting, waits)
+    home.draft.rename(home.repo)
 
 
 def save(kitroll: Kitroll, *, yes: bool) -> None:
@@ -134,8 +251,7 @@ def status(kitroll: Kitroll) -> None:
     """Show what a save would change, what waits for an apply, and what is seen and not saved. Changes nothing, and
     doesn't use the network."""
     seen = _look(kitroll)
-    ago = f"last saved {_ago(datetime.now(UTC) - seen.last_saved)}" if seen.last_saved else "never saved"
-    kitroll.report.heading(f"{seen.name}, {ago}")
+    kitroll.report.heading(f"{seen.name}, {_saved_when(seen.last_saved)}")
     if not seen.pushed:
         kitroll.report.warn("the last save wasn't pushed: the next one pushes it")
     _show(kitroll.report, seen.found, seen.by_hand)
@@ -198,44 +314,153 @@ def apply(kitroll: Kitroll, *, yes: bool) -> None:
             kitroll.progress.step("looking at this Mac")
             found = kitroll.look(repo.folder(name))
         wanted = [difference for c in found for difference in c.differences if difference.for_apply]
-        by_hand = [item for change in wanted if (item := change.saved) and item.step]
-        steps = {item.name: item.step for item in by_hand}
-        changes = [change for change in wanted if change.name not in steps]
-        extra = [change.name for c in found for change in c.differences if change.saved is None]
+        changes = [change for change in wanted if not change.step]
         _list(report, "To apply", [_line(change, to_mac=True) for change in changes])
-        _list(report, "Left to you", [(f"{item.name}: {item.step}", _to_set(item)) for item in by_hand])
-        _list(report, "Only on this Mac, and not saved", [(name, "") for name in extra])
+        _left_to_you(report, wanted)
+        _list(report, "Only on this Mac, and not saved", [(name, "") for name in _only_here(found)])
         _problems(report, found)
         if not changes:
             report.heading("Nothing to apply")
-            waiting.write(kitroll.home.waiting, still_waiting(found) | steps)
+            waiting.write(kitroll.home.waiting, still_waiting(found) | {change.name: change.step for change in wanted})
             return
         if not yes and not kitroll.asker.yes("Apply this to this Mac?", "--yes"):
             report.heading("Nothing was applied")
             return
-        backup = _back_up(kitroll.home, found, {change.name for change in changes})
-        if backup:
-            report.heading(f"What this replaces is in {backup}")
+        _apply(kitroll, found, wanted)
+
+
+def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Difference]) -> None:
+    """Get these of the differences on this Mac, after a backup of what that replaces, and say what came of each. What
+    is left to a person only waits then."""
+    report = kitroll.report
+    changing = {change.name for change in wanted if not change.step}
+    backup = _back_up(kitroll.home, found, changing)
+    if backup:
+        report.heading(f"What this replaces is in {backup}")
+    if changing:
         report.heading("Applying")
-        failed: dict[str, KitrollError] = {}
-        later: list[str] = []
+    failed: dict[str, KitrollError] = {}
+    later: list[str] = []
 
-        def came_of(result: Result) -> None:
-            if result.problem:
-                failed[result.name] = result.problem
-            else:
-                report.ok(result.name)
-                if result.sign_out:
-                    later.append(result.name)
+    def came_of(result: Result) -> None:
+        if result.problem:
+            failed[result.name] = result.problem
+        else:
+            report.ok(result.name)
+            if result.sign_out:
+                later.append(result.name)
 
-        # Homebrew runs sudo for some apps, which asks at the terminal by itself
-        with kitroll.progress.show("applying, which may ask for your password", still=True):
-            compare.apply(found, kitroll.home.waiting, came_of)
-        if failed:
-            report.heading("Failed, and waiting for the next apply")
-        for failure, problem in failed.items():
-            _fail(report, failure, problem)
-        _list(report, "Sign out and in again, for these to take effect", [(name, "") for name in later])
+    # Homebrew runs sudo for some apps, which asks at the terminal by itself
+    with kitroll.progress.show("applying, which may ask for your password", still=True):
+        compare.apply(found, kitroll.home.waiting, came_of, {change.name for change in wanted}.__contains__)
+    if failed:
+        report.heading("Failed, and waiting for the next apply")
+    for failure, problem in failed.items():
+        _fail(report, failure, problem)
+    _list(report, "Sign out and in again, for these to take effect", [(name, "") for name in later])
+
+
+def compare_with(kitroll: Kitroll, other: str | None, take: Sequence[str]) -> None:
+    """Show what differs between this Mac and another one's folder in the settings repo, and get what the user chooses.
+    take has the names of items and groups that answer the question. Without another Mac, it lists those there are."""
+    report = kitroll.report
+    with kitroll.alone():
+        repo, name = _set_up(kitroll)
+        with kitroll.progress.show("pulling the settings repo"):
+            repo.pull(name)
+        macs = repo.macs()
+        if other is None:
+            lines = [
+                f"{mac}{' (this Mac)' if mac == name else ''}, {_saved_when(repo.last_saved(mac))}" for mac in macs
+            ]
+            _list(report, "Macs in the settings repo", [(line, "") for line in lines])
+            return
+        if other == name:
+            raise KitrollError(f"{name} is this Mac: kitroll status shows what differs between it and its folder")
+        if other not in macs:
+            raise KitrollError(f"the settings repo has no Mac called {other}, only {', '.join(macs)}")
+        with kitroll.progress.show("looking at this Mac"):
+            found = kitroll.look_across(repo.folder(other), repo.folder(name))
+        report.heading(f"{other}, {_saved_when(repo.last_saved(other))}")
+        taken = _choose(kitroll, found, other, repo.folder(name) / MAC_FILE, take)
+        if taken:
+            _take(kitroll, repo, name, other, taken)
+
+
+def _choose(
+    kitroll: Kitroll, found: Sequence[Comparison], other: str, mac_file: Path, take: Sequence[str]
+) -> Collection[str]:
+    """Show what differs from another Mac, and return the names of the items to take from it."""
+    report = kitroll.report
+    wanted = [(c.part, d.saved) for c in found for d in c.differences if d.for_apply and d.saved]
+    first = {item.name: advice for part, item in wanted if (advice := part.needs_first(item))}
+    offered = {item.name for _, item in wanted} - first.keys()
+    choices = Choices(compare.only(found, offered.__contains__), lambda change: _line(change, to_mac=True))
+    choices.show(report)
+    _list(report, f"To take these, first edit {mac_file}", [(f"{name}: {text}", "") for name, text in first.items()])
+    _list(report, f"On this Mac, and not on {other}", [(name, "") for name in _only_here(found)])
+    _problems(report, found)
+    taken: set[str] = set()
+    if take:
+        taken = taken.union(*(_named(found, first, name, other, mac_file) for name in take))
+    elif kitroll.asker.can_ask:
+        taken = choices.ask(kitroll.asker, "Which of these do you want to take?", "--take ITEM")
+    if not taken:
+        report.heading("Nothing was taken" if offered and not take else "Nothing to take")
+    return taken
+
+
+def _named(
+    found: Sequence[Comparison], first: Mapping[str, str], name: str, other: str, mac_file: Path
+) -> Collection[str]:
+    """The items to take for a --take, by name: one by its own, or several by that of their group. What this Mac has
+    already isn't among them. An error if they can't be taken. first is what needs an edit of kitroll.toml before."""
+    for comparison in found:
+        problem = comparison.problem
+        if problem and any(compare.is_named(item, [name]) for item in comparison.saved):
+            raise KitrollError(
+                f"nothing was taken: kitroll can't tell whether this Mac has {name}: {problem}",
+                unlogged=problem.unlogged,
+            )
+    names = {item.name for c in found for item in c.saved if compare.is_named(item, [name])}
+    if not names:
+        raise KitrollError(f"nothing was taken: {other} has nothing called {name} in its folder")
+    names -= {difference.name for c in found for difference in c.differences if difference.skipped}
+    if not names:
+        raise KitrollError(f"nothing was taken: {name} is under skip in {mac_file}")
+    if edits := [first[each] for each in sorted(names) if each in first]:
+        raise KitrollError(f"nothing was taken: for {name}, first edit {mac_file}: {', '.join(edits)}")
+    return names & {difference.name for c in found for difference in c.differences}
+
+
+def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Collection[str]) -> None:
+    """Write these items of another Mac to this one's folder, save that, and then get them on this Mac. Nothing else is
+    saved or applied."""
+    folder, path = repo.folder(name), kitroll.home.waiting
+    found = compare.only(kitroll.look_at(repo.folder(other), folder), taken.__contains__)
+    waits, last_commit = waiting.read(path), repo.last_commit()
+    if waits is not None:  # without a list, everything in the folder waits already
+        # Before the folder has them: if this is stopped before the Mac does, a save must not take them for gone
+        waiting.write(path, waits | dict.fromkeys(taken, f"taken from {other}, and not applied yet"))
+    try:
+        _save(kitroll, repo, name, found, _by_hand(repo, name), what=f"taken from {other}")
+    except SecretFound as e:
+        where = f"What isn't in {MAC_FILE} comes from {other}" if repo.edited(name) else f"It comes from {other}"
+        raise SecretFound(
+            e.where,
+            f"{where}. Take it out there and save that Mac, or don't take it. If it is no secret, add that line to "
+            f".gitleaksignore in the settings repo, and commit and push it: one for {other} doesn't count for {name}. "
+            "Then run this again",
+        ) from None
+    finally:
+        if repo.last_commit() == last_commit:  # or an apply would undo a change on this Mac that isn't saved yet
+            waiting.write(path, waits)
+    with kitroll.progress.show("looking at this Mac"):
+        found = kitroll.look(folder)
+    _problems(kitroll.report, [c for c in found if any(item.name in taken for item in c.saved)])
+    wanted = [change for c in found for change in c.differences if change.for_apply and change.name in taken]
+    _left_to_you(kitroll.report, wanted)
+    _apply(kitroll, found, wanted)
 
 
 def _back_up(home: Home, found: Sequence[Comparison], changing: Collection[str]) -> Path | None:
@@ -255,26 +480,30 @@ def _back_up(home: Home, found: Sequence[Comparison], changing: Collection[str])
 def _save(
     kitroll: Kitroll, repo: SettingsRepo, name: str, found: Sequence[Comparison], by_hand: Sequence[str], what: str = ""
 ) -> None:
-    """Write what differs to this Mac's folder, commit it and push it."""
-    counted = ", ".join(filter(None, [what, compare.summary(found), "" if what or not by_hand else MAC_FILE]))
+    """Write what differs to this Mac's folder, commit it and push it, with what an earlier save couldn't push."""
+    counted = ", ".join(filter(None, [what, compare.summary(found), MAC_FILE if EDITED in by_hand else ""]))
     lines = [*by_hand, *(_text(difference) for c in found for difference in c.differences if difference.for_save)]
     with kitroll.progress.show("looking for secrets"):
         try:
             compare.store(found, repo.folder(name))
-            repo.commit(name, "\n".join([f"{name}: {counted}", "", *lines, ""]))
+            committed = repo.commit(name, "\n".join([f"{name}: {counted}", "", *lines, ""]))
         except BaseException:
             repo.put_back(name)  # or status would take what wasn't saved for what was
             raise
         kitroll.progress.step("pushing to the settings repo")
         repo.push(name)
-    kitroll.report.heading(f"Saved {name}: {counted}")
+    if committed:  # or the folder has all of it already, such as what another Mac has too
+        kitroll.report.heading(f"Saved {name}: {counted}")
 
 
 def _set_up(kitroll: Kitroll) -> tuple[SettingsRepo, str]:
     """The clone, and this Mac's name. An error if this Mac isn't set up, or not with what the settings say."""
     repo, url, name = kitroll.repo(kitroll.home.repo), kitroll.settings.repo_url, kitroll.settings.machine_name
     if not repo.path.exists():
-        raise KitrollError("this Mac isn't set up yet: run kitroll init <repo-url>")
+        raise KitrollError(
+            "this Mac isn't set up yet: run kitroll init <repo-url>, or kitroll join <repo-url> if that repo has Macs "
+            "in it already"
+        )
     if name is None:
         raise KitrollError("the settings don't say which Mac this is: set machine.name (kitroll config shows them)")
     if url is not None and url != repo.url():
@@ -286,7 +515,7 @@ def _set_up(kitroll: Kitroll) -> tuple[SettingsRepo, str]:
 
 def _by_hand(repo: SettingsRepo, name: str) -> list[str]:
     """The line about kitroll.toml, if the user changed it since the last save."""
-    return [f"{MAC_FILE}: changed"] if repo.edited(name) else []
+    return [EDITED] if repo.edited(name) else []
 
 
 def _ask_name(kitroll: Kitroll) -> str:
@@ -324,6 +553,17 @@ def _list(report: Report, heading: str, lines: Sequence[tuple[str, str]]) -> Non
         report.item(text, value)
 
 
+def _left_to_you(report: Report, wanted: Sequence[Difference]) -> None:
+    """What a person has to do for this Mac to get what its folder has."""
+    items = [change.saved for change in wanted if change.saved and change.step]
+    _list(report, "Left to you", [(f"{item.name}: {item.step}", _to_set(item)) for item in items])
+
+
+def _only_here(found: Sequence[Comparison]) -> list[str]:
+    """The names of what this Mac has and the folder doesn't."""
+    return [change.name for comparison in found for change in comparison.differences if change.saved is None]
+
+
 def _problems(report: Report, found: Sequence[Comparison]) -> None:
     for comparison in found:
         if comparison.problem:
@@ -355,10 +595,19 @@ def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
     return change.name, f"{old.shown} -> {new.shown}"
 
 
+def _there(change: Difference) -> tuple[str, str]:
+    """What another Mac has: the item, and its value apart."""
+    return change.name, change.here.shown if change.here else ""
+
+
 def _to_set(item: Item) -> str:
     """The value that a person has to set for an item that is left to them, to show after what they have to do. An item
     without a value, such as an app to download, has none to set."""
     return item.shown if item.step and item.value is not None else ""
+
+
+def _saved_when(last_saved: datetime | None) -> str:
+    return f"last saved {_ago(datetime.now(UTC) - last_saved)}" if last_saved else "never saved"
 
 
 def _ago(passed: timedelta) -> str:

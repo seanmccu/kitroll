@@ -38,7 +38,8 @@ The run installs what the scenarios need with Homebrew.
 
 - **`FAIL`** is a bug, in kitroll or in the test. The other scenarios still run. The scenario's folder stays, and CI
   keeps it as the artifact `failed-scenarios`: `home` is the home folder, with kitroll's logs in `.kitroll/logs`,
-  `server` has the settings repo, and `kitroll.txt` is what kitroll showed.
+  `server` has the settings repo, and `kitroll.txt` is what kitroll showed. In a scenario with more Macs, each other one
+  has its home folder next to `home`, and each line in `kitroll.txt` with a command starts with the folder it ran in.
 - **`SKIP`** says why this Mac can't show what the scenario checks.
 - **If the weekly run fails and `main` didn't change,** something new in Homebrew, an app or macOS broke kitroll or the
   test. The report at the end of the run has the versions.
@@ -49,8 +50,13 @@ A new home folder, and a new settings repo, `world.url`, which git is signed in 
 small HTTPS server that asks for a sign-in: kitroll takes no repo that is only a folder, and checks that this one is
 private as it does for a user.
 
+`world.another(name)` is another Mac with the same settings repo, for a scenario that needs several. It has a home
+folder of its own, so its own config files and its own kitroll. But it is the same VM, so the settings and apps are
+shared: change them to what the other Mac has before the scenario goes on with it. `several_macs.py` is an example.
+
 After each scenario the test checks that the kitroll under test is what ran, that no planted secret is in the settings
-repo or a log, that no log has a line of a file that `world.write` wrote, and that no app was removed.
+repo or a log, that no log has a line of a file that `world.write` wrote, and that no app was removed. It checks all
+Macs that the scenario made.
 
 ## Add a scenario
 

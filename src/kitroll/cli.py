@@ -28,7 +28,7 @@ STOPPED = 130
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
-    "kitroll is being rebuilt. So far it knows apps and config files."
+    "kitroll is being rebuilt. So far it knows apps, macOS settings and config files."
 )
 
 _log = logging.getLogger(__name__)
@@ -40,12 +40,36 @@ def parser() -> argparse.ArgumentParser:
     _add_common_options(p)
     names = p.add_subparsers(title="commands", dest="command", metavar="<command>")
     init = _add_command(names, "init", "save the first Mac to a settings repo that has none yet")
-    init.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
-    init.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
+    join = _add_command(names, "join", "add this Mac to a settings repo that has others, or set up one of those again")
+    for p_new in (init, join):
+        p_new.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
+        p_new.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
+    start = join.add_mutually_exclusive_group()
+    start.add_argument("--copy", metavar="MAC", help="give this Mac a new folder, with what this other one has")
+    start.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
     for p_yes, what in ((init, "save"), (save, "save"), (apply, "apply")):
         p_yes.add_argument("--yes", action="store_true", help=f"{what} what it lists without asking")
+    join.add_argument(
+        "--yes",
+        action="store_true",
+        help="without asking, take over the folder of the Mac by that name, or with --copy or --as-is save all that "
+        "it lists",
+    )
+    compare = _add_command(
+        names,
+        "compare",
+        "show what differs between this Mac and another one in the settings repo, and take what you pick",
+    )
+    compare.add_argument("mac", metavar="<mac>", nargs="?", help="the other Mac. Without it, list those in the repo")
+    compare.add_argument(
+        "--take",
+        metavar="ITEM",
+        action="append",
+        default=[],
+        help="take this without asking: an item or a group, by its name in the list. For several, repeat the option",
+    )
     status = _add_command(names, "status", "show what differs between this Mac and the settings repo. Changes nothing")
     config = _add_command(names, "config", "show the settings and where each came from. Changes nothing")
     for p_json in (status, config):
@@ -93,6 +117,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command is None:
         p.print_help()
         return 0
+    if args.command == "compare" and args.take and args.mac is None:
+        p.error("--take needs the Mac to take from: kitroll compare <mac> --take ITEM")
     home = find(os.environ)
     args.verbose = args.verbose or debug_wanted(os.environ)
     progress = _progress(args)
@@ -177,10 +203,14 @@ def run(
     )
     if args.command == "init":
         commands.init(kitroll, args.url, args.name, yes=args.yes)
+    elif args.command == "join":
+        commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, yes=args.yes)
     elif args.command == "save":
         commands.save(kitroll, yes=args.yes)
     elif args.command == "apply":
         commands.apply(kitroll, yes=args.yes)
+    elif args.command == "compare":
+        commands.compare_with(kitroll, args.mac, args.take)
     elif args.json:
         _show(progress, commands.status_json(kitroll))
     else:

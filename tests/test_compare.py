@@ -7,7 +7,18 @@ import pytest
 from shelf import Shelf
 
 from kitroll import waiting
-from kitroll.compare import INTERRUPTED, Comparison, apply, compare, gaps, still_waiting, store, summary
+from kitroll.compare import (
+    INTERRUPTED,
+    Comparison,
+    apply,
+    compare,
+    compare_folders,
+    gaps,
+    only,
+    still_waiting,
+    store,
+    summary,
+)
 from kitroll.errors import KitrollError
 from kitroll.parts import Item, Part, Result
 
@@ -111,6 +122,25 @@ def test_a_save_after_a_half_failed_apply_takes_nothing_out(tmp_path: Path) -> N
     shelf.failing = {}
     assert setup.apply() == {"thing b": None}
     assert waiting.read(setup.list) == {}
+
+
+@pytest.mark.parametrize("listed", [True, False])
+def test_an_apply_of_only_some_leaves_the_others_and_what_waits_of_them(listed: bool, tmp_path: Path) -> None:
+    shelf = Shelf({"thing changed": "mac"}, steps={"thing step": "do it", "thing other step": "do it"})
+    shelf.failing = {"thing fails": "nobody was signed in"}
+    setup = Setup(tmp_path, shelf)
+    names = ("changed", "done", "fails", "step", "other step", "waits")
+    shelf.store(setup.folder, [Item(f"thing {name}", "folder") for name in names])
+    if listed:
+        waiting.write(setup.list, {"thing waits": "why", "thing done": "why"})
+    wanted = {"thing done", "thing fails", "thing step"}
+    results: list[Result] = []
+    apply(setup.compare(), setup.list, results.append, wanted.__contains__)
+    assert [result.name for result in results] == ["thing done", "thing fails"] == shelf.asked[0]
+    assert shelf.mac == {"thing changed": "mac", "thing done": "folder"}
+    # Without a list everything waited, so what wasn't wanted still does
+    others = {"thing waits": "why"} if listed else {f"thing {name}": "" for name in ("changed", "other step", "waits")}
+    assert waiting.read(setup.list) == {"thing fails": "nobody was signed in", "thing step": "do it"} | others
 
 
 @pytest.mark.parametrize("stop", [KeyboardInterrupt(), RuntimeError("a bug")])
@@ -233,6 +263,63 @@ def test_gaps_leave_out_what_is_skipped_or_differs(tmp_path: Path) -> None:
     things.unsaved = {"thing a": "do this", "thing b": "do this", "thing c": "do this"}
     others.unsaved = {"other d": "do that"}
     assert gaps(setup.compare(), ["thing b"]) == {"thing c": "do this", "other d": "do that"}
+
+
+# Another Mac's folder in the place of this Mac
+
+
+@pytest.fixture
+def two(tmp_path: Path) -> tuple[Shelf, Path, Path]:
+    """A part, and the folders of another Mac and of this one. This Mac itself can't be read: nobody may ask it."""
+    shelf = Shelf({})
+    shelf.unreadable = AssertionError("this Mac doesn't matter")
+    other, folder = tmp_path / "desktop", tmp_path / "laptop"
+    shelf.store(other, [Item(f"thing {name}", "desktop's") for name in ("app a", "app b", "other", "same")])
+    return shelf, other, folder
+
+
+def contents(shelf: Shelf, folder: Path) -> dict[str, object]:
+    return {item.name: item.value for item in shelf.load(folder)}
+
+
+def test_all_that_another_mac_has_is_new_to_an_empty_folder(two: tuple[Shelf, Path, Path]) -> None:
+    shelf, other, folder = two
+    before = contents(shelf, other)
+    found = compare_folders([shelf], other, folder, [])
+    assert [(d.name, d.saved) for d in found[0].differences] == [(name, None) for name in sorted(before)]
+    assert summary(found) == "4 things" and still_waiting(found) == {}
+    store(found, folder)
+    assert contents(shelf, folder) == before == contents(shelf, other)
+    assert summary(compare_folders([shelf], other, folder, [])) == ""
+
+
+def test_a_folder_with_something_in_it_gets_what_is_new_or_different_and_loses_nothing(
+    two: tuple[Shelf, Path, Path],
+) -> None:
+    shelf, other, folder = two
+    shelf.store(folder, [Item("thing app b", "mine"), Item("thing mine", "mine"), Item("thing same", "desktop's")])
+    before = contents(shelf, other)
+    found = compare_folders([shelf], other, folder, [])
+    seen = [(d.name, d.here and d.here.value, d.saved and d.saved.value) for d in found[0].differences]
+    assert seen == [
+        ("thing app a", "desktop's", None),
+        ("thing app b", "desktop's", "mine"),
+        ("thing other", "desktop's", None),
+    ]
+    store(only(found, {"thing app b"}.__contains__), folder)
+    assert contents(shelf, folder) == {"thing app b": "desktop's", "thing mine": "mine", "thing same": "desktop's"}
+    store(only(found, lambda name: name != "thing other"), folder)
+    assert contents(shelf, folder).keys() == {"thing app a", "thing app b", "thing mine", "thing same"}
+    assert contents(shelf, other) == before
+
+
+@pytest.mark.parametrize(
+    ("skip", "left"), [("thing app a", ["app b", "other", "same"]), ("thing app", ["other", "same"])]
+)
+def test_what_is_skipped_isnt_taken_from_another_mac(skip: str, left: list[str], two: tuple[Shelf, Path, Path]) -> None:
+    shelf, other, folder = two
+    (found,) = compare_folders([shelf], other, folder, [skip])
+    assert [difference.name for difference in found.differences] == [f"thing {name}" for name in left]
 
 
 def test_an_item_never_shows_its_value_by_accident() -> None:

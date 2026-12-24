@@ -39,16 +39,65 @@ another Mac writes to it.
 ## Every Mac is separate
 
 Each Mac has a folder of its own in the settings repo, with its complete setup. `save` and `apply` use only that one, so
-no Mac can change or undo another, and there is no order between them. What is in a folder is in
-[settings-repo.md](settings-repo.md).
+no Mac can change or undo another, and there is no order between them. A Mac gets something from another only when its
+user [takes it](#taking-something-from-another-mac). What is in a folder is in [settings-repo.md](settings-repo.md).
 
 A setup that Macs share, with each one's differences on top, was weighed and not chosen: every change would raise the
 question whether it is for all Macs or for one, and a wrong answer spreads a change nobody wanted, or hides one.
 
 ## A Mac is set up once all of it worked
 
-`init` works in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a Mac that
-has `~/.kitroll/repo` is set up, and there is nothing in between to repair: an `init` that failed is run again.
+`init` and `join` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a
+Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run again.
+
+## How a Mac joins
+
+`kitroll join` sets up a Mac with a repo that has others. The Mac's name says which folder is meant:
+
+- **A name that the repo has is that Mac, set up again:** one that was wiped, or a new one in place of an old one. It
+  takes over the folder, and nothing in the repo changes.
+- **A new name gets a new folder,** which is separate from then on. It starts as a copy of another Mac's, or with what
+  is on this Mac now.
+- **A copy is a save with the other Mac's folder in the place of this Mac.** So the same code compares, writes, scans
+  for secrets and commits, and a part only has to load and store its items. Nothing is read from this Mac or changed on
+  it.
+- **The other Mac's `kitroll.toml` is copied as it is,** also if something it names is taken out of the copy. It is the
+  user's file, with their comments, and kitroll never edits it.
+- **A copy asks what doesn't belong here, with everything chosen at first.** Somebody who copies a Mac wants most of it.
+- **There is no `--replace` to take over a folder.** It sounds as if it overwrites the other Mac, and the name already
+  says which one is meant.
+- **`join` asks before it takes over a folder, and Return is a no.** Two Macs in use that share a folder undo each
+  other's saves, and kitroll can't tell whether the other one is still in use.
+- **`--copy` or `--as-is` with a name that the repo has is an error,** also with `--yes`. They say that the folder is a
+  new one, so a script never takes over another Mac's by accident.
+- **A Mac that takes over a folder, or starts as a copy, has no waiting list at first,** so everything in the folder
+  that differs [waits](#what-waits). `join` removes a list that an earlier setup left. That one could say that nothing
+  waits, and the next save would empty the folder.
+
+## Taking something from another Mac
+
+With a complete folder for each Mac, a change that is wanted on every Mac is made once and then taken on each of the
+others. `kitroll compare` keeps that small: it lists what differs from another Mac, and one answer saves and applies
+what was chosen.
+
+- **It compares this Mac as it is now,** and not its folder. What was changed here and not saved yet counts, so nothing
+  is offered that this Mac has already.
+- **It only adds and changes.** That another Mac doesn't have something is no reason to remove it here. It is listed, so
+  that nobody has to look for it.
+- **Nothing is chosen at first,** other than in a copy. The two Macs differ on purpose, and most of the list is that.
+- **The answer is the go-ahead.** The list shows the old and the new value, so a second question would ask the same.
+- **The folder comes first, and then the Mac.** So the secret scan, the commit and the push, which can say no, come
+  before anything on the Mac changes.
+- **The [waiting list](#what-waits) comes before the folder.** In between, the folder has something this Mac doesn't. If
+  the run stops there, the next save would take that for something that was removed, and drop it.
+- **If nothing was committed, the waiting list is again what it was.** Otherwise a change on this Mac that isn't saved
+  yet would count as waiting, and the next apply would undo it. Whether something was committed is read from git, and
+  not from how the run ended.
+- **A Mac without a waiting list gets none before the folder is written.** Everything in its folder waits already, and a
+  list of only what was taken would say that the rest doesn't.
+- **What a user has to write in `kitroll.toml` first is said by the part.** A config file that isn't under `files` there
+  would never be saved again, and kitroll doesn't write that file. The core knows no part by name, so each part has a
+  method for it, `needs_first`. Only config files have something to say.
 
 ## The repo has to be private
 
@@ -91,7 +140,8 @@ be installed because nobody was signed in to the App Store. Without the waiting 
 folder, such an item looks like one that was removed from the Mac, and the next save would take it out of the folder.
 
 - **An apply puts everything it is about to do on the list before it starts,** and takes off what is done. So one that
-  is stopped halfway leaves the rest on it.
+  is stopped halfway leaves the rest on it. [`compare`](#taking-something-from-another-mac) does the same with what was
+  chosen.
 - **Without a list, everything in the folder that differs waits.** A new Mac that takes over the folder of an old one
   has none yet, so its first save can't empty that folder.
 - **An item leaves the list once the Mac has it,** however it got there.
@@ -109,9 +159,9 @@ the rest, without knowing any part by name:
 4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
    the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
 
-It also says why it can't tell whether this Mac has an item, if that is so, and names its own gaps: what it sees on the
-Mac and doesn't save, so that nothing is missed quietly. A name under
-`skip` is left out on purpose, so it isn't one.
+It also says why it can't tell whether this Mac has an item, if that is so, and what `kitroll.toml` needs before this
+Mac can [take one from another](#taking-something-from-another-mac). And it names its own gaps: what it sees on the Mac
+and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose, so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
   at once, so an interface for one item at a time would only fit config files and settings.

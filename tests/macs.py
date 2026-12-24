@@ -20,7 +20,6 @@ from terminal import Terminal
 from kitroll import apps, cli, preferences
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
-from kitroll.settings_repo import SettingsRepo
 
 URL = "https://example.com/you/my-macs.git"
 # What the stand-in for gitleaks takes for a secret
@@ -50,8 +49,10 @@ class Programs(SubprocessRunner):
         if args[0] in defaults.PROGRAMS:
             return Defaults(Path(os.environ["HOME"])).run(args, input=input, check=check)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
-        staged = super().run(["git", "diff", "--cached", "--text"], env=env, cwd=cwd).stdout
-        leaks = [{"Fingerprint": "machines/desktop/files/.zprofile:made-up:1"}] if SECRET.encode() in staged else []
+        assert cwd is not None
+        staged = super().run(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=d"], env=env, cwd=cwd)
+        found = [name for name in staged.stdout.decode().split("\0") if name and SECRET in (cwd / name).read_text()]
+        leaks = [{"Fingerprint": f"{name}:made-up:1"} for name in found]
         return Completed(3 if leaks else 0, json.dumps(leaks).encode(), "")
 
 
@@ -146,10 +147,8 @@ class Machine:
             return cli.main(argv)
 
     def take_over(self) -> None:
-        """Set this Mac up with the folder of its name, as kitroll join is going to do. Nothing was applied yet."""
-        self.github.monkeypatch.setenv("HOME", str(self.user))
-        SettingsRepo(self.home.repo, Programs(), lambda _: None).clone(URL)
-        self.home.config.write_text(f'[repo]\nurl = "{URL}"\n\n[machine]\nname = "{self.name}"\n', encoding="utf-8")
+        """Set this Mac up with the folder that the repo has for its name. Nothing was applied yet."""
+        assert self.run("join", URL, "--name", self.name, "--yes", "--quiet") == 0
 
     def log(self) -> str:
         return "".join(path.read_text(encoding="utf-8") for path in self.home.logs.glob("*.log"))

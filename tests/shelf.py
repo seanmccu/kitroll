@@ -23,6 +23,7 @@ class Shelf:
         self.asked: list[list[str]] = []
         self.unsaved: dict[str, str] = {}
         self.unsure: dict[str, str] = {}  # what this Mac can't tell whether it has, and why
+        self.first: dict[str, str] = {}  # what needs an edit of kitroll.toml first, and which
 
     def _item(self, name: str, value: str) -> Item:
         words = name.split()
@@ -60,3 +61,6 @@ class Shelf:
 
     def why_unsure(self, item: Item) -> str | None:
         return self.unsure.get(item.name)
+
+    def needs_first(self, item: Item) -> str | None:
+        return self.first.get(item.name)

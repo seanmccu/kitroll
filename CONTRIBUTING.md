@@ -70,6 +70,7 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 | `README.md` | what kitroll is; PyPI shows it too |
 | `docs/cli.md` | the command-line interface |
 | `docs/settings-repo.md` | the files in a user's settings repo |
+| `docs/several-macs.md` | how to use kitroll with several Macs, with an example |
 | `docs/apps.md` | which apps and tools are saved, and how they are installed |
 | `docs/macos-settings.md` | which macOS settings are saved, and when they take effect |
 | `docs/design.md` | the design |

@@ -89,3 +89,49 @@ def test_the_log_has_the_question_and_not_the_answer(logged: Callable[[], str]) 
     assert asker("laptop\n", Terminal()).text(NAME, "desktop", "--name") == "laptop"
     assert logged().endswith(f" INFO asked: {NAME}\n")
     assert "laptop" not in logged() and "desktop" not in logged()
+
+
+@pytest.mark.parametrize(
+    ("typed", "numbers"),
+    [
+        ("\n", set()),  # Return
+        ("3\n", {3}),
+        (" 3  5-8 \n", {3, 5, 6, 7, 8}),
+        ("3,5-6, 9\n", {3, 5, 6, 9}),
+        ("1-9\n", set(range(1, 10))),
+        ("4 2-5 3-3\n", {2, 3, 4, 5}),
+    ],
+)
+def test_numbers_and_ranges_are_picked_from_a_list(typed: str, numbers: set[int]) -> None:
+    screen = Terminal()
+    assert asker(typed, screen).numbers("Which of these?", 9, "--yes") == numbers
+    assert screen.getvalue() == "Which of these? [numbers such as 3 5-8, or Return for none] "
+
+
+@pytest.mark.parametrize(
+    "typed", ["0", "10", "3 10", "8-10", "0-2", "8-5", "-3", "3-", "3 - 5", "a", "3 a", "1.5", "³"]
+)
+def test_an_answer_that_isnt_numbers_from_the_list_is_asked_again(typed: str) -> None:
+    """Also if only a part of it is wrong: nothing is picked by half an answer."""
+    screen = Terminal()
+    assert asker(f"{typed}\n4\n", screen).numbers("Which of these?", 9, "--yes") == {4}
+    assert screen.getvalue().count("Which of these?") == 2
+
+
+@pytest.mark.parametrize("typed", ["", "0", "4", "1 2", "1-2", "a"])
+def test_one_number_is_asked_for_until_there_is_one(typed: str) -> None:
+    screen = Terminal()
+    assert asker(f"{typed}\n3\n", screen).number("Which one?", 3, "--copy") == 3
+    assert screen.getvalue() == "Which one? [1-3] " * 2
+
+
+def test_a_question_for_numbers_needs_an_answer_and_its_log_doesnt_have_it(logged: Callable[[], str]) -> None:
+    for typed in (None, "", "77\n"):  # nobody is there, Ctrl+D, and Ctrl+D after a wrong answer
+        with pytest.raises(KitrollError, match="^nothing was changed: .* or with --yes$"):
+            asker(typed, Terminal()).numbers("Which of these?", 9, "--yes")
+        with pytest.raises(KitrollError, match="^nothing was changed: .* or with --copy$"):
+            asker(typed, Terminal()).number("Which one?", 9, "--copy")
+    assert asker("66-68\n", Terminal()).numbers("Which of these?", 99, "--yes") == {66, 67, 68}
+    # Without the time, which can have the same digits
+    messages = {line.partition(" INFO ")[2] for line in logged().splitlines()}
+    assert messages == {"asked: Which of these?", "asked: Which one?"}
