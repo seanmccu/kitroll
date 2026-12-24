@@ -10,11 +10,13 @@ import sys
 import traceback
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TextIO
 
 from kitroll import __version__
 from kitroll.errors import KitrollError, SettingsError
 from kitroll.home import Home, find
 from kitroll.log import RunLog
+from kitroll.progress import Progress
 from kitroll.report import Level, Line, Report
 from kitroll.settings import Setting, Settings, Source, debug_wanted, env_name, load
 
@@ -80,74 +82,91 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.print_help()
         return 0
     home = find(os.environ)
-    verbose = args.verbose or debug_wanted(os.environ)
-    run_log = RunLog(home.logs, args.command, trace=sys.stderr if verbose else None)
+    args.verbose = args.verbose or debug_wanted(os.environ)
+    progress = _progress(args)
+    run_log = RunLog(home.logs, args.command, trace=sys.stderr if args.verbose else None)
     system = f"Python {platform.python_version()}, {platform.platform()}"
     _log.info(f"kitroll {__version__}, {system}: {shlex.join(['kitroll', *argv])}")
     if run_log.problem:
-        _message(run_log.problem, "warning")
+        _message(progress, run_log.problem, "warning")
     try:
-        code = _run_command(args, home)
+        code = _run_command(args, home, progress)
     except KeyboardInterrupt:
-        _message("stopped")
+        _message(progress, "stopped")
         code = STOPPED
     except Exception as e:  # a bug: the log says where, or without one the screen
         _log.exception("an error nobody expected")
         if run_log.path is None:
-            traceback.print_exc()
-        _message(type(e).__name__, "error", unlogged=f": {e}")
+            with progress.hidden():
+                traceback.print_exc()
+        _message(progress, type(e).__name__, "error", unlogged=f": {e}")
         code = 1
     if code == 1 and run_log.path is not None:
-        _message(f"the log is {run_log.path}")
+        _message(progress, f"the log is {run_log.path}")
     _log.info(f"exit {code}")
     run_log.close()
     return code
 
 
-def _run_command(args: argparse.Namespace, home: Home) -> int:
+def _progress(args: argparse.Namespace) -> Progress:
+    """What shows that kitroll is working: nothing for a script, or with --quiet. The log's lines would mix with it, and
+    say more."""
+    silent = args.quiet or args.verbose or getattr(args, "json", False) or not _is_terminal(sys.stderr)
+    return Progress(None if silent else sys.stderr)
+
+
+def _is_terminal(stream: TextIO | None) -> bool:
+    """A stream that was closed before kitroll started is None."""
+    return stream is not None and stream.isatty()
+
+
+def _run_command(args: argparse.Namespace, home: Home, progress: Progress) -> int:
     """Run a command, and say why if it can't do what was asked. Returns the exit code."""
     try:
-        report = Report(lambda line: _line(line, quiet=args.quiet))
-        run(args, home, load(home, os.environ, args.config), report)
+        report = Report(lambda line: _line(progress, line, quiet=args.quiet))
+        run(args, home, load(home, os.environ, args.config), report, progress)
         return 1 if report.failed else 0
     except SettingsError as e:
         for problem in e.problems:
-            _message(problem, "error")
+            _message(progress, problem, "error")
     except KitrollError as e:
-        _message(str(e), "error", unlogged=e.unlogged)
+        _message(progress, str(e), "error", unlogged=e.unlogged)
     except OSError as e:
-        _message(str(e), "error")
+        _message(progress, str(e), "error")
     return 1
 
 
-def run(args: argparse.Namespace, home: Home, settings: Settings, report: Report) -> None:
+def run(args: argparse.Namespace, home: Home, settings: Settings, report: Report, progress: Progress) -> None:
     """Do what a command is for. A line in the report that says FAIL makes it exit with 1, and so does an error."""
     # config is the only command so far
     if args.json:
-        _show(config_json(settings))
+        _show(progress, config_json(settings))
     elif not args.quiet:
-        _show(config_text(settings, home))
+        _show(progress, config_text(settings, home))
 
 
-def _line(line: Line, *, quiet: bool) -> None:
+def _line(progress: Progress, line: Line, *, quiet: bool) -> None:
     """Print a line of the report."""
     if quiet and line.level not in (Level.WARN, Level.FAIL):
         return
-    print(line.shown, flush=True)
+    with progress.hidden():
+        print(line.shown, flush=True)
     _printed(line.logged)
 
 
-def _show(text: str) -> None:
+def _show(progress: Progress, text: str) -> None:
     """Print a result that isn't a report, such as a table or JSON. It can have values, so it isn't logged."""
-    print(text, flush=True)
+    with progress.hidden():
+        print(text, flush=True)
     _printed("a result that isn't in the log")
 
 
-def _message(text: str, kind: str = "", *, unlogged: str = "") -> None:
+def _message(progress: Progress, text: str, kind: str = "", *, unlogged: str = "") -> None:
     """Print a message about the run. kind is error or warning, and a note has none. unlogged is the end of it that the
     log may not have."""
     line = f"kitroll: {kind}: {text}" if kind else f"kitroll: {text}"
-    print(f"{line}{unlogged}", file=sys.stderr, flush=True)
+    with progress.hidden():
+        print(f"{line}{unlogged}", file=sys.stderr, flush=True)
     _printed(line)
 
 

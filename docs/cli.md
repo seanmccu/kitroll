@@ -55,6 +55,12 @@ The text is for people and can change in any version. Scripts use `--json` or th
 `--json` prints one JSON object, in UTF-8, and nothing else on standard output, and `--quiet` doesn't hide it. On an
 error, standard output is empty. A script should ignore fields it doesn't know.
 
+### Progress
+
+In a terminal, work that takes longer than a second shows what is being done and for how long, such as
+`kitroll: pulling the settings repo... 12s`. It is one line on standard error, and it is gone once the work is done.
+`--quiet`, `--verbose` and `--json` turn it off.
+
 ### The log
 
 Every command writes a log to `~/.kitroll/logs/<date>-<time>-<command>-<process ID>.log`, such as
