@@ -5,6 +5,7 @@ the rules go by names and values, the same for every app, and know no app by nam
 A wrong rule loses a setting or saves too much, so whoever calls this logs what was left out, with the reason."""
 
 import json
+import math
 import re
 from collections.abc import Iterator
 from contextlib import suppress
@@ -13,6 +14,7 @@ from datetime import datetime
 
 STATE, PRIVATE = "the app's own state", "may be private"  # the reasons
 NO_NAME = "a setting whose name may be private"
+NOT_SHOWN = "a setting without a name that can be shown"
 
 # The rules for names see them as words in lower case with - between them: MainWindowFrame is main-window-frame. So
 # "count" isn't found in "account", and no rule depends on how an app writes its names
@@ -52,6 +54,10 @@ PIECES = (3.25, 15)  # how long they are on average, in anything that isn't rand
 CHANGE = re.compile(r"[A-Za-z](?=\d)|\d(?=[A-Za-z])")
 CHANGES = 5  # how often random text changes between letters and digits, at least. A name with two numbers in it has 4
 
+# What System Settings writes there when somebody chooses it for this one app: shortcuts for its menu items, and its
+# language. So nothing else about them counts, such as a menu item with the word Password in its title
+SHORTCUTS = "NSUserKeyEquivalents"
+CHOSEN = (SHORTCUTS, "AppleLanguages")
 # What macOS and shared frameworks keep in an app's settings by themselves: windows and panels (NS), and updates (SU is
 # Sparkle, and Squirrel). Their switches too: many apps have the same ones, which nobody chose. Only with these
 # capitals, since an app can have a setting of its own such as appleMusicVolume
@@ -83,13 +89,17 @@ SWITCH = {"yes", "no", "true", "false"}
 class LeftOut:
     """A setting that isn't saved. Both can be shown and logged."""
 
-    name: str  # NO_NAME if it may be private itself, such as one with an e-mail address in it
+    name: str  # NO_NAME if it may be private itself, such as one with an e-mail address in it. Or NOT_SHOWN
     reason: str
 
 
 def left_out(name: str, value: object) -> LeftOut | None:
     """Why a stored value isn't saved, or None if it counts as chosen. If a value holds others, and one of them would be
     left out, all of it is: the app may not work with half of it."""
+    if name in CHOSEN:
+        return None
+    if not name.strip() or not name.isprintable():  # nobody could name it in skip, or see in a list what it is
+        return LeftOut(NOT_SHOWN, STATE)
     parts = list(_parts(name, value))
     if _tells(name):
         return LeftOut(NO_NAME, PRIVATE)
@@ -132,6 +142,8 @@ def _is_state(name: str, value: object) -> bool:
     words = _words(name)
     return (
         _is_moment(value)
+        # No number at all, and never equal to itself, so each save would find a change
+        or (isinstance(value, float) and math.isnan(value))
         or FRAMEWORK.match(name) is not None
         or HAPPENED.search(words) is not None
         or (MEASURED.search(words) is not None and not _is_switch(value))

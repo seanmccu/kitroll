@@ -10,7 +10,7 @@ from itertools import count
 
 import pytest
 
-from kitroll.app_rules import NO_NAME, PRIVATE, STATE, LeftOut, left_out
+from kitroll.app_rules import NO_NAME, NOT_SHOWN, PRIVATE, STATE, LeftOut, left_out
 
 HEX = sha256(b"made up").hexdigest()
 ID = str(uuid.uuid5(uuid.NAMESPACE_DNS, "example.com")).upper()
@@ -61,6 +61,17 @@ def reason(name: str, value: object) -> str | None:
     ],
 )
 def test_what_somebody_chose_is_kept(name: str, value: object) -> None:
+    assert reason(name, value) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("NSUserKeyEquivalents", {"Show Password": "@~p", "\x1bWindow\x1bRecent Files": "~/"}),
+        ("AppleLanguages", ["de-DE", "en-US"]),
+    ],
+)
+def test_what_somebody_chose_for_one_app_in_system_settings_is_kept(name: str, value: object) -> None:
     assert reason(name, value) is None
 
 
@@ -399,7 +410,14 @@ def test_json_in_a_text_is_a_value_that_holds_others(inside: object, why: str | 
     assert reason("layout", "\n " + json.dumps(inside, indent=2)) == why
 
 
-# A name that is private itself
+@pytest.mark.parametrize("value", [float("nan"), [1.5, float("nan")], {"size": float("nan")}])
+def test_what_is_never_equal_to_itself_is_state(value: object) -> None:
+    """Or each save would find a change."""
+    assert reason("size", value) == STATE
+    assert reason("size", float("inf")) is None
+
+
+# A name that is private itself, or none
 
 
 @pytest.mark.parametrize("name", ["inbox mia@example.com", f"feed-{HEX}", ID, "ssh://mia@server", "token:1234"])
@@ -410,3 +428,9 @@ def test_a_private_name_isnt_given_back(name: str) -> None:
 
 def test_a_long_name_isnt_a_private_one() -> None:
     assert left_out("showTheNameOfEachColumnInTheListOfPictures@Display:12", True) is None
+
+
+@pytest.mark.parametrize("name", ["", " ", "theme\nsize", "\x1b[2Jtheme"])
+def test_a_name_that_cant_be_shown_isnt_given_back(name: str) -> None:
+    """One app has a setting with an empty name. Nobody could leave that out with skip."""
+    assert left_out(name, True) == LeftOut(NOT_SHOWN, STATE)
