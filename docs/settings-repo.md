@@ -34,8 +34,8 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `data/` | a property list, as XML, for each value that is nested or binary, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
-**`Brewfile`, `settings.toml`, `data/` and `checklist.toml` come later,** with the issues in the last column. Until then,
-no folder has them.
+**`Brewfile`, `settings.toml`, `data/` and `checklist.toml` come later,** with the issues in the last column. Until
+then, no folder has them.
 
 ## `kitroll.toml`
 
@@ -71,6 +71,7 @@ apply = '''editor --import "$KITROLL_FILE"'''
 
 - **kitroll already checks all of them,** but `steps`, `download`, `save` and `apply` do nothing until their issue is
   done.
+- **A name under `files` that kitroll doesn't take is an error:** see [config files](#config-files).
 - **The first three are lists of texts,** and have to be above the first app. In TOML, what comes after a line such as
   `[app."com.example.viewer"]` belongs to that app.
 - **`download`, `save` and `apply` go under `[app."<identifier>"]`,** with the quotes. This prints an app's identifier:
@@ -83,6 +84,25 @@ These are errors, and all of them are shown at once, by the name of the key and 
 - a key that kitroll doesn't know;
 - a value of the wrong type;
 - `save` without `apply`, or the other way round. Empty text counts as not there.
+
+## Config files
+
+The files under `files` in `kitroll.toml` are copied as they are, to `files/` and back. So is whether a file can be run.
+A file that is a link is saved as what it links to, and an apply changes that and leaves the link.
+
+kitroll doesn't take these. They are errors that say why:
+
+| Name | Why |
+|---|---|
+| anything in `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube` or `.config/1Password` | it may hold a secret |
+| `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`, `.docker/config.json`, `.config/gh/hosts.yml`, `.claude.json`, `.parsec/user.bin` | it may hold a secret |
+| a key or certificate, such as `*.pem`, `*.key` or `*id_ed25519*`, an `.env` file, and a name with `secret`, `token`, `credential` or `password` in it | it may hold a secret |
+| `CLAUDE.md`, rules, skills and project memories in `.claude` | [memloft](https://github.com/seanmccu/memloft) syncs them, and two tools can't both write one file. Claude Code's `settings.json` can be listed |
+| anything in `.kitroll` | each Mac has its own |
+| a folder | list the files in it that you want to keep |
+
+A name can't tell what is in a file, so gitleaks scans what is in it too. Neither finds everything: read a file before
+you list it.
 
 ## The files kitroll writes
 

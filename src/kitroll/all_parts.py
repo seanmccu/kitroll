@@ -1,0 +1,27 @@
+"""The one list of the parts of a Mac's setup. A new part adds itself here, and changes nothing else in the core."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from kitroll.config_files import ConfigFiles
+from kitroll.machine_file import MachineFile
+from kitroll.parts import Part
+from kitroll.runner import Runner
+
+
+@dataclass(frozen=True)
+class Mac:
+    """What a part gets to work with."""
+
+    home: Path  # the user's home folder
+    runner: Runner  # runs programs
+    choices: MachineFile  # what the user decided in kitroll.toml
+
+
+# In the order in which they are saved and applied
+PARTS: tuple[Callable[[Mac], Part], ...] = (lambda mac: ConfigFiles(mac.home, mac.choices.files),)
+
+
+def parts_of(mac: Mac) -> list[Part]:
+    return [part(mac) for part in PARTS]
