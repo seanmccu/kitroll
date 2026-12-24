@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from copy import copy
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -16,7 +17,7 @@ from typing import Any
 from git_server import PASSWORD, GitServer
 
 ROOT = Path(__file__).resolve().parents[2]
-MAC = "desktop"  # what the Mac is called in the settings repo
+MAC = "desktop"  # what the Mac is called in the settings repo, if the scenario has only one
 # What a scenario needs on the Mac, by its name in Homebrew. The run installs what isn't there
 NEEDS = ("gitleaks",)
 APPS = (Path("/Applications"), Path.home() / "Applications")
@@ -115,10 +116,27 @@ class World:
     def __init__(self, kitroll: Kitroll) -> None:
         self._kitroll = kitroll
         self.folder = Path(tempfile.mkdtemp(prefix="kitroll-live-", dir=os.environ.get("RUNNER_TEMP")))
-        self.home = self.folder / "home"
-        self.home.mkdir()
         self.server = GitServer(self.folder / "server")
         self.url = self.server.url
+        # What may be nowhere but on this Mac, and what may be in the settings repo and not in a log
+        self.secrets = {TOKEN, PASSWORD, self.server.sign_in}
+        self.values: set[str] = set()
+        self.apps = apps()
+        self._macs: list[World] = []  # this one, and every other one that the scenario made
+        self._move_in(MAC, "home")
+
+    def another(self, name: str) -> "World":
+        """Another Mac with the same settings repo, called name there. It is this same Mac with a home folder of its
+        own, so it has its own files and its own kitroll, and shares the settings and apps. What is checked after the
+        scenario covers it too."""
+        other = copy(self)
+        other._move_in(name, name)
+        return other
+
+    def _move_in(self, name: str, folder: str) -> None:
+        """Make the home folder of the Mac with this name, with a git that is signed in."""
+        self.name, self.home = name, self.folder / folder
+        self.home.mkdir()
         # No helper, not even the one that comes with Apple's git: with this home folder, that one asks on the screen
         # for a keychain, and waits
         (self.home / ".gitconfig").write_text(
@@ -131,10 +149,7 @@ class World:
             "SSL_CERT_FILE": str(self.server.certificate),
             "MADE_UP_TOKEN": TOKEN,
         }
-        # What may be nowhere but on this Mac, and what may be in the settings repo and not in a log
-        self.secrets = {TOKEN, PASSWORD, self.server.sign_in}
-        self.values: set[str] = set()
-        self.apps = apps()
+        self._macs.append(self)
 
     def write(self, name: str, text: str) -> Path:
         """Write a file in the home folder."""
@@ -147,7 +162,7 @@ class World:
 
     def keep(self, *names: str) -> None:
         """List these config files in this Mac's kitroll.toml, as its user does."""
-        path = self.home / ".kitroll/repo/machines" / MAC / "kitroll.toml"
+        path = self.home / ".kitroll/repo/machines" / self.name / "kitroll.toml"
         text = path.read_text(encoding="utf-8")
         listed = re.sub(r"^files = .*$", lambda _: f"files = {json.dumps(names)}", text, flags=re.MULTILINE)
         path.write_text(listed, encoding="utf-8")
@@ -164,7 +179,7 @@ class World:
             text=True,
             timeout=KITROLL_SECONDS,
         )
-        shown = f"$ kitroll {' '.join(arguments)}\n{done.stdout}{done.stderr}exit {done.returncode}\n"
+        shown = f"{self.home.name}$ kitroll {' '.join(arguments)}\n{done.stdout}{done.stderr}exit {done.returncode}\n"
         with (self.folder / "kitroll.txt").open("a", encoding="utf-8") as screen:
             screen.write(shown)
         if done.returncode != (1 if fails else 0):
@@ -193,9 +208,14 @@ class World:
     def saved(self, name: str) -> str:
         """The text of a file in this Mac's folder of the settings repo, or nothing if it isn't there."""
         try:
-            return self.git("show", f"main:machines/{MAC}/{name}").decode()
+            return self.git("show", f"main:machines/{self.name}/{name}").decode()
         except subprocess.CalledProcessError:
             return ""
+
+    def tree(self) -> str:
+        """What git calls this Mac's folder in the settings repo, with all that is in it. Two that are the same have the
+        same name, and one that changed has another."""
+        return self.git("rev-parse", f"main:machines/{self.name}").decode().strip()
 
     def commits(self) -> int:
         return int(self.git("rev-list", "--count", "--all"))
@@ -204,18 +224,23 @@ class World:
         return "".join(path.read_text(encoding="utf-8") for path in (self.home / ".kitroll/logs").glob("*.log"))
 
     def after(self, results: Results) -> None:
-        """What has to be so after every scenario, whatever it did."""
-        logs = self.logs()
-        ran = set(re.findall(r"^\S+ \S+ INFO kitroll (\S+), Python ", logs, flags=re.MULTILINE))
-        code = self._kitroll.imported_from(self.env)
-        ours = ran == {self._kitroll.version} and code.resolve().is_relative_to(self._kitroll.package.resolve())
-        results.check("the kitroll under test is what ran", ours, f"{', '.join(ran) or 'no log'}, from {code}")
+        """What has to be so after every scenario, whatever it did, on each of its Macs."""
+        others = [other for mac in self._macs if (other := mac._other_kitroll())]
+        results.check("the kitroll under test is what ran", not others, "; ".join(others))
+        logs = "".join(mac.logs() for mac in self._macs)
         # All that is in it, also what no branch has any more
         repo = self.git("cat-file", "--batch-all-objects", "--batch").decode(errors="replace")
         results.check("no planted secret is in the settings repo", not _any_in(repo, self.secrets))
         results.check("no log has a planted secret or a line of a file", not _any_in(logs, self.secrets | self.values))
         gone = self.apps - apps()
         results.check("no app was removed", not gone, ", ".join(sorted(gone)))
+
+    def _other_kitroll(self) -> str:
+        """What ran on this Mac in place of the kitroll under test. Nothing if it was that one."""
+        ran = set(re.findall(r"^\S+ \S+ INFO kitroll (\S+), Python ", self.logs(), flags=re.MULTILINE))
+        code = self._kitroll.imported_from(self.env)
+        ours = ran == {self._kitroll.version} and code.resolve().is_relative_to(self._kitroll.package.resolve())
+        return "" if ours else f"{', '.join(ran) or 'no log'}, from {code}, in the home folder {self.home.name}"
 
     def close(self, *, keep: bool) -> None:
         self.server.close()
