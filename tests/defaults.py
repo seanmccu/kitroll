@@ -1,6 +1,6 @@
-"""A stand-in for macOS's defaults, for the tests, and for plutil, which kitroll has read what defaults prints. The
-settings are in files in a throwaway home folder, where macOS has them, so that they stay from one command to the
-next."""
+"""A stand-in for macOS's defaults, for the tests, for plutil, which kitroll has read what defaults prints, and for
+killall. The settings are in files in a throwaway home folder, where macOS has them, so that they stay from one command
+to the next, and so does the list of what was restarted."""
 
 import os
 import plistlib
@@ -13,11 +13,17 @@ from kitroll.runner import Completed
 # What export prints starts with this, in place of Apple's XML. Python can't read all of that, so kitroll may not try
 XML = b"only plutil can read this\n"
 PLUTIL = ["plutil", "-convert", "binary1", "-o", "-", "-"]
+PROGRAMS = ("defaults", "plutil", "killall")
 
 
 class Defaults:
     def __init__(self, home: Path) -> None:
-        self._library = home / "Library"
+        self._library, self._restarts = home / "Library", home / ".restarts"
+
+    @property
+    def restarted(self) -> list[str]:
+        """Every process that was stopped, for macOS to start again."""
+        return self._restarts.read_text(encoding="utf-8").splitlines() if self._restarts.exists() else []
 
     def here(self, domain: str, *, this_mac_only: bool = False) -> dict[str, Any]:
         """The settings of a domain on this Mac. Empty if they can't be read, as with the real one."""
@@ -39,6 +45,10 @@ class Defaults:
         path.mkdir() if this_mac_only else path.touch()
         path.chmod(0)
 
+    def unprotect(self, domain: str) -> None:
+        """Take away what protect made for a domain that isn't sandboxed."""
+        self._path(domain, False).unlink()
+
     def _path(self, domain: str, this_mac_only: bool) -> Path:
         return (
             self._library / "Preferences" / (f"ByHost/{domain}.MADE-UP.plist" if this_mac_only else f"{domain}.plist")
@@ -57,6 +67,11 @@ class Defaults:
         if args == PLUTIL:
             assert input.startswith(XML), "it gets what defaults printed"
             return Completed(0, input.removeprefix(XML), "")
+        if args[0] == "killall":
+            (process,) = args[1:]
+            assert not check, "it fails if there is no such process"
+            self._restarts.write_text("".join(f"{name}\n" for name in [*self.restarted, process]), encoding="utf-8")
+            return Completed(1, b"", "No matching processes belonging to you were found\n")
         this_mac_only = args[1] == "-currentHost"
         what, domain, *rest = args[2 if this_mac_only else 1 :]
         # Nothing else, and above all not a delete, or a write with a value on the command line

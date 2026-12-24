@@ -120,6 +120,8 @@ Mac and doesn't save, so that nothing is missed quietly. A name under
 - **A part that can't read this Mac is left alone** by a save and by an apply. Half of its items would look like the
   others were removed.
 - **A name is logged and a value isn't,** so a part never puts one in the other.
+- **A part says which items take effect only after signing out,** and the apply names them at its end. What has to
+  restart, the part restarts itself, so the core knows no process.
 
 ## Homebrew installs the apps
 
@@ -142,6 +144,37 @@ is saved.
   that nobody has to do.
 - **Apps aren't pinned.** Homebrew installs the newest version of a cask, and these apps update themselves, so a pin
   wouldn't hold.
+
+## macOS settings come from a list
+
+macOS can't say which settings somebody changed, and its files are full of its own state, such as window positions and
+counters. So kitroll has a list of settings (`macos-settings.toml`), and saves those that somebody chose, as far as it
+can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](macos-settings.md) has all of them.
+
+- **Only what somebody chose is saved.** Otherwise a Mac gets what another one's macOS picked for itself, such as for the
+  size of its display, and a save shows changes that nobody made. The list says for each setting how to tell:
+
+  | On the list | What it means | What is saved |
+  |---|---|---|
+  | `default = 5`, or several, as in `[64.0, 52.0]` | what macOS has if nobody chose a value | any other value |
+  | `default = []` | macOS leaves it unset until somebody chooses one | any value |
+  | not there | macOS may set it by itself, and nothing shows who did | nothing, and the page says why |
+
+  Which of these holds comes from Apple's own code and files, or from its documentation, never from a guess. The live
+  test checks it on a Mac that nobody has set up, so it fails when a new macOS sets one more by itself.
+- **The price is a choice that looks like a default.** If macOS has more than one, choosing the other one isn't saved,
+  such as turning off Quick Note in the corner where some versions put it. Saving too little is better here than saving
+  what nobody chose: a person sees that a setting is missing, and not that one is wrong.
+- **A setting at its default is as if it weren't there.** So an apply doesn't set one back to its default that only this
+  Mac changed. It lists it, as for every item that only this Mac has.
+- **A value counts and not its type.** macOS takes 1, 1.0, true and the text YES for each other, and different programs
+  write different ones. What is saved has the type that the list says.
+- **What kitroll can't read waits,** as for every part: a domain that macOS protects, or a value that makes no sense.
+  The other settings go on, and `status` names it.
+- **An apply never restarts an app that somebody works in,** also if a setting shows only after that. The list names the
+  process for each setting, and a test keeps it to those that macOS starts again by itself.
+- **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
+  person is to update kitroll.
 
 ## What needs an administrator is left to a person
 

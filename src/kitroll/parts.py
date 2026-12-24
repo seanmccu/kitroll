@@ -31,6 +31,12 @@ class Result:
 
     name: str
     problem: KitrollError | None = None
+    sign_out: bool = False  # whether it takes effect only once the user has signed out and in again
+
+
+def on_screen(value: object) -> str:
+    """A setting's value as the screen has it."""
+    return ("on" if value else "off") if isinstance(value, bool) else str(value)
 
 
 class Part(Protocol):

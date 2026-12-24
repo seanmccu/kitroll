@@ -218,12 +218,15 @@ def apply(kitroll: Kitroll, *, yes: bool) -> None:
             report.heading(f"What this replaces is in {backup}")
         report.heading("Applying")
         failed: dict[str, KitrollError] = {}
+        later: list[str] = []
 
         def came_of(result: Result) -> None:
             if result.problem:
                 failed[result.name] = result.problem
             else:
                 report.ok(result.name)
+                if result.sign_out:
+                    later.append(result.name)
 
         # Homebrew runs sudo for some apps, which asks at the terminal by itself
         with kitroll.progress.show("applying, which may ask for your password", still=True):
@@ -232,6 +235,7 @@ def apply(kitroll: Kitroll, *, yes: bool) -> None:
             report.heading("Failed, and waiting for the next apply")
         for failure, problem in failed.items():
             _fail(report, failure, problem)
+        _list(report, "Sign out and in again, for these to take effect", [(name, "") for name in later])
 
 
 def _back_up(home: Home, found: Sequence[Comparison], changing: Collection[str]) -> Path | None:

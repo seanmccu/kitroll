@@ -30,7 +30,8 @@ real setting, and never install, update or remove an app.
 - **A throwaway home folder isn't enough.** `defaults` reads and writes the real account's settings, whatever `HOME`
   says.
 - **Tests give the code a fake** in place of `defaults`, `brew`, `mas` and any other program that reads or changes the
-  Mac. They do use real files and real git repos, in temporary folders.
+  Mac. They do use real files and real git repos, in temporary folders. `conftest.py` puts a `defaults` and a `killall`
+  that only fail in front of the real ones, for a test that forgets.
 - **The live test runs only in a VM.** It uses the real programs, so it refuses any other Mac. Don't work around that.
 - **Don't try a change out on the Mac you work on** with a command that writes a setting or installs something. Ask the
   maintainer first.
@@ -49,7 +50,8 @@ real setting, and never install, update or remove an app.
 - **A log never has a value:** not of a setting, not in a program's output, input or environment, and not in a config
   file's text. Pass an argument with a value in it as `Hidden(...)`, a value in a report as its `value`, and one in an
   error as `unlogged`. A module logs through `logging.getLogger(__name__)`, and only `cli.py` starts the log.
-- A new setting goes in `defaults.toml`, `settings.py` and `docs/cli.md`.
+- A new setting of kitroll's own goes in `defaults.toml`, `settings.py` and `docs/cli.md`. A macOS setting that kitroll
+  saves goes in `macos-settings.toml` and `docs/macos-settings.md`.
 - **A part of a Mac's setup,** such as apps or config files, is a module of its own that does what `Part` in `parts.py`
   says, and is in the list in `all_parts.py`. The core (`compare.py`) knows no part by name, so a new one doesn't change
   it. `docs/design.md` says why.
