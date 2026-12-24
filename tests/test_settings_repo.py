@@ -654,6 +654,20 @@ def test_what_uses_the_network_has_a_time_limit_and_asks_nothing(desktop: Mac) -
     assert {"clone", "fetch", "push"} <= set(desktop.programs.commands())
 
 
+def test_whether_everything_is_pushed(github: Path, desktop: Mac, laptop: Mac, tmp_path: Path) -> None:
+    desktop.git("fetch", "--quiet", str(github), "main:refs/remotes/origin/main")
+    assert desktop.repo.is_pushed()  # it is behind GitHub, and has nothing that isn't there
+    desktop.repo.pull("desktop")
+    desktop.put("settings.toml", "a = 2\n")
+    desktop.repo.commit("desktop", "desktop: 1 setting")
+    assert not desktop.repo.is_pushed()
+    desktop.repo.push("desktop")
+    assert desktop.repo.is_pushed()
+    first = Mac(tmp_path / "first")
+    first.git("update-ref", "-d", "refs/remotes/origin/main")
+    assert not first.repo.is_pushed()
+
+
 # last_saved
 
 

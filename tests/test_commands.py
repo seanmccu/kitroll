@@ -1,16 +1,17 @@
-"""kitroll init and save, from the command line to the settings repo and back: with real git repos, and Macs that each
-have a home folder of their own."""
+"""kitroll init, save, apply and status, from the command line to the settings repo and back: with real git repos, and
+Macs that each have a home folder of their own."""
 
 import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from macs import SECRET, URL, GitHub, Machine
 from shelf import Shelf
 
-from kitroll import all_parts, machine_file, waiting
+from kitroll import all_parts, commands, machine_file, waiting
 from kitroll.errors import KitrollError
 
 Capture = pytest.CaptureFixture[str]
@@ -252,7 +253,7 @@ def test_a_save_goes_by_the_kitroll_toml_on_github(github: GitHub, saved: Machin
     assert github.commits() == before and ".profile" in (saved.folder / "kitroll.toml").read_text()
 
 
-@pytest.mark.parametrize("argv", [("init", URL, "--name", "desktop", "--yes"), ("save", "--yes")])
+@pytest.mark.parametrize("argv", [("init", URL, "--name", "desktop", "--yes"), ("save", "--yes"), ("apply", "--yes")])
 def test_two_kitrolls_never_change_something_at_once(
     argv: tuple[str, ...], request: pytest.FixtureRequest, desktop: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -260,11 +261,14 @@ def test_two_kitrolls_never_change_something_at_once(
         request.getfixturevalue("saved")
     held = []
 
+    def done() -> tuple[list[str], str]:
+        return desktop.github.commits(), (desktop.user / ".zprofile").read_text()
+
     @contextmanager
     def hold(path: Path, waiting: Callable[[], None]) -> Iterator[None]:
-        before = desktop.github.commits()
+        before = done()
         yield
-        held.append((path, desktop.github.commits() == before))
+        held.append((path, done() == before))
 
     monkeypatch.setattr("kitroll.commands.hold", hold)
     desktop.write(".zprofile", "changed")
@@ -341,6 +345,191 @@ def test_save_needs_a_mac_that_is_set_up(desktop: Machine, capsys: Capture) -> N
     assert "this Mac isn't set up yet: run kitroll init <repo-url>" in capsys.readouterr().err
 
 
+# apply
+
+
+def take_over(github: GitHub, name: str) -> Machine:
+    """A clean Mac that takes over the desktop's folder."""
+    mac = Machine(github, name)
+    mac.name, mac.folder = "desktop", mac.home.repo / "machines/desktop"
+    mac.take_over()
+    return mac
+
+
+def test_a_file_saved_from_one_home_comes_back_in_a_clean_one(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    new = take_over(github, "new")
+    assert new.run("apply", typed="y\n") == 0
+    assert (new.user / ".zprofile").read_text() == "export A=1\n"
+    assert capsys.readouterr().out == ("==> To apply\n    file .zprofile: new\n==> Applying\n    ok file .zprofile\n")
+    assert new.screen.getvalue() == "Apply this to this Mac? [y/N] "
+    assert waiting.read(new.home.waiting) == {} and not new.home.backup.exists()
+    assert new.run("apply") == 0  # it asks nothing if there is nothing to apply
+    assert capsys.readouterr().out == "==> Nothing to apply\n"
+    assert new.run("save") == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n"
+
+
+def test_apply_keeps_what_it_replaces_and_leaves_what_only_this_mac_has(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    saved.write(".vimrc", "saved")
+    saved.keep(".zprofile", ".vimrc", ".profile")
+    assert saved.run("save", "--yes") == 0
+    saved.write(".zprofile", "mine")
+    saved.write(".profile", "only here")
+    (saved.user / ".vimrc").unlink()
+    capsys.readouterr()
+    commits = github.commits()
+    assert saved.run("apply", "--yes") == 0
+    (backup,) = saved.home.backup.iterdir()
+    assert capsys.readouterr().out == (
+        "==> To apply\n"
+        "    file .vimrc: new\n"
+        "    file .zprofile: changed\n"
+        "==> Only on this Mac, and not saved\n"
+        "    file .profile\n"
+        f"==> What this replaces is in {backup}\n"
+        "==> Applying\n"
+        "    ok file .vimrc\n"
+        "    ok file .zprofile\n"
+    )
+    assert (saved.user / ".zprofile").read_text() == "export A=1\n" and (saved.user / ".vimrc").read_text() == "saved"
+    assert (saved.user / ".profile").read_text() == "only here"
+    assert [path.read_text() for path in backup.rglob("*") if path.is_file()] == ["mine"]
+    assert (backup / "files/.zprofile").exists() and github.commits() == commits
+
+
+def test_two_backups_in_one_second_are_both_kept(saved: Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("kitroll.commands.time.strftime", lambda _: "20261223-200000")
+    for text in ("one", "two"):
+        saved.write(".zprofile", text)
+        assert saved.run("apply", "--yes") == 0
+    backups = {path.name: (path / "files/.zprofile").read_text() for path in saved.home.backup.iterdir()}
+    assert backups == {"20261223-200000": "one", "20261223-200000-2": "two"}
+
+
+def test_apply_changes_nothing_without_a_yes(saved: Machine, capsys: Capture) -> None:
+    saved.write(".zprofile", "mine")
+    assert saved.run("apply", typed="n\n") == 0
+    assert capsys.readouterr().out.endswith("==> Nothing was applied\n")
+    assert saved.run("apply") == 1 and "or with --yes" in capsys.readouterr().err
+    assert (saved.user / ".zprofile").read_text() == "mine" and not saved.home.backup.exists()
+    assert waiting.read(saved.home.waiting) == {}
+
+
+def test_a_save_after_a_half_failed_apply_takes_nothing_out(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    saved.write(".config/tool", "saved")
+    saved.keep(".zprofile", ".config/tool")
+    assert saved.run("save", "--yes") == 0
+    before = github.files()
+    new = take_over(github, "new")
+    new.write(".config", "a file, where a folder has to be")
+    capsys.readouterr()
+    assert new.run("apply", "--yes") == 1
+    out, err = capsys.readouterr()
+    assert (
+        out.startswith("==> To apply\n")
+        and "    ok file .zprofile\n==> Failed, and waiting for the next apply\n" in out
+    )
+    assert "    FAIL file .config/tool: it can't be written: " in out and err.startswith("kitroll: the log is ")
+    assert new.run("save", "--yes") == 0
+    out = capsys.readouterr().out
+    assert out.startswith("==> Waiting for an apply\n    file .config/tool: it can't be written: ")
+    assert github.files() == before
+    (new.user / ".config").unlink()
+    assert new.run("apply", "--yes") == 0
+    assert (new.user / ".config/tool").read_text() == "saved" and waiting.read(new.home.waiting) == {}
+
+
+def test_an_apply_gets_what_is_on_github(github: GitHub, saved: Machine) -> None:
+    github.edit("machines/desktop/files/.zprofile", "export A=2\n")
+    assert saved.run("apply", "--yes") == 0
+    assert (saved.user / ".zprofile").read_text() == "export A=2\n"
+
+
+def test_an_apply_leaves_the_folders_of_other_macs(github: GitHub, saved: Machine) -> None:
+    laptop = Machine(github, "laptop")
+    laptop.take_over()
+    laptop.write(".zprofile", "the laptop's")
+    laptop.keep(".zprofile")
+    assert laptop.run("save", "--yes") == 0
+    before = github.files()
+    laptop.write(".zprofile", "changed")
+    saved.write(".zprofile", "changed")
+    assert laptop.run("apply", "--yes") == 0
+    assert (laptop.user / ".zprofile").read_text() == "the laptop's"
+    assert (saved.user / ".zprofile").read_text() == "changed" and github.files() == before
+
+
+# status
+
+
+def test_status_says_what_differs_waits_and_isnt_saved(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    (saved.user / ".gitconfig").rename(saved.user / "gitconfig")
+    assert saved.run("status") == 0  # without a way to the settings repo
+    assert capsys.readouterr().out == "==> desktop, last saved just now\n    ok this Mac and its folder are the same\n"
+    saved.write(".zprofile", "changed")
+    saved.write(".gitconfig", "[user]\n")  # and no way to the settings repo
+    saved.write(".vimrc", "x")
+    saved.keep(".zprofile", ".zprofle", skip=["file .vimrc"])
+    before = {path: path.read_bytes() for path in saved.user.rglob("*") if path.is_file() and "logs" not in path.parts}
+    assert saved.run("status") == 0
+    assert capsys.readouterr().out == (
+        "==> desktop, last saved just now\n"
+        "==> To save\n"
+        "    kitroll.toml: changed\n"
+        "    file .zprofile: changed\n"
+        "==> Seen, not saved\n"
+        "    !! file .zprofle: it is under files in kitroll.toml, and isn't on this Mac\n"
+        "    !! file .gitconfig: to keep it, add it to files in kitroll.toml\n"
+    )
+    after = {path: path.read_bytes() for path in saved.user.rglob("*") if path.is_file() and "logs" not in path.parts}
+    assert after == before
+    assert saved.run("status", "--json") == 0
+    seen = json.loads(capsys.readouterr().out)
+    assert seen.pop("last_saved").startswith("20")
+    assert seen == {
+        "machine": "desktop",
+        "pushed": True,
+        "to_save": [
+            {"name": "kitroll.toml", "change": "changed"},
+            {"name": "file .zprofile", "change": "changed"},
+        ],
+        "waiting": [],
+        "not_saved": [
+            {"name": "file .zprofle", "advice": "it is under files in kitroll.toml, and isn't on this Mac"},
+            {"name": "file .gitconfig", "advice": "to keep it, add it to files in kitroll.toml"},
+        ],
+    }
+
+
+def test_status_on_a_mac_that_never_applied(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    new = take_over(github, "new")
+    assert new.run("status") == 0
+    assert "==> Waiting for an apply\n    file .zprofile\n" in capsys.readouterr().out
+    assert new.run("status", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["waiting"] == [{"name": "file .zprofile", "why": ""}]
+    assert waiting.read(new.home.waiting) is None
+
+
+def test_status_says_that_a_save_wasnt_pushed(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    saved.write(".zprofile", "changed")
+    github.why_not_private = ["it is public"]
+    assert saved.run("save", "--yes") == 1
+    capsys.readouterr()
+    assert saved.run("status") == 0
+    assert "    !! the last save wasn't pushed: the next one pushes it\n" in capsys.readouterr().out
+    assert saved.run("status", "--json") == 0 and json.loads(capsys.readouterr().out)["pushed"] is False
+
+
+@pytest.mark.parametrize(
+    ("seconds", "said"),
+    [(59, "just now"), (60, "1 minute ago"), (7199, "1 hour ago"), (7200, "2 hours ago"), (2 * 86400, "2 days ago")],
+)
+def test_how_long_ago_it_was(seconds: int, said: str) -> None:
+    assert commands._ago(timedelta(seconds=seconds)) == said
+
+
 # Any part
 
 
@@ -382,6 +571,34 @@ def test_a_part_that_cant_be_read_fails_and_the_others_are_saved(
         "setting dock size": "64",
         "setting dock color": "red",
     }
+    assert saved.run("status", "--json") == 1
+    out, err = capsys.readouterr()
+    assert out == "" and "kitroll: error: no answer" in err
+
+
+def test_a_made_up_part_is_applied_and_what_is_left_to_a_person_is_said(
+    shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    shelf.mac = {"setting dock size": "45", "setting dock color": "blue"}
+    shelf.steps = {"setting dock color": "choose red in System Settings"}
+    assert saved.run("apply", "--yes") == 0
+    out = capsys.readouterr().out
+    assert out.startswith(
+        "==> To apply\n"
+        "    setting dock size: 45 -> 64\n"
+        "==> Left to you\n"
+        "    setting dock color: choose red in System Settings\n"
+    )
+    assert shelf.mac == {"setting dock size": "64", "setting dock color": "blue"} and "45 -> 64" not in saved.log()
+    (backup,) = saved.home.backup.iterdir()
+    assert json.loads((backup / "setting.json").read_text()) == {"setting dock size": "45"}
+    assert backup.stat().st_mode & 0o777 == 0o700
+    # It waits until the Mac has it, so a save leaves it in the folder
+    assert waiting.read(saved.home.waiting) == shelf.steps
+    assert saved.run("save", "--yes") == 0
+    assert json.loads(github.files("desktop")["setting.json"])["setting dock color"] == "red"
+    shelf.mac["setting dock color"] = "red"
+    assert saved.run("apply", "--yes") == 0 and waiting.read(saved.home.waiting) == {}
 
 
 def test_a_folder_that_cant_be_written_is_put_back(
@@ -397,3 +614,15 @@ def test_a_folder_that_cant_be_written_is_put_back(
     assert "kitroll: error: no space left\n" in capsys.readouterr().err
     # Or the next command would take the half of it that was written for something saved
     assert (saved.folder / "files/.zprofile").read_text() == "export A=1\n"
+
+
+def test_what_is_left_to_a_person_waits_when_there_is_nothing_else_to_apply(
+    shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    del shelf.mac["setting dock color"]
+    shelf.steps = {"setting dock color": "choose red in System Settings"}
+    assert saved.run("apply") == 0
+    assert capsys.readouterr().out == (
+        "==> Left to you\n    setting dock color: choose red in System Settings\n==> Nothing to apply\n"
+    )
+    assert waiting.read(saved.home.waiting) == shelf.steps

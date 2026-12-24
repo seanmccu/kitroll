@@ -9,6 +9,8 @@ the same pull request. Why kitroll works the way it does is in [design.md](desig
 |---|---|---|
 | [`kitroll init`](#init) | saves the first Mac to a settings repo that has none yet | the settings repo, `~/.kitroll` |
 | [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
+| [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
+| [`kitroll status`](#status) | shows what differs, what waits for an apply and what isn't saved | nothing |
 | [`kitroll config`](#config) | shows the settings and where each came from | nothing |
 
 `kitroll` with no command prints the help.
@@ -180,6 +182,72 @@ Save this to the settings repo? [y/N] y
   `FAIL` line, and the others are saved.
 - **Other Macs' folders are never changed.**
 
+### apply
+
+```
+kitroll apply [--yes]
+```
+
+Makes this Mac match its folder in the settings repo. It gets what the repo has, lists what it would change here, asks,
+and does it.
+
+```
+$ kitroll apply
+==> To apply
+    file .vimrc: new
+    file .zprofile: changed
+==> Only on this Mac, and not saved
+    file .gitconfig
+Apply this to this Mac? [y/N] y
+==> What this replaces is in /Users/you/.kitroll/backup/20260102-090000
+==> Applying
+    ok file .vimrc
+    ok file .zprofile
+```
+
+- **It never removes what only this Mac has.** It lists it, and the next save adds it to the folder.
+- **What it replaces is kept** in `~/.kitroll/backup/<time>`, laid out as a Mac's folder in the settings repo is.
+  kitroll never deletes a backup.
+- **If something fails, the rest goes on.** What failed is listed at the end, with why, and the exit code is 1. It waits
+  for the next apply, and a save leaves it in the folder until then.
+- **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it.
+- **It changes nothing in the settings repo.**
+
+### status
+
+```
+kitroll status [--json]
+```
+
+Shows what a save would change, what waits for an apply, and what kitroll sees on this Mac and doesn't save. It changes
+nothing and doesn't use the network, so it can't know what was pushed since the last save or apply.
+
+```
+$ kitroll status
+==> desktop, last saved 2 days ago
+==> To save
+    file .zprofile: changed
+==> Waiting for an apply
+    file .vimrc
+==> Seen, not saved
+    !! file .gitconfig: to keep it, add it to files in kitroll.toml
+```
+
+What is only different is under "To save", because kitroll can't tell which side is newer:
+[an apply](design.md#which-side-wins) would put back what the folder has.
+
+`--json` prints one JSON object, for scripts. It has names and no values. If a part of the setup can't be read, it
+prints an error instead.
+
+| Field | What it has |
+|---|---|
+| `machine` | this Mac's name |
+| `last_saved` | when it was last saved, such as `2026-01-02T09:00:00-08:00`, or `null` |
+| `pushed` | `false` if the last save couldn't be pushed yet |
+| `to_save` | a list of `name` and `change`, which is `new`, `changed`, `gone` or `under skip` |
+| `waiting` | a list of `name` and `why`, which is empty if it was never tried |
+| `not_saved` | a list of `name` and `advice` |
+
 ### config
 
 ```
@@ -249,6 +317,7 @@ The settings file is this Mac's own. It is never synced.
 | `config.toml` | the [settings](#settings) |
 | `repo/` | the clone of the [settings repo](settings-repo.md) |
 | `repo.new/` | the clone while `init` is working on it |
+| `backup/` | what each [apply](#apply) replaced, in a folder for each |
 | `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |
 | `logs/` | the [logs](#the-log) |
 | `lock` | keeps two runs from overlapping: a second kitroll waits until the first one is done. An empty file that can stay, since a kitroll that ends lets go of it, also after a crash |

@@ -2,8 +2,9 @@
 
 **Save how your Mac is set up, and set up another one from it.**
 
-> **kitroll is being rebuilt and can't be used yet.** Nothing has been released. This page says what it will be. The
-> plan and its order are in [0.1.0: set up a clean Mac in 20 minutes](https://github.com/seanmccu/kitroll/issues/9).
+> **kitroll is being rebuilt, and nothing has been released.** This page says what it will be. So far it only saves
+> config files. The plan and its order are in
+> [0.1.0: set up a clean Mac in 20 minutes](https://github.com/seanmccu/kitroll/issues/9).
 
 A new Mac takes hours to set up: the apps, the settings in every pane, each app's own settings, the config files.
 kitroll will save all of that in a private git repo of your own, and set up another Mac from it. The goal for 0.1.0 is a
@@ -22,12 +23,36 @@ you choose it.
 
 **What it's not for:** Windows and Linux, documents and photos, and passwords, licenses or any other secret.
 
-## Commands
+## Start
 
-So far, `kitroll init` and `kitroll save` save the config files you name, and `kitroll config` shows kitroll's own
-settings and where each came from. They are in
-[docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md), with the options, output, exit codes and log
-that every command has.
+It needs git, signed in to where your repos are, and [gitleaks](https://github.com/gitleaks/gitleaks), which looks for
+secrets before every save. Make an empty private repo, and give kitroll its URL:
+
+```
+kitroll init https://github.com/you/my-macs.git
+```
+
+It asks what this Mac is called, and makes a folder for it in the repo. List the config files you want to keep in
+`~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`. Then:
+
+| Command | What it does |
+|---|---|
+| `kitroll status` | shows what differs, what waits for an apply and what isn't saved |
+| `kitroll save` | saves what changed on this Mac to the repo |
+| `kitroll apply` | changes this Mac to what the repo has |
+
+`save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
+[docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
+
+## What it doesn't save
+
+By design, and `kitroll status` can't point these out to you:
+
+- **Secrets:** passwords, keys, tokens and licenses. kitroll refuses files that usually hold them, such as everything in
+  `.ssh`, and saves nothing while gitleaks finds one.
+- **Documents, photos and other files of your own.** That is what a backup is for.
+- **Config files you didn't list.** `kitroll status` names the usual ones it sees, not every file there is.
+- **Apps and settings,** until the issues for them are done.
 
 ## Docs
 
