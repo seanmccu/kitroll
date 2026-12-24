@@ -147,6 +147,9 @@ class Apps:
             return None
         return f"kitroll can't tell whether it is on this Mac, since {programs[0]} isn't on the PATH"
 
+    def needs_first(self, item: Item) -> None:
+        return None
+
 
 def _items(text: str, where: str) -> list[Item]:
     """The items of a Brewfile."""

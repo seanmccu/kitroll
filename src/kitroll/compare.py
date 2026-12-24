@@ -32,6 +32,11 @@ class Difference:
         """Whether this Mac should get what the folder has, from kitroll or from a person."""
         return self.saved is not None and not self.skipped
 
+    @property
+    def step(self) -> str:
+        """What a person has to do for this Mac to get what the folder has. Empty if kitroll does it."""
+        return self.saved.step if self.saved else ""
+
 
 @dataclass(frozen=True)
 class Comparison:
@@ -53,11 +58,11 @@ def compare(
 
 def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[str, str] | None) -> Comparison:
     saved = {item.name: item for item in part.load(folder)}
-    skipped = {name for name, item in saved.items() if _is_skipped(item, skip)}
+    skipped = {name for name, item in saved.items() if is_named(item, skip)}
     why = {name: (waiting or {}).get(name, "") for name in saved if waiting is None or name in waiting}
     may_wait = {name: reason for name, reason in why.items() if name not in skipped}
     try:
-        here = {item.name: item for item in part.read() if not _is_skipped(item, skip)}
+        here = {item.name: item for item in part.read() if not is_named(item, skip)}
     except (KitrollError, OSError) as e:
         problem = e if isinstance(e, KitrollError) else KitrollError(str(e))
         return Comparison(part, tuple(saved.values()), waiting=may_wait, problem=problem)
@@ -83,7 +88,7 @@ def compare_folders(parts: Sequence[Part], other: Path, folder: Path, skip: Coll
 
 def _compare_folders(part: Part, other: Path, folder: Path, skip: Collection[str]) -> Comparison:
     saved = {item.name: item for item in part.load(folder)}
-    there = {item.name: item for item in part.load(other) if not _is_skipped(item, skip)}
+    there = {item.name: item for item in part.load(other) if not is_named(item, skip)}
     differences = tuple(
         Difference(name, there[name], saved.get(name))
         for name in sorted(there)
@@ -97,8 +102,9 @@ def only(comparisons: Sequence[Comparison], wanted: Callable[[str], bool]) -> li
     return [replace(c, differences=tuple(d for d in c.differences if wanted(d.name))) for c in comparisons]
 
 
-def _is_skipped(item: Item, skip: Collection[str]) -> bool:
-    return item.name in skip or (item.group != "" and item.group in skip)
+def is_named(item: Item, names: Collection[str]) -> bool:
+    """Whether one of these names is the item's own, or that of its group."""
+    return item.name in names or (item.group != "" and item.group in names)
 
 
 def _same(here: Item | None, saved: Item | None) -> bool:
@@ -108,7 +114,11 @@ def _same(here: Item | None, saved: Item | None) -> bool:
 def summary(comparisons: Sequence[Comparison]) -> str:
     """How much a save changes, such as "2 settings, 1 app". Empty if it changes nothing."""
     counts = [(sum(d.for_save for d in c.differences), c.part.noun) for c in comparisons]
-    return ", ".join(f"{count} {noun}{'' if count == 1 else 's'}" for count, noun in counts if count)
+    return ", ".join(counted(count, noun) for count, noun in counts if count)
+
+
+def counted(count: int, noun: str) -> str:
+    return f"{count} {noun}{'' if count == 1 else 's'}"
 
 
 def gaps(comparisons: Sequence[Comparison], skip: Collection[str]) -> dict[str, str]:
@@ -139,15 +149,21 @@ def still_waiting(comparisons: Sequence[Comparison]) -> dict[str, str]:
     return {name: why for comparison in comparisons for name, why in comparison.waiting.items()}
 
 
-def apply(comparisons: Sequence[Comparison], waiting: Path, on_result: Callable[[Result], None]) -> None:
+def apply(
+    comparisons: Sequence[Comparison],
+    waiting: Path,
+    on_result: Callable[[Result], None],
+    wanted: Callable[[str], bool] = lambda _: True,
+) -> None:
     """Make this Mac match its folder, but for what only this Mac has. on_result gets what came of each item that
-    kitroll can do. waiting is the file of the waiting list, which has what is left after it."""
-    left = still_waiting([comparison for comparison in comparisons if comparison.problem])
+    kitroll can do. waiting is the file of the waiting list, which has what is left after it. With wanted, only those
+    items are done, by name. The others stay as they are, and what of them waits still does, for the same reason."""
+    left = still_waiting(comparisons)
     todo: list[tuple[Part, list[Item]]] = []
     for comparison in comparisons:
-        wanted = [d.saved for d in comparison.differences if d.for_apply and d.saved is not None]
-        left |= {item.name: item.step or INTERRUPTED for item in wanted}
-        todo.append((comparison.part, [item for item in wanted if not item.step]))
+        items = [d.saved for d in comparison.differences if d.for_apply and d.saved is not None and wanted(d.name)]
+        left |= {item.name: item.step or INTERRUPTED for item in items}
+        todo.append((comparison.part, [item for item in items if not item.step]))
     # Before anything changes: if this is stopped halfway, a save must not take the rest for something that is gone
     waiting_list.write(waiting, left)
     try:

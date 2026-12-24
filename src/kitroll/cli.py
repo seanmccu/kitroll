@@ -57,6 +57,19 @@ def parser() -> argparse.ArgumentParser:
         help="without asking, take over the folder of the Mac by that name, or with --copy or --as-is save all that "
         "it lists",
     )
+    compare = _add_command(
+        names,
+        "compare",
+        "show what differs between this Mac and another one in the settings repo, and take what you pick",
+    )
+    compare.add_argument("mac", metavar="<mac>", nargs="?", help="the other Mac. Without it, list those in the repo")
+    compare.add_argument(
+        "--take",
+        metavar="ITEM",
+        action="append",
+        default=[],
+        help="take this without asking: an item or a group, by its name in the list. For several, repeat the option",
+    )
     status = _add_command(names, "status", "show what differs between this Mac and the settings repo. Changes nothing")
     config = _add_command(names, "config", "show the settings and where each came from. Changes nothing")
     for p_json in (status, config):
@@ -104,6 +117,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command is None:
         p.print_help()
         return 0
+    if args.command == "compare" and args.take and args.mac is None:
+        p.error("--take needs the Mac to take from: kitroll compare <mac> --take ITEM")
     home = find(os.environ)
     args.verbose = args.verbose or debug_wanted(os.environ)
     progress = _progress(args)
@@ -194,6 +209,8 @@ def run(
         commands.save(kitroll, yes=args.yes)
     elif args.command == "apply":
         commands.apply(kitroll, yes=args.yes)
+    elif args.command == "compare":
+        commands.compare_with(kitroll, args.mac, args.take)
     elif args.json:
         _show(progress, commands.status_json(kitroll))
     else:

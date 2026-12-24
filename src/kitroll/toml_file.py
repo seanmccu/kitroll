@@ -49,7 +49,7 @@ def with_table(text: str, name: str, items: Mapping[str, object]) -> str:
 
 def quote_key(key: str) -> str:
     """A key as TOML has it: in quotes if it needs them, such as "com.apple.dock"."""
-    return key if re.fullmatch(r"[A-Za-z0-9_-]+", key) else _quote(key)
+    return key if re.fullmatch(r"[A-Za-z0-9_-]+", key) else quote(key)
 
 
 def _join(parts: list[str]) -> str:
@@ -88,10 +88,10 @@ def _single(value: object) -> str:
     if isinstance(value, int | float):
         return str(value)  # Python writes them as TOML does, with inf and nan
     if isinstance(value, str):
-        return _quote(value)
+        return quote(value)
     raise TypeError
 
 
-def _quote(text: str) -> str:
+def quote(text: str) -> str:
     """Text as TOML has it, on one line. JSON escapes it the same way, but for the delete character."""
     return json.dumps(text, ensure_ascii=False).replace("\x7f", r"\u007f")
