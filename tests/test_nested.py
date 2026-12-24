@@ -313,7 +313,7 @@ def test_shortcuts_go_to_a_mac_with_some_of_its_own(mac: Account, folder: Path) 
     results = apply(mac, folder)
     assert len(results) == 4 and not any(result.problem for result in results.values())
     assert mac.here(KEYS) == {"AppleSymbolicHotKeys": new_shortcuts() | other | mine, "more": 1}
-    # ~/ is Option and a slash, and no path
+    # ~/ is Option and a slash
     titles = {"\x1bFile\x1bExport…": "@~e", "Zoom": "~/", "Minimize": "@m"}
     assert mac.here(GLOBAL) == {"NSUserKeyEquivalents": titles}
     assert mac.restarted == []
@@ -385,6 +385,22 @@ def test_own_profiles_and_a_changed_default_are_saved(mac: Account, folder: Path
         "work/LIFE": own("work/LIFE", BackgroundImageBookmark=b"here"),
     }
     assert to_do(mac, folder) == [] and mac.restarted == []
+
+
+def test_only_the_command_of_a_profile_is_a_path(mac: Account, folder: Path) -> None:
+    """A key can type a ~, and a title or a profile's name can start with one."""
+    home = str(mac.home)
+    keys = {"~006E": "~", "F704": "~/", "F705": f"{home}/bin"}
+    mine = own("~/work", CommandString=f"{home}/bin/start", WindowTitle="~", keyMapBoundKeys=keys)
+    mac.set(TERMINAL, {"Window Settings": new_profiles() | {"~/work": mine}, DEFAULT: "~/work"})
+    save(mac, folder)
+    saved = data(folder, "com.apple.Terminal/Window Settings.plist")
+    assert saved == {"~/work": mine | {"CommandString": "~/bin/start"}}
+    mac.set(TERMINAL, {"Window Settings": new_profiles()})
+    apply(mac, folder)
+    now = mac.here(TERMINAL)
+    assert now["Window Settings"]["~/work"] == mine and now[DEFAULT] == "~/work"
+    assert to_do(mac, folder) == []
 
 
 def test_what_terminal_writes_itself_is_no_change(mac: Account, folder: Path) -> None:

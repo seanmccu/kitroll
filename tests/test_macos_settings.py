@@ -185,12 +185,13 @@ def test_an_apply_turns_dark_or_auto_on_whatever_was_there(
         ("location", "/Volumes/Work", "/Volumes/Work", "/Volumes/Work"),
         ("NewWindowTargetPath", "file:///Users/a%20b/Code/", "file://~/Code/", "file:///Users/other/Code/"),
         ("NewWindowTargetPath", "file:///Volumes/Work/", "file:///Volumes/Work/", "file:///Volumes/Work/"),
+        ("name", "~", "~", "~"),  # what screenshots are called, and no path
     ],
 )
 def test_a_path_in_the_home_folder_works_for_another_account(
     name: str, here: str, saved: str, there: str, mac: Account, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    domain = "com.apple.screencapture" if name == "location" else "com.apple.finder"
+    domain = "com.apple.finder" if name == "NewWindowTargetPath" else "com.apple.screencapture"
     # Only what the account is called. The stand-in keeps its settings in the temporary folder all the same
     monkeypatch.setattr(preferences, "HOME", Path("/Users/a b"))
     mac.set(domain, {name: here})

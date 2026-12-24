@@ -177,6 +177,8 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
   wrong with the next macOS (`nested.py`). If the files aren't as kitroll knows them, the setting waits.
 - **An applied Dock never looks untouched.** An untouched one is told by its numbers, which follow each other. So
   kitroll numbers the apps it sets in steps of two, or the next save could take them out of the folder.
+- **`~` stands for the home folder only where a setting holds a path,** which the list says with the type `path`. In any
+  other text it can be part of a name, or what a key types, and an apply would put a folder there without a word.
 - **`data/` has one file for each setting, and not one for each profile.** So no file is named after a profile, where a
   slash, or two names that differ only in case, would need rules. It is written with `plutil`, which sorts it and keeps
   the control characters in Terminal's keys. Python can't read or write those in XML.

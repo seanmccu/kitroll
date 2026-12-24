@@ -24,6 +24,7 @@ TERMINAL = Path("/System/Applications/Utilities/Terminal.app/Contents/Resources/
 
 DEFAULT_PROFILE, PROFILES = "Default Window Settings", "Window Settings"
 VERSION = "ProfileCurrentVersion"  # Terminal's own note in a profile. It goes up with an update
+COMMAND = "CommandString"  # what a profile runs: the only text in it that can start with a path
 PICTURE = "BackgroundImageBookmark"  # finds a file on this Mac's disk, and on no other
 
 SPACE = "spacer-tile"  # how the Dock's names for its spaces end: that, small-spacer-tile and flex-spacer-tile
