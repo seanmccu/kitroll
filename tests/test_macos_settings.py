@@ -113,6 +113,12 @@ def test_the_names_that_skip_takes(mac: Account) -> None:
         (DOCK, "wvous-br-corner", 14, None),
         (DOCK, "wvous-br-corner", 13, 13),
         ("com.apple.Terminal", "Default Window Settings", "Basic", None),
+        # Only an iPhone goes back from Everyone by itself
+        ("com.apple.sharingd", "DiscoverableMode", "Everyone", "Everyone"),
+        ("com.apple.sharingd", "DiscoverableMode", "Contacts Only", None),
+        ("com.apple.sharingd", "DiscoverableMode", "Off", "Off"),
+        # Chosen while the Mac was set up
+        (GLOBAL, "AppleLocale", "en_US", "en_US"),
     ],
 )
 def test_a_value_counts_and_not_its_type(domain: str, name: str, here: object, saved: object, mac: Account) -> None:
@@ -186,13 +192,16 @@ def test_an_apply_turns_dark_or_auto_on_whatever_was_there(
         ("location", "/Volumes/Work", "/Volumes/Work", "/Volumes/Work"),
         ("NewWindowTargetPath", "file:///Users/a%20b/Code/", "file://~/Code/", "file:///Users/other/Code/"),
         ("NewWindowTargetPath", "file:///Volumes/Work/", "file:///Volumes/Work/", "file:///Volumes/Work/"),
+        ("location-screenshot", "/Users/a b/Shots", "~/Shots", "/Users/other/Shots"),
+        ("location-screenrecording", "/Users/a b/Shots", "~/Shots", "/Users/other/Shots"),
+        ("com.apple.sound.beep.sound", "/Users/a b/Ping.aiff", "~/Ping.aiff", "/Users/other/Ping.aiff"),
         ("name", "~", "~", "~"),  # what screenshots are called, and no path
     ],
 )
 def test_a_path_in_the_home_folder_works_for_another_account(
     name: str, here: str, saved: str, there: str, mac: Account, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    domain = "com.apple.finder" if name == "NewWindowTargetPath" else "com.apple.screencapture"
+    (domain,) = (domain for domain, settings in known().items() if name in settings)
     # Only what the account is called. The stand-in keeps its settings in the temporary folder all the same
     monkeypatch.setattr(preferences, "HOME", Path("/Users/a b"))
     mac.set(domain, {name: here})
@@ -339,9 +348,8 @@ def test_a_gesture_is_on_the_list_in_every_place_that_system_settings_writes() -
     }
     taps = {"Clicking", "Dragging", "DragLock"}
     names = {third.get(name, name[8].lower() + name[9:]) for name in wireless.keys() - taps}
-    assert known()["currentHost NSGlobalDomain"].keys() == {f"com.apple.trackpad.{name}" for name in names} | {
-        "com.apple.mouse.tapBehavior"
-    }
+    there = {name for name in known()["currentHost NSGlobalDomain"] if name.startswith("com.apple.")}
+    assert there == {f"com.apple.trackpad.{name}" for name in names} | {"com.apple.mouse.tapBehavior"}
 
 
 def test_nothing_is_restarted_that_somebody_works_in() -> None:

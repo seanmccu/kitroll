@@ -18,8 +18,11 @@ from machines import MAC, Results, World
 RESTART_SECONDS = 30  # how long macOS may take to start a process again
 ONE_MAC = "currentHost "
 SHOTS = "Kitroll Made Up Screenshots"
+SOUND = "Library/Sounds/Kitroll Made Up.aiff"
 # What the image of CI's VM sets on purpose: full keyboard navigation for its own setup, and no screen saver
 IMAGE = {("NSGlobalDomain", "AppleKeyboardUIMode"), ("currentHost com.apple.screensaver", "idleTime")}
+# What is chosen while a Mac is set up. It is always saved
+SETUP = {("NSGlobalDomain", "AppleLocale")}
 
 
 @dataclass(frozen=True)
@@ -33,9 +36,25 @@ class Round:
 ROUNDS = (
     Round(
         {
-            "com.apple.dock": {"autohide": True, "largesize": 71.5, "orientation": "left"},
-            "com.apple.screencapture": {"location": str(Path.home() / SHOTS)},
-            "NSGlobalDomain": {"KeyRepeat": 12, "com.apple.mouse.linear": True},
+            "com.apple.dock": {
+                "autohide": True,
+                "largesize": 71.5,
+                "orientation": "left",
+                "enterMissionControlByTopWindowDrag": False,
+                "wvous-tl-modifier": 131072,
+            },
+            "com.apple.screencapture": {"location": str(Path.home() / SHOTS), "target": "clipboard"},
+            "NSGlobalDomain": {
+                "KeyRepeat": 12,
+                "com.apple.mouse.linear": True,
+                "SLSMenuBarUseBlurredAppearance": True,
+                "com.apple.sound.beep.sound": str(Path.home() / SOUND),
+                "com.apple.sound.uiaudio.enabled": 0,
+                "AppleTemperatureUnit": "Celsius",
+                "TISRomanSwitchState": 1,
+            },
+            "com.apple.sharingd": {"DiscoverableMode": "Off"},
+            "currentHost com.apple.coreservices.useractivityd": {"ActivityAdvertisingAllowed": False},
             "currentHost com.apple.screensaver": {"idleTime": 540},
             # Tap to click and no zoom, in the three places where System Settings writes a gesture
             "com.apple.AppleMultitouchTrackpad": {"Clicking": 1, "TrackpadPinch": 0},
@@ -48,9 +67,16 @@ ROUNDS = (
     ),
     Round(
         {
-            "com.apple.finder": {"ShowPathbar": True, "FXPreferredViewStyle": "clmv"},
-            "com.apple.menuextra.clock": {"ShowDate": 2},
-            "com.apple.WindowManager": {"EnableTiledWindowMargins": False},
+            "com.apple.finder": {
+                "ShowPathbar": True,
+                "FXPreferredViewStyle": "clmv",
+                "FXArrangeGroupViewBy": "Kind",
+                "WarnOpeningItemsLimit": 40,
+            },
+            "com.apple.menuextra.clock": {"ShowDate": 2, "ShowAMPM": False},
+            "currentHost com.apple.controlcenter": {"AirplayReceiverEnabled": False},
+            "com.apple.WindowManager": {"EnableTiledWindowMargins": False, "HideDesktop": False},
+            "com.apple.Terminal": {"NewTabSettingsBehavior": 1, "FocusFollowsMouse": True},
         },
         {"Finder", "ControlCenter", "WindowManager"},
     ),
@@ -59,11 +85,13 @@ PROCESSES = {process for round_ in ROUNDS for process in round_.restarts}
 
 
 def run(world: World, results: Results) -> None:
-    world.values.add(SHOTS)
+    world.values |= {SHOTS, SOUND}
     before = {domain: read(domain) for round_ in ROUNDS for domain in round_.wanted}
     world.kitroll("init", world.url, "--name", MAC, "--yes")
     saved = tomllib.loads(world.saved("settings.toml") or "")
-    by_itself = {(domain, name) for domain, settings in saved.items() for name in settings} - IMAGE
+    by_itself = {(domain, name) for domain, settings in saved.items() for name in settings}
+    results.check("a save has what was chosen while the Mac was set up", by_itself >= SETUP, str(sorted(by_itself)))
+    by_itself -= IMAGE | SETUP
     # If this fails after an update, macOS sets one more by itself: that is another default for the list, or it goes off
     results.check("a save has nothing that macOS set by itself", not by_itself, str(sorted(by_itself)))
     data = world.git("ls-tree", "-r", "--name-only", "main", f"machines/{MAC}/data/").decode()
@@ -76,6 +104,7 @@ def run(world: World, results: Results) -> None:
         saved = tomllib.loads(world.saved("settings.toml") or "")
         wanted = {domain: dict(settings) for round_ in ROUNDS for domain, settings in round_.wanted.items()}
         wanted["com.apple.screencapture"]["location"] = f"~/{SHOTS}"  # for an account with another name
+        wanted["NSGlobalDomain"]["com.apple.sound.beep.sound"] = f"~/{SOUND}"
         there = {domain: {name: saved.get(domain, {}).get(name) for name in wanted[domain]} for domain in wanted}
         results.check("a save puts what was changed in settings.toml", same(there, wanted), str(there))
         for number, round_ in enumerate(ROUNDS, 1):
