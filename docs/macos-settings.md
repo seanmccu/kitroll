@@ -60,8 +60,8 @@ already stays.
 ### The Dock's right side
 
 - **The folders and files there are saved in their order,** unless it has only Downloads, as on a new Mac.
-- **How a folder shows isn't saved,** such as as a fan or a grid, and sorted by what. One that the Mac has already keeps
-  that, and a new one starts as the Dock shows a new folder.
+- **How a folder shows isn't saved,** for example as a fan or a grid, and how it is sorted. One that the Mac has already
+  keeps that, and a new one starts as the Dock shows a new folder.
 - **A folder that isn't on the Mac is left out,** and the setting waits, as with an app. Make the folder and apply again.
 - **A link to a web page can't be saved.** With one there, `kitroll status` names the setting, and none of it is saved.
 
@@ -149,9 +149,9 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
 - **How the windows for opening and saving a file look,** and the size of Finder's windows. macOS writes those by
   itself.
 
-These are left off for another reason:
+These are left off for another reason. What kitroll can't save at all is under
+[every pane](#every-pane-of-system-settings).
 
-- **Siri and Dictation** need a consent or an account on each Mac.
 - **Text replacements, the names of Finder's tags and deleting verification codes after use** come from iCloud.
 - **Color filters, inverted colors, display contrast, mono audio and Mouse Keys itself** have a value in
   `com.apple.universalaccess` that is only a copy. The real one is in the display, the sound device or the driver of the
@@ -160,17 +160,74 @@ These are left off for another reason:
   Accessibility Keyboard, Full Keyboard Access, Hover Text and captions look. Each is many settings that hang together,
   and some hold data that only macOS can read. Whether the Accessibility Keyboard, Full Keyboard Access and Hover Text
   are on is saved.
-- **Who can use AirPlay to this Mac** is partly in a file that needs an administrator. Whether AirPlay Receiver is on is
-  saved.
-- **The wallpaper,** and what hardly anybody changes or only an old Mac has: the actions for CDs and DVDs, the Touch
-  Bar, Sidecar's sidebar, announcing the time, the style of a photo screen saver, the Script menu, Services, Finder's
-  toolbar, and Terminal's window groups and encodings.
+- **What hardly anybody changes, or only an old Mac has:** the actions for CDs and DVDs, the Touch Bar, Sidecar's
+  sidebar, announcing the time, the style of a photo screen saver, the Script menu, Services, Finder's toolbar, and
+  Terminal's window groups and encodings.
+
+## Every pane of System Settings
+
+With the names of macOS 27, in about the order of its sidebar. The reasons in the last column:
+
+- **Administrator:** only an administrator can change it. The few of those that kitroll reads and leaves to you are in
+  [the settings repo's page](settings-repo.md#settings-that-need-an-administrator).
+- **Protected:** macOS keeps it out of the reach of other programs.
+- **Account:** it is in iCloud or with the account, and comes with signing in.
+- **This Mac:** it belongs to the hardware, or to a device that is connected.
+- **Not found:** we didn't find where macOS keeps it, so whether it can be saved isn't checked.
+
+| Pane | What is saved | What isn't, and why |
+|---|---|---|
+| Apple Account, iCloud and Family | nothing | account |
+| Wi-Fi | nothing | on or off, and the known networks: administrator |
+| Bluetooth | nothing | on or off: administrator. Devices: this Mac |
+| Network | the firewall, for you to set | services, DNS, proxies and the firewall's other options: administrator |
+| VPN | nothing | administrator |
+| Battery, or Energy on a desktop | the power settings, for you to set | charging: this Mac |
+| General > About | nothing | the Mac's name: [nothing shows whether you chose it](settings-repo.md#settings-that-need-an-administrator) |
+| General > Software Update | nothing | administrator. Beta updates: account |
+| General > Storage | nothing of its own | emptying the Trash by itself is Finder's setting, and saved there |
+| General > AppleCare & Warranty | nothing | only information |
+| General > AirDrop & Continuity | AirDrop, Handoff, AirPlay Receiver | who can use AirPlay to this Mac: partly administrator. iPhone widgets and iPhone Mirroring: not found |
+| General > AutoFill & Passwords | nothing | which apps fill in passwords: protected. On or off: not found. Deleting codes after use: [left off](#left-off-the-list) |
+| General > Date & Time | 24-hour time | time zone, time server and setting them automatically: administrator |
+| General > Language & Region | languages, region, formats, units, sort order, Live Text | a language for one app: it is with that app. Translation languages: not found |
+| General > Login Items & Extensions | nothing | login items and what runs in the background: protected. Extensions: administrator, or in a database of macOS |
+| General > Sharing | Bluetooth Sharing. Screen Sharing and Remote Login, for you to set | the other services: administrator. Media Sharing: not checked |
+| General > Startup Disk | nothing | administrator |
+| General > Time Machine | nothing | administrator |
+| General > Device Management | nothing | administrator |
+| General > Transfer or Reset | nothing | only actions |
+| Accessibility | display, zoom, pointer, keyboard and spoken feedback, [as listed](#comappleuniversalaccess) | VoiceOver, Switch Control and others: [left off](#left-off-the-list). Voice Control, Personal Voice and Vocal Shortcuts: account. Menu bar size and motion cues: not found |
+| Appearance | all of it | |
+| Desktop & Dock | the Dock with its apps and folders, windows, Stage Manager, Mission Control, hot corners | the widgets themselves: in a database of macOS. The default web browser: macOS asks before a change |
+| Displays | sharing the pointer and keyboard with nearby devices | resolution, arrangement, color, brightness and True Tone: this Mac. Night Shift: administrator |
+| Menu Bar | the clock, hiding, the background, how the battery and the user menu look | which items show and their order: protected. Control Center's layout: not checked |
+| Siri (Apple Intelligence & Siri on macOS 26) | nothing | it needs a consent or an account on each Mac |
+| Spotlight | results and kinds of files that it hides | folders that aren't searched: administrator. Results from the clipboard and Quick Keys: not found |
+| Wallpaper | when the screen saver starts | the wallpaper and the screen saver: macOS keeps them in a file of its own, for each display and Space |
+| Notifications | nothing | protected |
+| Sound | alert sound and volume, sound effects | devices and their volume: this Mac. The sound at startup: administrator |
+| Focus | nothing | protected, and iCloud shares it |
+| Screen Time | nothing | in a database of macOS with its own passcode, and iCloud shares it |
+| Lock Screen | when the screen saver starts, Live Activities. When the display turns off, for you to set | asking for the password: needs the password. What the login window shows: administrator |
+| Privacy & Security | Apple's personalized ads, the screen saver when a smart card is removed | what each app may use: protected. Location Services, FileVault, Lockdown Mode, analytics and which apps may open: administrator |
+| Touch ID & Password | nothing | fingerprints and Apple Watch: protected. The password: administrator |
+| Users & Groups | nothing | administrator |
+| Internet Accounts | nothing | account |
+| Game Center | nothing | account |
+| Wallet & Apple Pay | nothing | account |
+| Keyboard | key repeat, [shortcuts, input sources, modifier keys](#settings-that-hold-several-things), corrections, smart quotes | the Globe key and a few more: [left off](#left-off-the-list). Dictation needs a consent on each Mac. Brightness: this Mac |
+| Mouse | speed, clicks and gestures, also of a Magic Mouse | the buttons of a Mighty Mouse: this Mac |
+| Trackpad | speed, clicks and gestures | look up with three fingers: [left off](#left-off-the-list). The gesture for Apps: not found |
+| Headphones and Game Controllers, with one connected | nothing | this Mac |
+| Printers & Scanners | nothing | administrator. The default printer and paper size: not checked |
+| CDs & DVDs, with a drive | nothing | hardly anybody changes it |
+| Classroom and Class Progress, on a school's Mac | nothing | in a database of macOS |
+
+Not in System Settings, but saved too: Finder, Terminal, screenshots and TextEdit's format for new documents. Safari's
+settings come with [#16](https://github.com/seanmccu/kitroll/issues/16).
 
 ## The list
-
-Not on it yet: Safari's settings, which come with [#16](https://github.com/seanmccu/kitroll/issues/16). Settings that
-need an administrator, such as power and sharing, are
-[left to you](settings-repo.md#settings-that-need-an-administrator).
 
 A name with a `/` in it, such as `DesktopViewSettings/GroupBy`, is a setting inside another one. An apply changes only
 that, and leaves what else macOS keeps there.
