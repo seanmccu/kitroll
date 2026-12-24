@@ -1,54 +1,62 @@
-"""The macOS settings that only an administrator can change: power, sharing, the firewall, FileVault and the Mac's name.
-kitroll reads them, which needs no password, and never sets them. In a Mac's folder they are in checklist.toml, and
-each has a step for a person, for a Mac that differs.
+"""The macOS settings that only an administrator can change: power, sharing and the firewall. kitroll reads them, which
+needs no password, saves those that somebody chose, and never sets them. In a Mac's folder they are in checklist.toml,
+and each has a step for a person, for a Mac that differs.
 
 What a program prints is only taken if it looks as expected. Anything else is an error: a setting that is taken for off
-would be saved as off."""
+would be taken out of the folder."""
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from kitroll import files, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import Item, Result, on_screen
+from kitroll.parts import NOT_KNOWN, Item, Result, on_screen
 from kitroll.runner import Runner
 
 CHECKLIST, SYSTEM = "checklist.toml", "system"  # the file, and the table in it
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 
+
+@dataclass(frozen=True)
+class Setting:
+    type: type
+    step: str  # what a person does to set it
+    defaults: tuple[object, ...] = (False,)  # what macOS has if nobody chose a value
+
+
 # pmset has the settings for each source of power apart: its heading, what kitroll calls it, and pmset's option for it
 SOURCES = {"AC Power:": ("ac", "-c"), "Battery Power:": ("battery", "-b"), "UPS Power:": ("ups", "-u")}
-# The settings of pmset that System Settings has too, by pmset's names, and what the value is. The others, such as
-# hibernatemode, depend on the model: on another Mac, each would be a step that nobody should do
-POWER = {
-    "autorestart": "start up after a power failure: 1 is on",
-    "autorestartatconnect": "start up when power is connected: 1 is on",
-    "disksleep": "minutes until hard disks sleep: 0 is never",
-    "displaysleep": "minutes until the display turns off: 0 is never",
-    "highpowermode": "High Power Mode: 1 is on",
-    "lessbright": "dim the display a little: 1 is on",
-    "lowpowermode": "Low Power Mode: 1 is on",
-    "powermode": "energy mode: 0 is automatic, 1 low power, 2 high power",
-    "powernap": "Power Nap: 1 is on",
-    "sleep": "minutes until the Mac sleeps: 0 is never",
-    "womp": "wake for network access: 1 is on",
+SLEEP = (1, 10, 2147483647)  # on Apple silicon, on Intel, and in a VM
+# The settings of pmset that System Settings has too, by pmset's names: what the value is, and the defaults for each of
+# the SOURCES, from Apple's IOPMEnergyPrefs.c. The others, such as hibernatemode, depend on the model: on another Mac,
+# each would be a step that nobody should do
+POWER: dict[str, tuple[str, tuple[int, ...], tuple[int, ...], tuple[int, ...]]] = {
+    "autorestart": ("start up after a power failure: 1 is on", (0,), (0,), (0,)),
+    "autorestartatconnect": ("start up when power is connected: 1 is on", (0,), (0,), (0,)),
+    "disksleep": ("minutes until hard disks sleep: 0 is never", (10,), (10,), (10,)),
+    "displaysleep": ("minutes until the display turns off: 0 is never", (10,), (2,), (2,)),
+    "lessbright": ("dim the display a little: 1 is on", (0,), (1,), (1,)),
+    "lowpowermode": ("Low Power Mode: 1 is on", (0,), (0,), (0,)),
+    "powermode": ("energy mode: 0 is automatic, 1 low power, 2 high power", (0,), (0,), (0,)),
+    # On a battery it is off on Intel. For a UPS macOS has it off, or takes what it has for a battery
+    "powernap": ("Power Nap: 1 is on", (1,), (1, 0), (0, 1)),
+    "sleep": ("minutes until the Mac sleeps: 0 is never", SLEEP, SLEEP, SLEEP),
+    "womp": ("wake for network access: 1 is on", (1,), (0,), (0,)),
 }
-# Each setting by its name in the file, with the type of its value and what a person does to set it
-SETTINGS: dict[str, tuple[type, str]] = {
-    "computer_name": (str, "set the Mac's name in System Settings > General > About"),
-    "filevault": (bool, "set FileVault in System Settings > Privacy & Security"),
-    "firewall": (bool, "set the firewall in System Settings > Network > Firewall"),
-    "firewall_block_all": (
-        bool,
-        "set Block all incoming connections in System Settings > Network > Firewall > Options",
+# Each setting by its name in the file
+SETTINGS = {
+    "firewall": Setting(bool, "set the firewall in System Settings > Network > Firewall"),
+    "firewall_block_all": Setting(
+        bool, "set Block all incoming connections in System Settings > Network > Firewall > Options"
     ),
-    "remote_login": (bool, "set Remote Login in System Settings > General > Sharing"),
-    "screen_sharing": (bool, "set Screen Sharing in System Settings > General > Sharing"),
+    "remote_login": Setting(bool, "set Remote Login in System Settings > General > Sharing"),
+    "screen_sharing": Setting(bool, "set Screen Sharing in System Settings > General > Sharing"),
 } | {
-    f"power_{source}_{name}": (int, f"run sudo pmset {option} {name} with this value ({about})")
-    for source, option in SOURCES.values()
-    for name, about in POWER.items()
+    f"power_{source}_{name}": Setting(int, f"run sudo pmset {option} {name} with this value ({about})", default)
+    for name, (about, *defaults) in POWER.items()
+    for (source, option), default in zip(SOURCES.values(), defaults, strict=True)
 }
 # The services behind two of them, as launchd calls them
 SERVICES = {"remote_login": "com.openssh.sshd", "screen_sharing": "com.apple.screensharing"}
@@ -61,14 +69,13 @@ class SystemSettings:
         self._runner = runner
 
     def read(self) -> list[Item]:
-        values = {
-            "computer_name": _computer_name(self._ask("scutil", "--get", "ComputerName")),
-            "filevault": _filevault(self._ask("fdesetup", "status")),
-            **_firewall(self._ask(FIREWALL, "--getglobalstate")),
-            **_power(self._ask("pmset", "-g", "custom")),
-            **_services(self._ask("launchctl", "print-disabled", "system")),
-        }
-        return [_item(name, value) for name, value in values.items()]
+        return _chosen(
+            {
+                **_firewall(self._ask(FIREWALL, "--getglobalstate")),
+                **_power(self._ask("pmset", "-g", "custom")),
+                **_services(self._ask("launchctl", "print-disabled", "system")),
+            }
+        )
 
     def _ask(self, *command: str) -> str:
         return self._runner.run(command).stdout.decode("utf-8", "replace")
@@ -84,12 +91,12 @@ class SystemSettings:
             raise KitrollError(f"{checklist}: {SYSTEM} must be a table")
         for name, value in values.items():
             # type, since True is an int too
-            if name not in SETTINGS or type(value) is not SETTINGS[name][0]:
+            if name in SETTINGS and type(value) is not SETTINGS[name].type:
                 raise KitrollError(
-                    f"{checklist}: {toml_file.quote_key(name)} in [{SYSTEM}] isn't a setting that kitroll knows, or "
-                    "has a value of another type"
+                    f"{checklist}: {toml_file.quote_key(name)} in [{SYSTEM}] has a value of another type than the "
+                    "setting"
                 )
-        return [_item(name, value) for name, value in values.items()]
+        return _chosen(values)
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
         checklist = folder / CHECKLIST
@@ -104,23 +111,14 @@ class SystemSettings:
         return None
 
 
-def _item(name: str, value: object) -> Item:
-    return Item(f"{SYSTEM} {name}", value, on_screen(value), step=SETTINGS[name][1])
-
-
-def _computer_name(printed: str) -> str:
-    name = printed.removesuffix("\n")
-    if not name:
-        raise _unknown("scutil", printed)
-    return name
-
-
-def _filevault(printed: str) -> bool:
-    """Whether the disk is encrypted. More lines can follow, with how far it is."""
-    found = re.match(r"FileVault is (On|Off)(\.|, but .*)$", printed, re.MULTILINE)
-    if found is None:
-        raise _unknown("fdesetup", printed)
-    return found[1] == "On"
+def _chosen(values: Mapping[str, object]) -> list[Item]:
+    """The items for these values, without those at a default. The folder can have one of those if somebody wrote it by
+    hand: its step would never go away, since a Mac at its default has no such item."""
+    return [
+        Item(f"{SYSTEM} {name}", value, on_screen(value), step=setting.step if setting else NOT_KNOWN)
+        for name, value in values.items()
+        if (setting := SETTINGS.get(name)) is None or value not in setting.defaults
+    ]
 
 
 def _firewall(printed: str) -> dict[str, bool]:

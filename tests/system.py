@@ -1,5 +1,6 @@
 """A stand-in for the programs that say what an administrator set on a Mac, for the tests. The home folder has what they
-print, so that it stays from one command to the next."""
+print, so that it stays from one command to the next. Of what kitroll saves, two settings aren't at their default: the
+Mac never sleeps, and Remote Login is on."""
 
 import json
 from collections.abc import Mapping, Sequence
@@ -8,7 +9,6 @@ from pathlib import Path
 from kitroll.runner import Completed
 
 NAME = "scutil --get ComputerName"
-FILEVAULT = "fdesetup status"
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate"
 POWER = "pmset -g custom"
 SERVICES = "launchctl print-disabled system"
@@ -22,7 +22,6 @@ def services(*lines: str) -> str:
 # As macOS 27.2.1 prints it, but for the services of others
 PRINTS = {
     NAME: "Someone’s Mac Pro (2)\n",
-    FILEVAULT: "FileVault is On.\n",
     FIREWALL: "Firewall is disabled. (State = 0)\n",
     POWER: "AC Power:\n Sleep On Power Button 1\n standby 0\n displaysleep         10\n sleep                0\n",
     SERVICES: services('"com.apple.ftpd" => disabled', '"com.openssh.sshd" => enabled'),

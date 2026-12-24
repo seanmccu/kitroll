@@ -14,7 +14,7 @@ from typing import Any
 
 from kitroll import files, preferences, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import Item, Result, on_screen
+from kitroll.parts import NOT_KNOWN, Item, Result, on_screen
 from kitroll.runner import Runner
 
 FILE = "settings.toml"
@@ -25,7 +25,6 @@ TYPES: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": st
 DARK, AUTO = "AppleInterfaceStyle", "AppleInterfaceStyleSwitchesAutomatically"
 # How macOS reads text for true or false, which defaults write leaves if it isn't given a type
 WORDS = {"yes": 1, "true": 1, "no": 0, "false": 0}
-NOT_KNOWN = "update kitroll, since this version doesn't know the setting"
 
 
 @dataclass(frozen=True)
@@ -122,7 +121,6 @@ class MacosSettings:
                         f"{path}: {toml_file.quote_key(name)} in [{toml_file.quote_key(domain)}] has a value of "
                         "another type than the setting"
                     )
-                # A folder can come from a Mac with a newer kitroll, or from before a setting was taken off the list
                 items.append(_item(domain, name, typed, step="" if setting else NOT_KNOWN))
         return items
 
