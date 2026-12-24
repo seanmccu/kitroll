@@ -84,6 +84,14 @@ def summary(comparisons: Sequence[Comparison]) -> str:
     return ", ".join(f"{count} {noun}{'' if count == 1 else 's'}" for count, noun in counts if count)
 
 
+def gaps(comparisons: Sequence[Comparison], skip: Collection[str]) -> dict[str, str]:
+    """What the parts see on this Mac and don't save, by name, with what to do about each. Not what is under skip, which
+    is left out on purpose, and not what is listed as a difference already."""
+    known = {difference.name for comparison in comparisons for difference in comparison.differences} | set(skip)
+    found = {name: advice for comparison in comparisons for name, advice in comparison.part.gaps().items()}
+    return {name: advice for name, advice in found.items() if name not in known}
+
+
 def store(comparisons: Sequence[Comparison], folder: Path) -> None:
     """Make the folder match this Mac, but for what waits."""
     for comparison in comparisons:

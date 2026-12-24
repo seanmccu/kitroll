@@ -1,7 +1,7 @@
 """What a part of a Mac's setup is to the core: its items, and what it does with them. Apps, settings and config files
 are parts. A part knows its own items and nothing of the others, and the core (compare.py) knows no part by name."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -57,6 +57,6 @@ class Part(Protocol):
         have in the same file stays."""
         ...
 
-    def gaps(self) -> Sequence[str]:
-        """What the part sees on this Mac and doesn't save, with what to do about it: a line for each."""
+    def gaps(self) -> Mapping[str, str]:
+        """What the part sees on this Mac and doesn't save, by name, with what to do about each."""
         ...

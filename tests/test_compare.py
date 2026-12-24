@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from kitroll import waiting
-from kitroll.compare import INTERRUPTED, Comparison, apply, compare, still_waiting, store, summary
+from kitroll.compare import INTERRUPTED, Comparison, apply, compare, gaps, still_waiting, store, summary
 from kitroll.errors import KitrollError
 from kitroll.parts import Item, Part, Result
 
@@ -27,6 +27,7 @@ class Shelf:
         self.stops_at = ""  # where an apply is cut off
         self.stops_with: BaseException | None = None  # by what. Without it, the rest is just never mentioned
         self.asked: list[list[str]] = []
+        self.unsaved: dict[str, str] = {}
 
     def _item(self, name: str, value: str) -> Item:
         words = name.split()
@@ -59,8 +60,8 @@ class Shelf:
         folder.mkdir(exist_ok=True)
         (folder / f"{self.noun}.json").write_text(json.dumps({item.name: item.value for item in items}))
 
-    def gaps(self) -> list[str]:
-        return []
+    def gaps(self) -> dict[str, str]:
+        return self.unsaved
 
 
 class Setup:
@@ -256,6 +257,14 @@ def test_a_summary_counts_what_a_save_changes(tmp_path: Path) -> None:
     things.store(setup.folder, [Item("thing a", "old"), Item("thing gone", "x")])
     waiting.write(setup.list, {})
     assert setup.save() == "3 things, 1 other"
+
+
+def test_gaps_leave_out_what_is_skipped_or_differs(tmp_path: Path) -> None:
+    things, others = Shelf({"thing a": "new"}), Shelf({}, "other")
+    setup = Setup(tmp_path, things, others)
+    things.unsaved = {"thing a": "do this", "thing b": "do this", "thing c": "do this"}
+    others.unsaved = {"other d": "do that"}
+    assert gaps(setup.compare(), ["thing b"]) == {"thing c": "do this", "other d": "do that"}
 
 
 def test_an_item_never_shows_its_value_by_accident() -> None:

@@ -83,7 +83,8 @@ the rest, without knowing any part by name:
 4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
    the Mac has it.
 
-It also names its own gaps: what it sees on the Mac and doesn't save, so that nothing is missed quietly.
+It also names its own gaps: what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under
+`skip` is left out on purpose, so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
   at once, so an interface for one item at a time would only fit config files and settings.
