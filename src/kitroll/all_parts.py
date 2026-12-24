@@ -7,8 +7,10 @@ from pathlib import Path
 from kitroll.apps import Apps
 from kitroll.config_files import ConfigFiles
 from kitroll.machine_file import MachineFile
+from kitroll.macos_settings import MacosSettings
 from kitroll.parts import Part
 from kitroll.runner import Runner
+from kitroll.system_settings import SystemSettings
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,8 @@ class Mac:
 PARTS: tuple[Callable[[Mac], Part], ...] = (
     lambda mac: ConfigFiles(mac.home, mac.choices.files),
     lambda mac: Apps(mac.home, mac.runner, mac.choices),
+    lambda mac: MacosSettings(mac.runner),
+    lambda mac: SystemSettings(mac.runner),
 )
 
 

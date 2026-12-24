@@ -4,9 +4,10 @@ import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import apples
 import pytest
 
-from kitroll import apps, log
+from kitroll import apps, log, preferences
 from kitroll.home import Home
 
 
@@ -18,7 +19,25 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Home:
         if name.startswith("KITROLL_"):
             monkeypatch.delenv(name)
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(preferences, "HOME", tmp_path)
     return Home(tmp_path / ".kitroll")
+
+
+@pytest.fixture(scope="session")
+def refusing(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A folder with a defaults and a killall that only fail."""
+    folder = tmp_path_factory.mktemp("refusing")
+    for name in ("defaults", "killall"):
+        (folder / name).write_text(f"#!/bin/sh\necho 'no test may run {name}' >&2\nexit 1\n", encoding="utf-8")
+        (folder / name).chmod(0o755)
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def no_real_settings(refusing: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """For every test, and every program that one starts: the real two work on the account of whoever runs the tests,
+    whatever HOME says. A test that needs them has the stand-in in defaults.py."""
+    monkeypatch.setenv("PATH", f"{refusing}{os.pathsep}{os.environ['PATH']}")
 
 
 @pytest.fixture(autouse=True)
@@ -27,6 +46,12 @@ def applications(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.M
     folder = tmp_path_factory.mktemp("Applications")
     monkeypatch.setattr(apps, "APPLICATIONS", folder)
     return folder
+
+
+@pytest.fixture(autouse=True)
+def apples_files(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Small versions of Apple's own files, so that no test depends on the macOS it runs on."""
+    apples.install(tmp_path_factory.mktemp("Apple"), monkeypatch)
 
 
 @pytest.fixture

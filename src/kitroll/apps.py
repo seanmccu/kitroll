@@ -133,10 +133,10 @@ class Apps:
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
         downloads = {item.name.partition(" ")[2]: item.shown for item in items if _kind(item) == "app"}
-        _write(folder / FILE, _text([item for item in items if _kind(item) != "app"]))
+        files.replace_or_remove(folder / FILE, _text([item for item in items if _kind(item) != "app"]))
         checklist = folder / CHECKLIST
         text = checklist.read_text(encoding="utf-8") if checklist.exists() else ""
-        _write(checklist, toml_file.with_table(text, DOWNLOAD, downloads))
+        files.replace_or_remove(checklist, toml_file.with_table(text, DOWNLOAD, downloads))
 
     def gaps(self) -> dict[str, str]:
         return self._gaps
@@ -164,14 +164,6 @@ def _items(text: str, where: str) -> list[Item]:
 
 def _text(items: Sequence[Item]) -> str:
     return "".join(f"{item.value}\n" for item in items)
-
-
-def _write(path: Path, text: str) -> None:
-    """Write a file, or remove it if nothing is left in it."""
-    if text:
-        files.replace(path, text.encode(), 0o644)
-    else:
-        path.unlink(missing_ok=True)
 
 
 def _kind(item: Item) -> str:

@@ -20,3 +20,12 @@ def replace(path: Path, content: bytes, mode: int = 0o600) -> None:
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
+
+
+def replace_or_remove(path: Path, text: str) -> None:
+    """Write text to path, or remove the file if there is no text. For the files in the settings repo that kitroll
+    writes: one with nothing left in it goes."""
+    if text:
+        replace(path, text.encode(), 0o644)
+    else:
+        path.unlink(missing_ok=True)

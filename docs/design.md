@@ -107,7 +107,7 @@ the rest, without knowing any part by name:
 2. **Get items on this Mac.**
 3. **Store items in a Mac's folder, and load them.**
 4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
-   the Mac has it.
+   the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
 
 It also says why it can't tell whether this Mac has an item, if that is so, and names its own gaps: what it sees on the
 Mac and doesn't save, so that nothing is missed quietly. A name under
@@ -120,6 +120,8 @@ Mac and doesn't save, so that nothing is missed quietly. A name under
 - **A part that can't read this Mac is left alone** by a save and by an apply. Half of its items would look like the
   others were removed.
 - **A name is logged and a value isn't,** so a part never puts one in the other.
+- **A part says which items take effect only after signing out,** and the apply names them at its end. What has to
+  restart, the part restarts itself, so the core knows no process.
 
 ## Homebrew installs the apps
 
@@ -142,3 +144,70 @@ is saved.
   that nobody has to do.
 - **Apps aren't pinned.** Homebrew installs the newest version of a cask, and these apps update themselves, so a pin
   wouldn't hold.
+
+## macOS settings come from a list
+
+macOS can't say which settings somebody changed, and its files are full of its own state, such as window positions and
+counters. So kitroll has a list of settings (`macos-settings.toml`), and saves those that somebody chose, as far as it
+can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](macos-settings.md) has all of them.
+
+- **Only what somebody chose is saved.** Otherwise a Mac gets what another one's macOS picked for itself, such as for the
+  size of its display, and a save shows changes that nobody made. The list says for each setting how to tell:
+
+  | On the list | What it means | What is saved |
+  |---|---|---|
+  | `default = 5`, or several, as in `[64.0, 52.0]` | what macOS has if nobody chose a value | any other value |
+  | `default = []` | macOS leaves it unset until somebody chooses one | any value |
+  | `default = "Apple's own"` | it holds several things, some of them from macOS | what isn't from Apple's files |
+  | not there | macOS may set it by itself, and nothing shows who did | nothing, and the page says why |
+
+  Which of these holds comes from Apple's own code and files, or from its documentation, never from a guess. The live
+  test checks it on a Mac that nobody has set up, so it fails when a new macOS sets one more by itself.
+- **The price is a choice that looks like a default.** If macOS has more than one, choosing the other one isn't saved,
+  such as turning off Quick Note in the corner where some versions put it. Saving too little is better here than saving
+  what nobody chose: a person sees that a setting is missing, and not that one is wrong.
+- **A setting at its default is as if it weren't there.** So an apply doesn't set one back to its default that only this
+  Mac changed. It lists it, as for every item that only this Mac has.
+- **A value counts and not its type.** macOS takes 1, 1.0, true and the text YES for each other, and different programs
+  write different ones. What is saved has the type that the list says.
+- **Each shortcut, input source, modifier key and profile is an item of its own.** macOS only replaces such a setting as
+  a whole. With one item for all of it, a Mac with one more of its own would differ forever, or lose it. So an apply
+  puts the items in what the Mac has. The Dock's apps are one item, since their order counts, and so are its folders and
+  every list of texts.
+- **What Apple starts with comes from Apple's files on the same Mac,** and not from a copy in kitroll, which would be
+  wrong with the next macOS (`nested.py`). If the files aren't as kitroll knows them, the setting waits.
+- **An applied Dock never looks untouched.** An untouched one is told by its numbers, which follow each other. So
+  kitroll numbers the apps it sets in steps of two, or the next save could take them out of the folder.
+- **`~` stands for the home folder only where a setting holds a path,** which the list says with the type `path`. In any
+  other text it can be part of a name, or what a key types, and an apply would put a folder there without a word.
+- **`data/` has one file for each setting, and not one for each profile.** So no file is named after a profile, where a
+  slash, or two names that differ only in case, would need rules. It is written with `plutil`, which sorts it and keeps
+  the control characters in Terminal's keys. Python can't read or write those in XML.
+- **What kitroll can't read waits,** as for every part: a domain that macOS protects, or a value that makes no sense.
+  The other settings go on, and `status` names it.
+- **An apply never restarts an app that somebody works in,** also if a setting shows only after that. The list names the
+  process for each setting, and a test keeps it to those that macOS starts again by itself.
+- **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
+  person is to update kitroll.
+
+## What needs an administrator is left to a person
+
+Power, Remote Login, Screen Sharing and the firewall can be read without a password, but not set. They are saved by the
+same rules as the [settings on the list](#macos-settings-come-from-a-list), and where a Mac differs, each is a step for a
+person. They matter most on a Mac without a screen, which nobody can reach if sharing is off or it sleeps.
+[settings-repo.md](settings-repo.md#settings-that-need-an-administrator) lists them, with their defaults.
+
+- **kitroll doesn't set them,** also not with `sudo`. They are few and set once, and a wrong one can lock you out of a
+  Mac that you can't sit at.
+- **Output that looks different from what kitroll knows is an error.** These programs print text for people, which a new
+  macOS can change. A setting that was taken for off would be taken out of the folder.
+- **FileVault and the Mac's name aren't saved.** macOS can turn FileVault on by itself during setup, and it makes up a
+  name. Nothing shows who set either, and telling a chosen name from a made-up one would be a guess.
+- **The defaults for power are a table in the code,** from Apple's published source. macOS gives them only through a
+  private function, and its own file has every power setting once one of them was changed.
+- **A default that somebody writes in the folder is left out.** A Mac at its default has no such item, so the step would
+  never go away.
+- **Only the power settings that System Settings has too are saved.** The defaults of the others depend on the model, so
+  on another Mac each would be a step that nobody should do.
+- **A service that launchd doesn't list is off.** It lists Remote Login and Screen Sharing only once somebody has turned
+  them on or off.

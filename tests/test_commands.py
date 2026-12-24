@@ -8,7 +8,10 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+import system
+from apples import tile
 from bundles import install
+from defaults import from_xml
 from macs import SECRET, URL, GitHub, Machine
 from shelf import Shelf
 
@@ -50,13 +53,19 @@ def nothing_left(mac: Machine) -> bool:
 
 def test_init_saves_the_first_mac(github: GitHub, desktop: Machine, capsys: Capture) -> None:
     assert desktop.run("init", URL, "--name", "desktop", "--yes") == 0
-    assert github.files() == {"machines/desktop/kitroll.toml": machine_file.NEW_TEXT}
-    assert github.commits() == ["desktop: a new Mac"]
+    files = github.files("desktop")
+    assert files == {
+        "checklist.toml": "[system]\npower_ac_sleep = 0\nremote_login = true\n",
+        "kitroll.toml": machine_file.NEW_TEXT,
+    }
+    assert github.commits() == ["desktop: a new Mac, 2 system settings"]
     out, err = capsys.readouterr()
     assert out == (
         "==> To save\n"
         "    kitroll.toml: new\n"
-        "==> Saved desktop: a new Mac\n"
+        "    system power_ac_sleep: new: 0\n"
+        "    system remote_login: new: on\n"
+        "==> Saved desktop: a new Mac, 2 system settings\n"
         f"    to keep config files too, list them in {desktop.folder / 'kitroll.toml'}, and run kitroll save\n"
     )
     assert err == ""
@@ -75,7 +84,7 @@ def test_init_asks_for_the_name_and_whether_to_save(
 ) -> None:
     """Return takes the computer's name, as a folder can have it."""
     assert desktop.run("init", URL, typed=typed) == 0
-    assert list(github.files()) == [f"machines/{name}/kitroll.toml"]
+    assert github.files(name).keys() == {"kitroll.toml", "checklist.toml"}
     asked = desktop.screen.getvalue()
     assert "What is this Mac called? It is the name of its folder in the repo [someones-mac-pro-2] " in asked
     assert f"Save this Mac to the settings repo as {name}? [y/N] " in asked
@@ -150,7 +159,7 @@ def test_init_refuses_settings_that_say_something_else(desktop: Machine, capsys:
 def test_init_starts_over_after_one_that_was_cut_off(github: GitHub, desktop: Machine) -> None:
     desktop.write(".kitroll/repo.new/half", "a clone")
     assert desktop.run("init", URL, "--name", "desktop", "--yes") == 0
-    assert list(github.files()) == ["machines/desktop/kitroll.toml"]
+    assert github.files().keys() == {"machines/desktop/kitroll.toml", "machines/desktop/checklist.toml"}
 
 
 # save
@@ -183,7 +192,8 @@ def test_save_shows_what_changed_and_saves_it(github: GitHub, saved: Machine, ca
         "==> Saved desktop: 3 config files, kitroll.toml\n"
     )
     files = github.files("desktop")
-    assert files.pop("kitroll.toml") and files == {"files/.zprofile": "export A=2\n"}
+    assert files.keys() == {"kitroll.toml", "checklist.toml", "files/.zprofile"}
+    assert files["files/.zprofile"] == "export A=2\n"
     # The history says which Mac it was, and what changed by name
     assert github.git("log", "-1", "--format=%an%n%B", "main").rstrip("\n") == (
         "desktop\ndesktop: 3 config files, kitroll.toml\n\n"
@@ -530,12 +540,177 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
     assert new.brew.here == ['cask "viewer"']
     # It waits until somebody has done it, and a save leaves it in the repo until then
     assert new.run("save", "--yes") == 0
-    assert github.files("desktop")["checklist.toml"] == '[download]\n"com.example.player" = "Player"\n'
+    checklist = github.files("desktop")["checklist.toml"]
+    assert checklist.startswith('[download]\n"com.example.player" = "Player"\n\n[system]\n')
     assert json.loads(new.home.waiting.read_text()).keys() == {"app com.example.player"}
     new.brew.knows(viewer=("Viewer", "com.example.viewer"))
     install(new.applications, "Player", "com.example.player")
     assert new.run("save", "--yes") == 0
     assert json.loads(new.home.waiting.read_text()) == {}
+
+
+# macOS settings
+
+
+def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_are_only_on_the_screen(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    shots = f"{saved.user}/made-up-shots"
+    saved.defaults.set("com.apple.dock", {"autohide": True, "tilesize": 45.25, "orientation": "left"})
+    saved.defaults.set("com.apple.screencapture", {"location": shots})
+    saved.defaults.set("NSGlobalDomain", {"KeyRepeat": 2, "InitialKeyRepeat": 15})
+    assert saved.run("save", "--yes") == 0
+    assert capsys.readouterr().out == (
+        "==> To save\n"
+        "    setting NSGlobalDomain InitialKeyRepeat: new: 15\n"
+        "    setting NSGlobalDomain KeyRepeat: new: 2\n"
+        "    setting com.apple.dock autohide: new: on\n"
+        "    setting com.apple.dock orientation: new: left\n"
+        "    setting com.apple.dock tilesize: new: 45.25\n"
+        "    setting com.apple.screencapture location: new: ~/made-up-shots\n"
+        "==> Saved desktop: 6 settings\n"
+    )
+
+    new = take_over(github, "new")
+    new.defaults.set("com.apple.dock", {"orientation": "right", "magnification": True})
+    new.defaults.set("NSGlobalDomain", {"KeyRepeat": 2})
+    new.defaults.protect("com.apple.screencapture", sandboxed=False)
+    assert new.run("apply", "--yes") == 1
+    (backup,) = new.home.backup.iterdir()
+    out = capsys.readouterr().out
+    assert out.startswith(
+        "==> To apply\n"
+        "    file .zprofile: new\n"
+        "    setting NSGlobalDomain InitialKeyRepeat: new: 15\n"
+        "    setting com.apple.dock autohide: new: on\n"
+        "    setting com.apple.dock orientation: right -> left\n"
+        "    setting com.apple.dock tilesize: new: 45.25\n"
+        "    setting com.apple.screencapture location: new: ~/made-up-shots\n"
+        "==> Only on this Mac, and not saved\n"
+        "    setting com.apple.dock magnification\n"
+        f"==> What this replaces is in {backup}\n"
+    )
+    assert "    FAIL setting com.apple.screencapture location: macOS doesn't let kitroll read" in out
+    # Once, at the end, and only for what was set now
+    assert out.endswith(
+        "==> Sign out and in again, for these to take effect\n    setting NSGlobalDomain InitialKeyRepeat\n"
+    )
+    assert 'orientation = "right"' in (backup / "settings.toml").read_text()
+    assert new.defaults.here("com.apple.dock") == {
+        "autohide": True,
+        "tilesize": 45.25,
+        "orientation": "left",
+        "magnification": True,
+    }
+    assert new.defaults.restarted == ["Dock"]
+
+    # What failed waits, with the reason, and a save leaves it in the repo
+    assert new.run("save", "--yes") == 0 and new.run("status", "--json") == 0
+    printed = capsys.readouterr().out
+    assert "location = " in github.files("desktop")["settings.toml"]
+    seen = json.loads(printed[printed.index("{") :])
+    assert [item["name"] for item in seen["waiting"]] == ["setting com.apple.screencapture location"]
+    assert "setting com.apple.screencapture" in [item["name"] for item in seen["not_saved"]]
+    assert "Full Disk Access" in seen["waiting"][0]["why"] and seen["to_save"] == []
+    new.defaults.unprotect("com.apple.screencapture")
+    assert new.run("apply", "--yes") == 0
+    assert new.defaults.here("com.apple.screencapture") == {"location": f"{new.user}/made-up-shots"}
+    assert new.defaults.restarted == ["Dock", "SystemUIServer"] and "Sign out" not in capsys.readouterr().out
+    assert new.run("apply") == 0 and new.run("save") == 0
+    assert capsys.readouterr().out == "==> Nothing to apply\n==> Nothing to save\n"
+
+    hidden = new.log() + saved.log() + json.dumps(seen) + github.git("log", "--format=%B", "main")
+    assert "    setting com.apple.dock orientation: ***\n" in hidden
+    assert not any(value in hidden for value in ("made-up-shots", "right -> left", "new: on", "45.25", "new: 15"))
+
+
+def test_a_whole_domain_or_one_setting_can_be_left_out(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    saved.defaults.set("com.apple.dock", {"autohide": True, "tilesize": 45})
+    saved.defaults.set("com.apple.finder", {"ShowPathbar": True, "ShowStatusBar": True})
+    assert saved.run("save", "--yes") == 0
+    saved.keep(".zprofile", skip=["setting com.apple.dock tilesize", "setting com.apple.finder"])
+    capsys.readouterr()
+    assert saved.run("save", "--yes") == 0
+    assert "    setting com.apple.finder ShowPathbar: under skip\n" in capsys.readouterr().out
+    assert github.files("desktop")["settings.toml"] == (
+        '["com.apple.dock"]\nautohide = true  # hide the Dock automatically\n'
+    )
+
+
+def test_what_is_in_a_nested_setting_is_only_on_the_screen(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    profile = {"name": "Work", "CommandString": f"{saved.user}/made-up-command"}
+    saved.defaults.set("com.apple.Terminal", {"Window Settings": {"Work": profile}})
+    saved.defaults.set("com.apple.dock", {"persistent-apps": [tile(f"{saved.user}/Applications/Made-up.app", 70)]})
+    assert saved.run("save", "--yes") == 0
+    assert capsys.readouterr().out == (
+        "==> To save\n"
+        "    setting com.apple.Terminal Window Settings Work: new\n"
+        "    setting com.apple.dock persistent-apps: new\n"
+        "==> Saved desktop: 2 settings\n"
+    )
+    assert "data/com.apple.Terminal/Window Settings.plist" in github.files("desktop")
+
+    new = take_over(github, "new")
+    new.defaults.set("com.apple.Terminal", {"Window Settings": {"Work": {"name": "Work"}}})
+    assert new.run("apply", "--yes") == 1
+    out = capsys.readouterr().out
+    assert "    setting com.apple.Terminal Window Settings Work: changed\n" in out
+    assert "    FAIL setting com.apple.dock persistent-apps: some of the apps aren't on this Mac" in out
+    assert "Made-up" in out
+    # The profile that was here is in the backup
+    (backup,) = new.home.backup.iterdir()
+    replaced = from_xml((backup / "data/com.apple.Terminal/Window Settings.plist").read_bytes())
+    assert replaced == {"Work": {"name": "Work"}}
+    there = new.defaults.here("com.apple.Terminal")["Window Settings"]["Work"]
+    assert there == profile | {"CommandString": f"{new.user}/made-up-command"}
+    assert new.run("status", "--json") == 0
+    hidden = new.log() + saved.log() + capsys.readouterr().out + github.git("log", "--format=%B", "main")
+    assert "setting com.apple.dock persistent-apps" in hidden
+    assert "made-up-command" not in hidden and "Made-up" not in hidden
+
+
+# settings that need an administrator
+
+
+def test_a_setting_that_needs_an_administrator_is_left_to_a_person_and_its_value_is_only_on_the_screen(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    minutes = "1357924"  # so long that nothing else in a log is the same
+    saved.system.set(system.POWER, f"AC Power:\n sleep {minutes}\n")
+    assert saved.run("save", "--yes") == 0
+    new = take_over(github, "new")
+    new.system.set(system.POWER, "AC Power:\n sleep 1\n")
+    new.system.set(system.SERVICES, system.services())
+    steps = {
+        "system power_ac_sleep": "run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never)",
+        "system remote_login": "set Remote Login in System Settings > General > Sharing",
+    }
+    sleep, login = (f"    {name}: {step}: " for name, step in steps.items())
+    capsys.readouterr()
+    assert new.run("apply", "--yes") == 0
+    assert f"==> Left to you\n{sleep}{minutes}\n{login}on\n" in capsys.readouterr().out
+    for command in ("status", "save"):
+        assert new.run(command) == 0
+        assert f"==> Waiting for an apply\n{sleep}{minutes}\n{login}on\n" in capsys.readouterr().out
+    assert new.run("status", "--json") == 0
+    printed = capsys.readouterr().out
+    assert json.loads(printed)["waiting"] == [{"name": name, "why": step} for name, step in steps.items()]
+    # Once somebody has done it, nothing waits, and nothing is left to save
+    new.system.set(system.POWER, f"AC Power:\n sleep {minutes}\n")
+    new.system.set(system.SERVICES, system.services('"com.openssh.sshd" => enabled'))
+    assert new.run("save") == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n" and waiting.read(new.home.waiting) == {}
+    # Changed on purpose, it is saved, and back at its default, it goes
+    new.system.set(system.POWER, "AC Power:\n sleep 2468013\n")
+    new.system.set(system.SERVICES, system.services('"com.openssh.sshd" => disabled'))
+    assert new.run("save", "--yes") == 0
+    assert capsys.readouterr().out == (
+        f"==> To save\n    system power_ac_sleep: {minutes} -> 2468013\n    system remote_login: gone\n"
+        "==> Saved desktop: 2 system settings\n"
+    )
+    hidden = new.log() + saved.log() + printed + github.git("log", "--format=%B", "main")
+    assert f"{sleep}***\n" in hidden and f"{login}***\n" in hidden
+    assert not any(value in hidden for value in (minutes, "2468013", f"{login}on"))
 
 
 # status
@@ -657,15 +832,16 @@ def test_a_made_up_part_is_applied_and_what_is_left_to_a_person_is_said(
     shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     shelf.mac = {"setting dock size": "45", "setting dock color": "blue"}
-    shelf.steps = {"setting dock color": "choose red in System Settings"}
+    shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply", "--yes") == 0
     out = capsys.readouterr().out
     assert out.startswith(
         "==> To apply\n"
         "    setting dock size: 45 -> 64\n"
         "==> Left to you\n"
-        "    setting dock color: choose red in System Settings\n"
+        "    setting dock color: choose the color in System Settings: red\n"
     )
+    assert "    setting dock color: choose the color in System Settings: ***\n" in saved.log()
     assert shelf.mac == {"setting dock size": "64", "setting dock color": "blue"} and "45 -> 64" not in saved.log()
     (backup,) = saved.home.backup.iterdir()
     assert json.loads((backup / "setting.json").read_text()) == {"setting dock size": "45"}
@@ -697,9 +873,9 @@ def test_what_is_left_to_a_person_waits_when_there_is_nothing_else_to_apply(
     shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     del shelf.mac["setting dock color"]
-    shelf.steps = {"setting dock color": "choose red in System Settings"}
+    shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply") == 0
     assert capsys.readouterr().out == (
-        "==> Left to you\n    setting dock color: choose red in System Settings\n==> Nothing to apply\n"
+        "==> Left to you\n    setting dock color: choose the color in System Settings: red\n==> Nothing to apply\n"
     )
     assert waiting.read(saved.home.waiting) == shelf.steps

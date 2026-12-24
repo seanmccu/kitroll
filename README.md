@@ -3,7 +3,7 @@
 **Save how your Mac is set up, and set up another one from it.**
 
 > **kitroll is being rebuilt, and nothing has been released.** This page says what it will be. So far it saves
-> apps and config files. The plan and its order are in
+> apps, config files and the most common macOS settings. The plan and its order are in
 > [0.1.0: set up a clean Mac in 20 minutes](https://github.com/seanmccu/kitroll/issues/9).
 
 A new Mac takes hours to set up: the apps, the settings in every pane, each app's own settings, the config files.
@@ -11,7 +11,8 @@ kitroll will save all of that in a private git repo of your own, and set up anot
 clean Mac in 20 minutes, not counting large downloads.
 
 - **Apps and command-line tools,** installed again by Homebrew.
-- **macOS settings,** such as the Dock, Finder, keyboard and trackpad, without picking them one by one.
+- **macOS settings,** such as the Dock and its apps, Finder, keyboard shortcuts and the trackpad, without picking them
+  one by one. Terminal's profiles too.
 - **App settings,** for any app that keeps them where macOS expects them, and Safari's.
 - **Config files** you name, such as `.zprofile` and `.gitconfig`.
 - **A checklist** for what only you can do, such as privacy permissions and signing in.
@@ -56,7 +57,13 @@ By design, and `kitroll status` can't point these out to you:
   `.ssh`, and saves nothing while gitleaks finds one.
 - **Documents, photos and other files of your own.** That is what a backup is for.
 - **Config files you didn't list.** `kitroll status` names the usual ones it sees, not every file there is.
-- **Settings,** until the issues for them are done.
+- **macOS settings that aren't on kitroll's list.**
+  [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is. Those
+  of Safari and other apps come later.
+- **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
+
+What needs an administrator is saved and never set: power, Remote Login, Screen Sharing and the firewall. Where a Mac
+differs, `kitroll apply` says what to do.
 
 ## Docs
 
@@ -64,6 +71,7 @@ By design, and `kitroll status` can't point these out to you:
 |---|---|
 | [cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) | the command-line interface |
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
+| [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |
 | [CHANGELOG.md](https://github.com/seanmccu/kitroll/blob/main/CHANGELOG.md) | what changed in each release |

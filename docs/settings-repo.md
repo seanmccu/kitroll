@@ -13,7 +13,7 @@ machines/
     Brewfile              apps and command-line tools
     settings.toml         macOS and app settings
     checklist.toml        what is left to a person on a new Mac
-    data/                 values that don't fit on a line, and what apps export
+    data/                 settings that don't fit on a line, and what apps export
     files/                config files, laid out as in the home folder
   laptop/                 another Mac, just as complete
     ...
@@ -31,11 +31,10 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `files/` | the config files under `files` in `kitroll.toml` | kitroll | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6) |
-| `data/` | a property list, as XML, for each value that is nested or binary, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
+| `data/` | a property list, as XML, for each setting that holds several things, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
-**`settings.toml` and `data/` come later,** with the issues in the last column. Until
-then, no folder has them.
+**What apps export comes later,** with [#15](https://github.com/seanmccu/kitroll/issues/15).
 
 ## Working in the repo by hand
 
@@ -130,15 +129,36 @@ cask "docker-desktop"
 mas "CotEditor", id: 1024640650
 ```
 
-`settings.toml` and `checklist.toml` are sorted, with one item on a line, so that a change reads well in git. A comment
-after an item says what it is.
+`settings.toml` and `checklist.toml` are sorted, with one item on a line, so that a change reads well in git. In
+`settings.toml`, a comment after an item says what it is.
 
 ```toml
 # settings.toml
 ["com.apple.dock"]
 autohide = true  # hide the Dock automatically
-persistent-apps = ["/System/Applications/Mail.app", "/Applications/Safari.app"]
+tilesize = 45.0  # Dock size
+
+["com.apple.screencapture"]
+location = "~/Pictures/Screenshots"  # the folder for screenshots. Without it, they go to the desktop
+
+["currentHost com.apple.screensaver"]
+idleTime = 300  # seconds until the screen saver starts: 0 is never
 ```
+
+A table is a domain, as macOS calls the settings that belong together. [macos-settings.md](macos-settings.md) says what
+is saved, and has every setting.
+
+`data/` has a file for each [setting that holds several things](macos-settings.md#settings-that-hold-several-things), in
+a folder for its domain. The files have the names that kitroll's list has, whatever you call a profile. One with nothing
+left in it goes.
+
+| File in `data/` | What is in it |
+|---|---|
+| `com.apple.symbolichotkeys/AppleSymbolicHotKeys.plist` | macOS's keyboard shortcuts, by Apple's number for each |
+| `NSGlobalDomain/NSUserKeyEquivalents.plist` | keyboard shortcuts for menu items, by their titles |
+| `com.apple.Terminal/Window Settings.plist` | Terminal's profiles, by their names |
+| `com.apple.HIToolbox/AppleEnabledInputSources.plist` | input sources, by the names that macOS has for them |
+| `currentHost NSGlobalDomain/com.apple.keyboard.modifiermapping.<numbers>.plist` | modifier keys of a keyboard, by Apple's number for each |
 
 ```toml
 # checklist.toml
@@ -146,8 +166,55 @@ persistent-apps = ["/System/Applications/Mail.app", "/Applications/Safari.app"]
 "com.example.viewer" = "Viewer"
 
 [system]
+power_ac_sleep = 0
 remote_login = true
 ```
+
+### Settings that need an administrator
+
+`[system]` in `checklist.toml` has the macOS settings that only an administrator can change. kitroll reads them, which
+needs no password, and never sets them. Where a Mac differs, `kitroll apply` lists each with what you have to do. In
+`skip`, its name has `system` in front, such as `system remote_login`.
+
+Only what somebody chose is saved, [as for the other macOS settings](macos-settings.md#what-is-saved): a setting that is
+at its default isn't in the file. The default of those that are on or off is off.
+
+| Name | What it is | Where to set it |
+|---|---|---|
+| `firewall` | whether the firewall is on | Network > Firewall |
+| `firewall_block_all` | whether it blocks all incoming connections | Network > Firewall > Options |
+| `remote_login` | whether the Mac can be reached with SSH | General > Sharing |
+| `screen_sharing` | whether its screen can be shared | General > Sharing |
+| `power_<source>_<setting>` | a power setting, for each source of power that the Mac knows: `ac` is the power adapter, `battery` the battery, and `ups` a UPS | `sudo pmset` with `-c`, `-b` or `-u`, the setting and the value |
+
+**FileVault and the Mac's name aren't saved.** macOS can turn FileVault on by itself while a Mac is set up, and it makes
+a name from yours and the model. Nothing shows whether you chose either, so set them by hand on a new Mac. With FileVault
+on, a Mac waits for a password after a power failure. Without a screen, enter it with SSH, which needs Remote Login and
+macOS 26 or newer: `man apple_ssh_and_filevault` explains it.
+
+The power settings have the names and values of `pmset`: `man pmset` explains them. Most of them are also in System
+Settings, under Energy or Battery and under Lock Screen, but not always with the same choices.
+
+| Power setting | What it is | Default for `ac` | For `battery` | For `ups` |
+|---|---|---|---|---|
+| `autorestart` | start up after a power failure: 1 is on | `0` | `0` | `0` |
+| `autorestartatconnect` | start up when power is connected: 1 is on | `0` | `0` | `0` |
+| `disksleep` | minutes until hard disks sleep: 0 is never | `10` | `10` | `10` |
+| `displaysleep` | minutes until the display turns off: 0 is never | `10` | `2` | `2` |
+| `lessbright` | dim the display a little: 1 is on | `0` | `1` | `1` |
+| `lowpowermode` | Low Power Mode: 1 is on | `0` | `0` | `0` |
+| `powermode` | energy mode: 0 is automatic, 1 low power, 2 high power | `0` | `0` | `0` |
+| `powernap` | Power Nap: 1 is on | `1` | `1` or `0` | `0` or `1` |
+| `sleep` | minutes until the Mac sleeps: 0 is never | `1` or `10` or `2147483647` | `1` or `10` or `2147483647` | `1` or `10` or `2147483647` |
+| `womp` | wake for network access: 1 is on | `1` | `0` | `0` |
+
+- **Where there is more than one default,** none of them is saved. `sleep` is `1` with Apple silicon, `10` with Intel
+  and the long number in a virtual Mac. `powernap` on a battery is `0` with Intel, and for a UPS macOS can take what it
+  has for a battery.
+- **A Mac has only the energy mode that its model knows:** `lowpowermode`, or `powermode` in its place.
+- **`pmset` has more,** such as `hibernatemode` and `standby`. They aren't saved: System Settings doesn't show them, and
+  what is right depends on the model of the Mac.
+- **A setting that a Mac can't have,** such as one for the battery on a desktop, waits until you add it to `skip`.
 
 ## When gitleaks takes something harmless for a secret
 

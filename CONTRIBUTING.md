@@ -63,7 +63,7 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 
 | Path | What |
 |---|---|
-| `src/kitroll/` | the package; `cli.py` is the `kitroll` command, and `defaults.toml` lists the settings |
+| `src/kitroll/` | the package; `cli.py` is the `kitroll` command, `defaults.toml` lists its own settings, and `macos-settings.toml` the macOS settings that it saves |
 | `tests/` | its tests (pytest); `check_skills.py` checks the skills for coding agents |
 | `tests/live/` | the live test, on a Mac in a VM; `test_live.py` tests its own parts |
 | `.agents/skills/`, `.claude/skills/` | skills for coding agents working here: `live-test` |
@@ -71,6 +71,7 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 | `docs/cli.md` | the command-line interface |
 | `docs/settings-repo.md` | the files in a user's settings repo |
 | `docs/apps.md` | which apps and tools are saved, and how they are installed |
+| `docs/macos-settings.md` | which macOS settings are saved, and when they take effect |
 | `docs/design.md` | the design |
 | `pyproject.toml`, `uv.lock` | the project, its tools, and their pinned versions |
 | `.python-version` | the Python version uv uses (patch releases are taken as they come) |

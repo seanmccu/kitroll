@@ -95,7 +95,7 @@ version and wrong usage leave none.
 
 - **What is in it:** the command and kitroll's version, each program kitroll ran, with its arguments, its exit code and
   how long it took, what was printed and asked, and where in the code an error nobody expected came from. So it names
-  apps, settings and folders.
+  apps, settings and folders, and also Terminal's profiles, input sources and the menu items that have a shortcut.
 - **What never is:** the value of a setting, the answer to a question, what a program was given on standard input or in
   its environment, what it printed, and the text of a config file or of an app's export. `***` stands in the place of a
   value, and of what signs in to a host in a URL. The screen does show values, and the end of what a failed program
@@ -115,9 +115,10 @@ Each thing that kitroll saves has a name, which is the same in every command. It
 | an app or tool, as in the `Brewfile` | `cask docker-desktop`, `brew gh`, `mas CotEditor`, `uv ruff`. [apps.md](apps.md) has all kinds |
 | an app that Homebrew doesn't have, by its identifier | `app com.example.viewer` |
 | a tool in `~/.local/bin`, which is named and not saved | `tool claude` |
+| a macOS setting, by its domain and its name | `setting com.apple.dock tilesize`, and `setting com.apple.dock` for all of a domain. A shortcut, an input source, a modifier key or a profile has its own name after that, such as `setting com.apple.Terminal Window Settings My Profile`. [macos-settings.md](macos-settings.md) has all of them |
+| a setting that needs an administrator, by its name in `checklist.toml` | `system remote_login`, `system power_ac_sleep`. [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) has all of them |
 
-More come with the issues for settings ([#6](https://github.com/seanmccu/kitroll/issues/6),
-[#15](https://github.com/seanmccu/kitroll/issues/15)).
+More come with the settings of apps ([#15](https://github.com/seanmccu/kitroll/issues/15)).
 
 ## The commands
 
@@ -218,7 +219,17 @@ Apply this to this Mac? [y/N] y
   for the next apply, and a save leaves it in the folder until then.
 - **Apps are installed by Homebrew,** which can take long and may ask for your password. [apps.md](apps.md) has the
   details.
-- **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it.
+- **macOS settings** are set together, and then the Dock, Finder and others that need it are restarted, once each. If
+  one takes effect only after you sign out, the apply says so at its end, and names it.
+  [macos-settings.md](macos-settings.md#when-a-setting-takes-effect) has the details.
+- **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it. For a
+  setting, the value to set is at the end of the line:
+
+  ```
+  ==> Left to you
+      system power_ac_sleep: run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never): 0
+      system remote_login: set Remote Login in System Settings > General > Sharing: on
+  ```
 - **It changes nothing in the settings repo.**
 
 ### status
@@ -253,7 +264,7 @@ prints an error instead.
 | `last_saved` | when it was last saved, such as `2026-01-02T09:00:00-08:00`, or `null` |
 | `pushed` | `false` if the last save couldn't be pushed yet |
 | `to_save` | a list of `name` and `change`, which is `new`, `changed`, `gone` or `under skip` |
-| `waiting` | a list of `name` and `why`, which is empty if it was never tried |
+| `waiting` | a list of `name` and `why`, which is empty if it was never tried. For what is left to a person, it is what they have to do, without the value |
 | `not_saved` | a list of `name` and `advice` |
 
 ### config

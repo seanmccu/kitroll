@@ -8,6 +8,10 @@ from typing import Protocol
 
 from kitroll.errors import KitrollError
 
+# The step for a setting in the folder that a part doesn't know. The folder can come from a Mac with a newer kitroll, or
+# from before the setting was taken out
+NOT_KNOWN = "update kitroll, since this version doesn't know the setting"
+
 
 @dataclass(frozen=True)
 class Item:
@@ -20,7 +24,9 @@ class Item:
     value: object = field(default=None, repr=False)
     shown: str = field(default="", repr=False)  # the value on the screen, for one that fits on a line
     group: str = ""  # the name of several items together, such as all settings of an app. skip takes it too
-    step: str = ""  # what a person has to do to get this on a Mac, for what kitroll can't do
+    # What a person has to do to get this on a Mac, for what kitroll can't do. It is logged, and it is in the output of
+    # status --json, so it never has the value in it: the screen shows that after it
+    step: str = ""
 
 
 @dataclass(frozen=True)
@@ -29,6 +35,12 @@ class Result:
 
     name: str
     problem: KitrollError | None = None
+    sign_out: bool = False  # whether it takes effect only once the user has signed out and in again
+
+
+def on_screen(value: object) -> str:
+    """A setting's value as the screen has it."""
+    return ("on" if value else "off") if isinstance(value, bool) else str(value)
 
 
 class Part(Protocol):
