@@ -66,6 +66,9 @@ gitleaks asks git what changed, and some git settings hide that from it: with co
 nothing, and it skips what git calls binary. So git and gitleaks run without the user's own git settings in the clone,
 but for what reaches the network.
 
+It can only scan what git has already stored. So after a save that found a secret, git keeps a copy of the file in the
+clone on this Mac, in no commit, until it cleans up by itself. A push never sends it.
+
 ## Which side wins
 
 The command says it: a save makes the folder match the Mac, and an apply makes the Mac match the folder.
