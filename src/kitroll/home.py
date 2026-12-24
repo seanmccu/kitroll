@@ -23,6 +23,11 @@ class Home:
         """What each run of kitroll did."""
         return self.root / "logs"
 
+    @property
+    def lock(self) -> Path:
+        """What keeps two runs from overlapping (lock.py)."""
+        return self.root / "lock"
+
 
 def find(environ: Mapping[str, str]) -> Home:
     named = environ.get(VARIABLE)
