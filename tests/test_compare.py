@@ -1,0 +1,271 @@
+"""The core, with a made-up part: which side wins, what waits, and what goes on when something fails."""
+
+import json
+from collections.abc import Iterator, Mapping, Sequence
+from pathlib import Path
+
+import pytest
+
+from kitroll import waiting
+from kitroll.compare import INTERRUPTED, Comparison, apply, compare, gaps, still_waiting, store, summary
+from kitroll.errors import KitrollError
+from kitroll.parts import Item, Part, Result
+
+SECRET = "made-up-5ecret"
+
+
+class Shelf:
+    """A part that keeps things on a shelf. mac is what this Mac has, by name. Like Homebrew, it does everything it is
+    asked for in one go."""
+
+    def __init__(self, mac: Mapping[str, str], noun: str = "thing", steps: Mapping[str, str] | None = None) -> None:
+        self.noun = noun
+        self.mac = dict(mac)
+        self.steps = steps or {}
+        self.unreadable: Exception | None = None
+        self.failing: dict[str, str] = {}  # what can't be put on the shelf, and why
+        self.stops_at = ""  # where an apply is cut off
+        self.stops_with: BaseException | None = None  # by what. Without it, the rest is just never mentioned
+        self.asked: list[list[str]] = []
+        self.unsaved: dict[str, str] = {}
+
+    def _item(self, name: str, value: str) -> Item:
+        words = name.split()
+        group = " ".join(words[:2]) if len(words) > 2 else ""
+        return Item(name, value, value, group, self.steps.get(name, ""))
+
+    def read(self) -> list[Item]:
+        if self.unreadable:
+            raise self.unreadable
+        return [self._item(name, value) for name, value in self.mac.items()]
+
+    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+        self.asked.append([item.name for item in items])
+        for item in items:
+            if item.name == self.stops_at:
+                if self.stops_with:
+                    raise self.stops_with
+                return
+            if item.name in self.failing:
+                yield Result(item.name, KitrollError(self.failing[item.name]))
+            else:
+                self.mac[item.name] = str(item.value)
+                yield Result(item.name)
+
+    def load(self, folder: Path) -> list[Item]:
+        file = folder / f"{self.noun}.json"
+        return [self._item(*pair) for pair in json.loads(file.read_text()).items()] if file.exists() else []
+
+    def store(self, folder: Path, items: Sequence[Item]) -> None:
+        folder.mkdir(exist_ok=True)
+        (folder / f"{self.noun}.json").write_text(json.dumps({item.name: item.value for item in items}))
+
+    def gaps(self) -> dict[str, str]:
+        return self.unsaved
+
+
+class Setup:
+    """One Mac with its folder and its waiting list."""
+
+    def __init__(self, tmp_path: Path, *parts: Shelf) -> None:
+        self.parts: Sequence[Part] = parts
+        self.folder, self.list = tmp_path / "desktop", tmp_path / "waiting.json"
+        self.skip: list[str] = []
+
+    def compare(self) -> list[Comparison]:
+        return compare(self.parts, self.folder, self.skip, waiting.read(self.list))
+
+    def save(self) -> str:
+        found = self.compare()
+        store(found, self.folder)
+        waiting.write(self.list, still_waiting(found))
+        return summary(found)
+
+    def apply(self) -> dict[str, str | None]:
+        """What came of each item, None for one that is done."""
+        results: list[Result] = []
+        apply(self.compare(), self.list, results.append)
+        assert len({result.name for result in results}) == len(results)
+        return {result.name: None if result.problem is None else str(result.problem) for result in results}
+
+
+def saved(setup: Setup, shelf: Shelf) -> dict[str, object]:
+    return {item.name: item.value for item in shelf.load(setup.folder)}
+
+
+# Each row of the table in docs/design.md: what the Mac has, what the folder has, whether it waits, and then what both
+# have after a save, and after an apply
+ROWS = {
+    "only on this Mac": ("mac", None, False, ("mac", "mac"), ("mac", None)),
+    "different": ("mac", "folder", False, ("mac", "mac"), ("folder", "folder")),
+    "only in the folder": (None, "folder", False, (None, None), ("folder", "folder")),
+    "waiting, and not on this Mac": (None, "folder", True, (None, "folder"), ("folder", "folder")),
+    "waiting, and different": ("mac", "folder", True, ("mac", "folder"), ("folder", "folder")),
+    "the same": ("both", "both", False, ("both", "both"), ("both", "both")),
+    "waiting, and the same by now": ("both", "both", True, ("both", "both"), ("both", "both")),
+}
+
+
+@pytest.mark.parametrize(("here", "there", "waits", "after_save", "after_apply"), ROWS.values(), ids=ROWS)
+@pytest.mark.parametrize("command", ["save", "apply"])
+def test_which_side_wins(
+    here: str | None,
+    there: str | None,
+    waits: bool,
+    after_save: tuple[str | None, str | None],
+    after_apply: tuple[str | None, str | None],
+    command: str,
+    tmp_path: Path,
+) -> None:
+    shelf = Shelf({"thing other": "x"} | ({"thing it": here} if here else {}))
+    setup = Setup(tmp_path, shelf)
+    shelf.store(setup.folder, [Item("thing other", "x"), *([Item("thing it", there)] if there else [])])
+    waiting.write(setup.list, {"thing it": "why"} if waits else {})
+    if command == "save":
+        setup.save()
+        still = {"thing it": "why"} if waits and here != there else {}
+    else:
+        setup.apply()
+        still = {}
+    expected = after_save if command == "save" else after_apply
+    assert (shelf.mac.get("thing it"), saved(setup, shelf).get("thing it")) == expected
+    assert waiting.read(setup.list) == still
+    assert shelf.mac["thing other"] == saved(setup, shelf)["thing other"] == "x"
+    # A second one finds nothing to do
+    if command == "save":
+        assert setup.save() == ""
+    else:
+        assert setup.apply() == {}
+
+
+def test_without_a_waiting_list_everything_in_the_folder_waits(tmp_path: Path) -> None:
+    """A new Mac with the folder of an old one: it has some settings of its own already."""
+    shelf = Shelf({"thing a": "new Mac's", "thing c": "new Mac's"})
+    setup = Setup(tmp_path, shelf)
+    shelf.store(setup.folder, [Item("thing a", "old"), Item("thing b", "old")])
+    assert setup.save() == "1 thing"
+    assert saved(setup, shelf) == {"thing a": "old", "thing b": "old", "thing c": "new Mac's"}
+    assert waiting.read(setup.list) == {"thing a": "", "thing b": ""}
+
+
+def test_a_save_after_a_half_failed_apply_takes_nothing_out(tmp_path: Path) -> None:
+    shelf = Shelf({})
+    shelf.failing = {"thing b": "nobody was signed in"}
+    setup = Setup(tmp_path, shelf)
+    shelf.store(setup.folder, [Item(f"thing {name}", "x") for name in "abc"])
+    assert setup.apply() == {"thing a": None, "thing b": "nobody was signed in", "thing c": None}
+    assert shelf.asked == [["thing a", "thing b", "thing c"]]  # in one call
+    assert waiting.read(setup.list) == {"thing b": "nobody was signed in"}
+    assert setup.save() == ""
+    assert saved(setup, shelf).keys() == {"thing a", "thing b", "thing c"}
+    shelf.failing = {}
+    assert setup.apply() == {"thing b": None}
+    assert waiting.read(setup.list) == {}
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt(), RuntimeError("a bug")])
+def test_a_save_after_an_apply_that_was_stopped_takes_nothing_out(stop: BaseException, tmp_path: Path) -> None:
+    first, second = Shelf({}), Shelf({}, "other")
+    first.stops_at, first.stops_with = "thing b", stop
+    setup = Setup(tmp_path, first, second)
+    first.store(setup.folder, [Item("thing a", "x"), Item("thing b", "x")])
+    second.store(setup.folder, [Item("other c", "x")])
+    with pytest.raises(type(stop)):
+        setup.apply()
+    assert waiting.read(setup.list) == {"thing b": INTERRUPTED, "other c": INTERRUPTED}
+    assert setup.save() == ""
+    assert saved(setup, first).keys() == {"thing a", "thing b"} and saved(setup, second).keys() == {"other c"}
+
+
+def test_the_waiting_list_is_written_before_anything_changes(tmp_path: Path) -> None:
+    """As when the power goes in the middle, and nothing after it runs."""
+    shelf = Shelf({})
+    setup = Setup(tmp_path, shelf)
+    shelf.store(setup.folder, [Item("thing a", "x"), Item("thing b", "x")])
+    seen = []
+    apply(setup.compare(), setup.list, lambda _: seen.append(waiting.read(setup.list)))
+    assert seen[0] == {"thing a": INTERRUPTED, "thing b": INTERRUPTED}
+
+
+@pytest.mark.parametrize(
+    ("stop", "why"),
+    [
+        (KitrollError("brew failed"), "brew failed"),
+        (OSError("no space left"), "no space left"),
+        (None, "kitroll can't tell whether this was done"),
+    ],
+)
+def test_a_part_that_stops_early_fails_what_is_left_and_the_next_part_goes_on(
+    stop: Exception | None, why: str, tmp_path: Path
+) -> None:
+    first, second = Shelf({}), Shelf({}, "other")
+    first.stops_at, first.stops_with = "thing b", stop
+    setup = Setup(tmp_path, first, second)
+    first.store(setup.folder, [Item(f"thing {name}", "x") for name in "abc"])
+    second.store(setup.folder, [Item("other d", "x")])
+    assert setup.apply() == {"thing a": None, "thing b": why, "thing c": why, "other d": None}
+    assert waiting.read(setup.list) == {"thing b": why, "thing c": why}
+
+
+@pytest.mark.parametrize("error", [KitrollError("needs Full Disk Access"), PermissionError("needs Full Disk Access")])
+@pytest.mark.parametrize("listed", [True, False])
+def test_a_part_that_cant_be_read_is_left_alone(error: Exception, listed: bool, tmp_path: Path) -> None:
+    broken, fine = Shelf({"thing a": "x"}), Shelf({"other c": "new"}, "other")
+    setup = Setup(tmp_path, broken, fine)
+    broken.store(setup.folder, [Item("thing a", "old"), Item("thing b", "old")])
+    if listed:
+        waiting.write(setup.list, {"thing b": "why"})
+    broken.unreadable = error
+    assert str(setup.compare()[0].problem) == "needs Full Disk Access"
+    assert setup.save() == "1 other" and setup.apply() == {}
+    assert saved(setup, broken) == {"thing a": "old", "thing b": "old"} and broken.mac == {"thing a": "x"}
+    # What waited still does, so that the first save that can read it doesn't take it out
+    assert waiting.read(setup.list) == ({"thing b": "why"} if listed else {"thing a": "", "thing b": ""})
+
+
+@pytest.mark.parametrize("skip", ["thing app a", "thing app"])
+@pytest.mark.parametrize("waits", [True, False])
+def test_what_is_skipped_is_not_saved_or_applied_and_leaves_the_folder(skip: str, waits: bool, tmp_path: Path) -> None:
+    """By its own name, or by that of its group."""
+    shelf = Shelf({"thing app a": "mac", "thing application": "mac"})
+    setup = Setup(tmp_path, shelf)
+    setup.skip = [skip, ""]
+    shelf.store(setup.folder, [Item("thing app a", "folder"), Item("thing application", "folder")])
+    waiting.write(setup.list, {"thing app a": "why"} if waits else {})
+    assert setup.apply() == {"thing application": None}
+    assert shelf.mac == {"thing app a": "mac", "thing application": "folder"}
+    assert setup.save() == "1 thing"
+    assert saved(setup, shelf) == {"thing application": "folder"} and waiting.read(setup.list) == {}
+    assert setup.save() == ""
+
+
+def test_what_only_a_person_can_do_waits_until_it_is_done(tmp_path: Path) -> None:
+    steps = {"thing b": "turn on Remote Login"}
+    shelf = Shelf({}, steps=steps)
+    setup = Setup(tmp_path, shelf)
+    shelf.store(setup.folder, [Item("thing a", "x"), Item("thing b", "x")])
+    assert setup.apply() == {"thing a": None} and shelf.asked == [["thing a"]]
+    assert waiting.read(setup.list) == steps
+    assert setup.save() == "" and saved(setup, shelf).keys() == {"thing a", "thing b"}
+    shelf.mac["thing b"] = "x"
+    assert setup.save() == "" and waiting.read(setup.list) == {}
+
+
+def test_a_summary_counts_what_a_save_changes(tmp_path: Path) -> None:
+    things, others = Shelf({"thing a": "new", "thing b": "x"}), Shelf({"other c": "x"}, "other")
+    setup = Setup(tmp_path, things, others)
+    things.store(setup.folder, [Item("thing a", "old"), Item("thing gone", "x")])
+    waiting.write(setup.list, {})
+    assert setup.save() == "3 things, 1 other"
+
+
+def test_gaps_leave_out_what_is_skipped_or_differs(tmp_path: Path) -> None:
+    things, others = Shelf({"thing a": "new"}), Shelf({}, "other")
+    setup = Setup(tmp_path, things, others)
+    things.unsaved = {"thing a": "do this", "thing b": "do this", "thing c": "do this"}
+    others.unsaved = {"other d": "do that"}
+    assert gaps(setup.compare(), ["thing b"]) == {"thing c": "do this", "other d": "do that"}
+
+
+def test_an_item_never_shows_its_value_by_accident() -> None:
+    assert SECRET not in repr(Item("setting com.example.viewer key", SECRET, SECRET))

@@ -1,0 +1,151 @@
+"""The core: compares a Mac with its folder in the settings repo, and makes one like the other. Which side wins is in
+docs/design.md. It works on any Part, prints nothing and knows nothing of git."""
+
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from kitroll import waiting as waiting_list
+from kitroll.errors import KitrollError
+from kitroll.parts import Item, Part, Result
+
+INTERRUPTED = "the last apply stopped before it"
+
+
+@dataclass(frozen=True)
+class Difference:
+    """An item that isn't the same on this Mac and in its folder, or that is in the folder and under skip."""
+
+    name: str
+    here: Item | None  # as this Mac has it
+    saved: Item | None  # as the folder has it
+    waiting: bool = False  # for an apply: this Mac never got what the folder has
+    skipped: bool = False
+
+    @property
+    def for_save(self) -> bool:
+        """Whether a save changes the folder: it gets what this Mac has, or loses the item."""
+        return self.skipped or not self.waiting
+
+    @property
+    def for_apply(self) -> bool:
+        """Whether this Mac should get what the folder has, from kitroll or from a person."""
+        return self.saved is not None and not self.skipped
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """What differs in one part."""
+
+    part: Part
+    saved: tuple[Item, ...]  # everything the folder has of this part
+    differences: tuple[Difference, ...] = ()  # by name
+    waiting: Mapping[str, str] = field(default_factory=dict)  # what still waits for an apply, and why
+    problem: KitrollError | None = None  # why this Mac can't be read. A save and an apply leave the part alone then
+
+
+def compare(
+    parts: Sequence[Part], folder: Path, skip: Collection[str], waiting: Mapping[str, str] | None
+) -> list[Comparison]:
+    """Compare this Mac with its folder. skip has names of items and groups, and waiting is the waiting list."""
+    return [_compare(part, folder, skip, waiting) for part in parts]
+
+
+def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[str, str] | None) -> Comparison:
+    saved = {item.name: item for item in part.load(folder)}
+    skipped = {name for name, item in saved.items() if _is_skipped(item, skip)}
+    why = {name: (waiting or {}).get(name, "") for name in saved if waiting is None or name in waiting}
+    may_wait = {name: reason for name, reason in why.items() if name not in skipped}
+    try:
+        here = {item.name: item for item in part.read() if not _is_skipped(item, skip)}
+    except (KitrollError, OSError) as e:
+        problem = e if isinstance(e, KitrollError) else KitrollError(str(e))
+        return Comparison(part, tuple(saved.values()), waiting=may_wait, problem=problem)
+    differences = tuple(
+        Difference(name, here.get(name), saved.get(name), name in may_wait, name in skipped)
+        for name in sorted(here.keys() | saved.keys())
+        if name in skipped or not _same(here.get(name), saved.get(name))
+    )
+    still = {difference.name: may_wait[difference.name] for difference in differences if difference.waiting}
+    return Comparison(part, tuple(saved.values()), differences, still)
+
+
+def _is_skipped(item: Item, skip: Collection[str]) -> bool:
+    return item.name in skip or (item.group != "" and item.group in skip)
+
+
+def _same(here: Item | None, saved: Item | None) -> bool:
+    return here is not None and saved is not None and here.value == saved.value
+
+
+def summary(comparisons: Sequence[Comparison]) -> str:
+    """How much a save changes, such as "2 settings, 1 app". Empty if it changes nothing."""
+    counts = [(sum(d.for_save for d in c.differences), c.part.noun) for c in comparisons]
+    return ", ".join(f"{count} {noun}{'' if count == 1 else 's'}" for count, noun in counts if count)
+
+
+def gaps(comparisons: Sequence[Comparison], skip: Collection[str]) -> dict[str, str]:
+    """What the parts see on this Mac and don't save, by name, with what to do about each. Not what is under skip, which
+    is left out on purpose, and not what is listed as a difference already."""
+    known = {difference.name for comparison in comparisons for difference in comparison.differences} | set(skip)
+    found = {name: advice for comparison in comparisons for name, advice in comparison.part.gaps().items()}
+    return {name: advice for name, advice in found.items() if name not in known}
+
+
+def store(comparisons: Sequence[Comparison], folder: Path) -> None:
+    """Make the folder match this Mac, but for what waits."""
+    for comparison in comparisons:
+        changes = [difference for difference in comparison.differences if difference.for_save]
+        if not changes:
+            continue
+        items = {item.name: item for item in comparison.saved}
+        for change in changes:
+            if change.here is None:  # gone from this Mac, or under skip
+                del items[change.name]
+            else:
+                items[change.name] = change.here
+        comparison.part.store(folder, [items[name] for name in sorted(items)])
+
+
+def still_waiting(comparisons: Sequence[Comparison]) -> dict[str, str]:
+    """The waiting list after a save: without what this Mac has by now, or what the folder no longer has."""
+    return {name: why for comparison in comparisons for name, why in comparison.waiting.items()}
+
+
+def apply(comparisons: Sequence[Comparison], waiting: Path, on_result: Callable[[Result], None]) -> None:
+    """Make this Mac match its folder, but for what only this Mac has. on_result gets what came of each item that
+    kitroll can do. waiting is the file of the waiting list, which has what is left after it."""
+    left = still_waiting([comparison for comparison in comparisons if comparison.problem])
+    todo: list[tuple[Part, list[Item]]] = []
+    for comparison in comparisons:
+        wanted = [d.saved for d in comparison.differences if d.for_apply and d.saved is not None]
+        left |= {item.name: item.step or INTERRUPTED for item in wanted}
+        todo.append((comparison.part, [item for item in wanted if not item.step]))
+    # Before anything changes: if this is stopped halfway, a save must not take the rest for something that is gone
+    waiting_list.write(waiting, left)
+    try:
+        for part, items in todo:
+            for result in _results(part, items):
+                if result.problem is None:
+                    del left[result.name]
+                else:
+                    left[result.name] = str(result.problem)
+                on_result(result)
+    finally:
+        waiting_list.write(waiting, left)
+
+
+def _results(part: Part, items: Sequence[Item]) -> Iterator[Result]:
+    """What came of each item, exactly once, also if the part stops before it said so for all of them."""
+    if not items:
+        return
+    open_ = {item.name for item in items}
+    problem = KitrollError("kitroll can't tell whether this was done")
+    try:
+        for result in part.apply(items):
+            open_.remove(result.name)
+            yield result
+    except (KitrollError, OSError) as e:
+        problem = e if isinstance(e, KitrollError) else KitrollError(str(e))
+    for name in sorted(open_):
+        yield Result(name, problem)

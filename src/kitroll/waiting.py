@@ -1,0 +1,29 @@
+"""The waiting list, ~/.kitroll/waiting.json: what the folder in the settings repo has and this Mac never got, each with
+why. A save leaves those in the folder."""
+
+import json
+from collections.abc import Mapping
+from pathlib import Path
+
+from kitroll import files
+from kitroll.errors import KitrollError
+
+
+def read(path: Path) -> dict[str, str] | None:
+    """Why each item waits, by name. None if there is no list: this Mac never finished a save or an apply, so everything
+    in its folder waits."""
+    try:
+        names = json.loads(path.read_bytes())
+    except FileNotFoundError:
+        return None
+    except ValueError:
+        names = None
+    if not isinstance(names, dict) or not all(isinstance(why, str) for why in names.values()):
+        raise KitrollError(
+            f"{path} isn't as kitroll wrote it. Delete it: what differs from this Mac's folder then waits for an apply"
+        )
+    return names
+
+
+def write(path: Path, names: Mapping[str, str]) -> None:
+    files.replace(path, (json.dumps(names, indent=2, sort_keys=True) + "\n").encode())
