@@ -20,7 +20,6 @@ from terminal import Terminal
 from kitroll import apps, cli, preferences
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
-from kitroll.settings_repo import SettingsRepo
 
 URL = "https://example.com/you/my-macs.git"
 # What the stand-in for gitleaks takes for a secret
@@ -146,10 +145,8 @@ class Machine:
             return cli.main(argv)
 
     def take_over(self) -> None:
-        """Set this Mac up with the folder of its name, as kitroll join is going to do. Nothing was applied yet."""
-        self.github.monkeypatch.setenv("HOME", str(self.user))
-        SettingsRepo(self.home.repo, Programs(), lambda _: None).clone(URL)
-        self.home.config.write_text(f'[repo]\nurl = "{URL}"\n\n[machine]\nname = "{self.name}"\n', encoding="utf-8")
+        """Set this Mac up with the folder that the repo has for its name. Nothing was applied yet."""
+        assert self.run("join", URL, "--name", self.name, "--yes", "--quiet") == 0
 
     def log(self) -> str:
         return "".join(path.read_text(encoding="utf-8") for path in self.home.logs.glob("*.log"))

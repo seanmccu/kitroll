@@ -60,51 +60,102 @@ class Kitroll:
 
 
 def init(kitroll: Kitroll, url: str, name: str | None, *, yes: bool) -> None:
-    """Set up the first Mac: give it a folder in the settings repo, and save it there.
+    """Set up the first Mac: give it a folder in the settings repo, and save it there."""
+    with _draft(kitroll, url) as repo:
+        if macs := repo.macs():
+            raise KitrollError(
+                f"the settings repo has Macs in it already ({', '.join(macs)}): add this one with kitroll join"
+            )
+        name = _checked(name or kitroll.settings.machine_name or _ask_name(kitroll))
+        _add_as_it_is(kitroll, repo, url, name, yes=yes)
 
-    All of it happens in a draft of the clone, which gets its real name as the last step. So a Mac with a clone is set
-    up, and one where init failed isn't: running it again starts over."""
-    home, progress = kitroll.home, kitroll.progress
+
+def join(kitroll: Kitroll, url: str, name: str | None, *, as_is: bool, yes: bool) -> None:
+    """Set up a Mac with a settings repo that has others: as one of those, set up again, or with a new folder."""
+    with _draft(kitroll, url) as repo:
+        macs = repo.macs()
+        if not macs:
+            raise KitrollError("the settings repo has no Macs in it yet: save the first one with kitroll init")
+        name = _checked(name or kitroll.settings.machine_name or _ask_name(kitroll))
+        while name in macs:
+            if as_is:
+                raise KitrollError(
+                    f"the settings repo has a Mac called {name} already, and --as-is makes a new folder: give this Mac "
+                    "another name, or leave out --as-is if it is that Mac, set up again"
+                )
+            question = f"The settings repo has a Mac called {name}. Is this that Mac, set up again?"
+            if yes or kitroll.asker.yes(question, "--yes"):
+                _take_over(kitroll, url, name)
+                return
+            name = _checked(_ask_name(kitroll))
+        if not as_is:
+            raise KitrollError(
+                f"the settings repo has no Mac called {name}, only {', '.join(macs)}: to add this one as it is now, "
+                "use --as-is"
+            )
+        _add_as_it_is(kitroll, repo, url, name, yes=yes)
+
+
+@contextmanager
+def _draft(kitroll: Kitroll, url: str) -> Iterator[SettingsRepo]:
+    """A clone of the settings repo to set this Mac up with. It is a draft until _finish gives it its real name, and is
+    gone if that never happens. So a Mac with a clone is set up, and one where init or join failed isn't: running it
+    again starts over."""
+    home = kitroll.home
     with kitroll.alone():
         if home.repo.exists():
             raise KitrollError(f"this Mac is set up already, with the clone in {home.repo}: kitroll save saves it")
-        shutil.rmtree(home.draft, ignore_errors=True)  # from an init that was cut off
+        shutil.rmtree(home.draft, ignore_errors=True)  # from a run that was cut off
         repo = kitroll.repo(home.draft)
         try:
-            with progress.show("cloning the settings repo"):
+            with kitroll.progress.show("cloning the settings repo"):
                 repo.clone(url)
-            if macs := repo.macs():
-                raise KitrollError(
-                    f"the settings repo has Macs in it already ({', '.join(macs)}): add this one with kitroll join"
-                )
-            name = _checked(name or kitroll.settings.machine_name or _ask_name(kitroll))
-            config = with_values(kitroll.settings, {"repo.url": url, "machine.name": name})
-            folder = repo.folder(name)
-            if folder.exists():
-                raise KitrollError(
-                    f"the settings repo has a folder for {name} that kitroll didn't make: remove it first"
-                )
-            files.replace(folder / MAC_FILE, machine_file.NEW_TEXT.encode(), 0o644)
-            with progress.show("looking at this Mac"):
-                found = kitroll.look(folder)
-            _show(kitroll.report, found, [f"{MAC_FILE}: new"])
-            if not yes and not kitroll.asker.yes(f"Save this Mac to the settings repo as {name}?", "--yes"):
-                shutil.rmtree(home.draft)
-                kitroll.report.heading("Nothing was saved, and this Mac isn't set up")
-                return
-            _save(kitroll, repo, name, found, [f"{MAC_FILE}: new"], what="a new Mac")
-        except BaseException:
+            yield repo
+        finally:
             shutil.rmtree(home.draft, ignore_errors=True)
-            raise
-        if config is not None:
-            files.replace(kitroll.settings.file or home.config, config.encode())
-        home.draft.rename(home.repo)
-        # Last: on a Mac that isn't set up, a list would say that nothing waits in a folder it takes over later
-        waiting.write(home.waiting, {})
+
+
+def _add_as_it_is(kitroll: Kitroll, repo: SettingsRepo, url: str, name: str, *, yes: bool) -> None:
+    """Give this Mac a new folder in the settings repo, and save what is on it there."""
+    config = _config(kitroll, url, name)
+    folder = repo.folder(name)
+    if folder.exists():
+        raise KitrollError(f"the settings repo has a folder for {name} that kitroll didn't make: remove it first")
+    files.replace(folder / MAC_FILE, machine_file.NEW_TEXT.encode(), 0o644)
+    with kitroll.progress.show("looking at this Mac"):
+        found = kitroll.look(folder)
+    _show(kitroll.report, found, [f"{MAC_FILE}: new"])
+    if not yes and not kitroll.asker.yes(f"Save this Mac to the settings repo as {name}?", "--yes"):
+        kitroll.report.heading("Nothing was saved, and this Mac isn't set up")
+        return
+    _save(kitroll, repo, name, found, [f"{MAC_FILE}: new"], what="a new Mac")
+    _finish(kitroll, config, {})
     kitroll.report.item(
-        f"to keep config files too, list them in {home.repo / folder.relative_to(home.draft) / MAC_FILE}, and run "
-        "kitroll save"
+        f"to keep config files too, list them in {kitroll.home.repo / folder.relative_to(repo.path) / MAC_FILE}, and "
+        "run kitroll save"
     )
+
+
+def _take_over(kitroll: Kitroll, url: str, name: str) -> None:
+    """Take over the folder that the settings repo has for this Mac. Nothing in it changes, and all of it waits."""
+    _finish(kitroll, _config(kitroll, url, name), None)
+    kitroll.report.heading(f"This Mac is set up as {name}")
+    kitroll.report.item("to get what the settings repo has for it, run kitroll apply")
+
+
+def _config(kitroll: Kitroll, url: str, name: str) -> str | None:
+    """The text of the settings file for this Mac. None if it says all of it already."""
+    return with_values(kitroll.settings, {"repo.url": url, "machine.name": name})
+
+
+def _finish(kitroll: Kitroll, config: str | None, waits: Mapping[str, str] | None) -> None:
+    """Make the draft this Mac's clone, with the settings file and the waiting list that go with it. The clone comes
+    last: with it, this Mac is set up, and a list from an earlier setup would count for it."""
+    home = kitroll.home
+    if config is not None:
+        files.replace(kitroll.settings.file or home.config, config.encode())
+    waiting.write(home.waiting, waits)
+    home.draft.rename(home.repo)
 
 
 def save(kitroll: Kitroll, *, yes: bool) -> None:
@@ -274,7 +325,10 @@ def _set_up(kitroll: Kitroll) -> tuple[SettingsRepo, str]:
     """The clone, and this Mac's name. An error if this Mac isn't set up, or not with what the settings say."""
     repo, url, name = kitroll.repo(kitroll.home.repo), kitroll.settings.repo_url, kitroll.settings.machine_name
     if not repo.path.exists():
-        raise KitrollError("this Mac isn't set up yet: run kitroll init <repo-url>")
+        raise KitrollError(
+            "this Mac isn't set up yet: run kitroll init <repo-url>, or kitroll join <repo-url> if that repo has Macs "
+            "in it already"
+        )
     if name is None:
         raise KitrollError("the settings don't say which Mac this is: set machine.name (kitroll config shows them)")
     if url is not None and url != repo.url():

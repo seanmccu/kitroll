@@ -47,8 +47,25 @@ question whether it is for all Macs or for one, and a wrong answer spreads a cha
 
 ## A Mac is set up once all of it worked
 
-`init` works in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a Mac that
-has `~/.kitroll/repo` is set up, and there is nothing in between to repair: an `init` that failed is run again.
+`init` and `join` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a
+Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run again.
+
+## How a Mac joins
+
+`kitroll join` sets up a Mac with a repo that has others. The Mac's name says which folder is meant:
+
+- **A name that the repo has is that Mac, set up again:** one that was wiped, or a new one in place of an old one. It
+  takes over the folder, and nothing in the repo changes.
+- **A new name gets a new folder,** which is separate from then on.
+- **There is no `--replace` to take over a folder.** It sounds as if it overwrites the other Mac, and the name already
+  says which one is meant.
+- **`join` asks before it takes over a folder, and Return is a no.** Two Macs in use that share a folder undo each
+  other's saves, and kitroll can't tell whether the other one is still in use.
+- **`--as-is` with a name that the repo has is an error,** also with `--yes`. It says that the folder is a new one, so a
+  script never takes over another Mac's by accident.
+- **A Mac that takes over a folder starts without a waiting list,** so everything in the folder that differs
+  [waits](#what-waits). `join` removes a list that an earlier setup left. That one could say that nothing waits, and the
+  next save would empty the folder.
 
 ## The repo has to be private
 

@@ -18,7 +18,12 @@ def test_the_list_comes_back_as_it_was_written(tmp_path: Path) -> None:
 
 
 def test_no_list_is_not_an_empty_one(tmp_path: Path) -> None:
-    assert waiting.read(tmp_path / "waiting.json") is None
+    path = tmp_path / "waiting.json"
+    waiting.write(path, None)  # there is none to remove
+    assert waiting.read(path) is None
+    waiting.write(path, {})
+    waiting.write(path, None)
+    assert waiting.read(path) is None
 
 
 @pytest.mark.parametrize("text", ["", "[]", '{"file .zprofile": 1}', "\xff"])
