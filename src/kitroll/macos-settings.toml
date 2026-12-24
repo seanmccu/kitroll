@@ -55,6 +55,13 @@ NSAutomaticInlinePredictionEnabled = { type = "bool", default = true, about = "s
 "com.apple.trackpad.scaling" = { type = "float", default = 0.6875, sign_out = true, about = "trackpad tracking speed" }
 "com.apple.scrollwheel.scaling" = { type = "float", default = 0.3125, sign_out = true, about = "mouse scrolling speed" }
 "com.apple.trackpad.forceClick" = { type = "bool", default = true, sign_out = true, about = "Force Click and haptic feedback" }
+AppleEnableSwipeNavigateWithScrolls = { type = "bool", default = true, about = "swipe between pages with two fingers on a trackpad" }
+AppleEnableMouseSwipeNavigateWithScrolls = { type = "bool", default = false, about = "swipe between pages with one finger on a Magic Mouse" }
+"com.apple.mouse.linear" = { type = "bool", default = false, sign_out = true, about = "no pointer acceleration for a mouse" }
+"com.apple.mouse.doubleClickThreshold" = { type = "float", default = [], sign_out = true, about = "double-click speed, in seconds" }
+"com.apple.springing.enabled" = { type = "bool", default = true, restart = "Finder", about = "spring-loading: folders open when something is dragged onto them" }
+"com.apple.springing.delay" = { type = "float", default = 0.5, restart = "Finder", about = "spring-loading speed, in seconds" }
+"com.apple.keyboard.fnState" = { type = "bool", default = false, sign_out = true, about = "F1, F2 and so on are standard function keys" }
 "com.apple.sound.beep.volume" = { type = "float", default = 1.0, sign_out = true, about = "alert volume: 1 is the loudest" }
 NSUserKeyEquivalents = { type = "menu items", default = [], about = "keyboard shortcuts for menu items, in all apps" }
 
@@ -80,6 +87,9 @@ static-only = { type = "bool", default = false, restart = "Dock", about = "show 
 scroll-to-open = { type = "bool", default = false, restart = "Dock", about = "scroll on an icon to show its windows" }
 mru-spaces = { type = "bool", default = true, restart = "Dock", about = "rearrange Spaces by most recent use" }
 expose-group-apps = { type = "bool", default = false, restart = "Dock", about = "Mission Control groups windows by app" }
+showMissionControlGestureEnabled = { type = "bool", default = true, restart = "Dock", about = "the trackpad gesture for Mission Control" }
+showAppExposeGestureEnabled = { type = "bool", default = false, restart = "Dock", about = "the trackpad gesture for App Exposé" }
+showDesktopGestureEnabled = { type = "bool", default = true, restart = "Dock", about = "the trackpad gesture for Show Desktop" }
 wvous-tl-corner = { type = "int", default = 1, restart = "Dock", about = "hot corner, top left: 1 is none" }
 wvous-tr-corner = { type = "int", default = 1, restart = "Dock", about = "hot corner, top right: 1 is none" }
 wvous-bl-corner = { type = "int", default = 1, restart = "Dock", about = "hot corner, bottom left: 1 is none" }
@@ -171,6 +181,8 @@ FlashDateSeparators = { type = "bool", default = false, restart = "ControlCenter
 ["currentHost com.apple.controlcenter"]
 BatteryShowPercentage = { type = "bool", default = false, restart = "ControlCenter", about = "battery percentage in the menu bar" }
 
+# macOS keeps a gesture of the trackpad in three places: here for the one that is built in, in the next table for a wireless
+# one, and in currentHost NSGlobalDomain, where System Settings reads its switches. It writes all three, so an apply has to
 ["com.apple.AppleMultitouchTrackpad"]
 Clicking = { type = "int", default = 0, sign_out = true, about = "tap to click: 1 is on" }
 Dragging = { type = "int", default = 0, sign_out = true, about = "double-tap to drag: 1 is on" }
@@ -181,6 +193,73 @@ TrackpadCornerSecondaryClick = { type = "int", default = 0, sign_out = true, abo
 FirstClickThreshold = { type = "int", default = 1, sign_out = true, about = "click pressure: 0 light, 1 medium, 2 firm" }
 ActuationStrength = { type = "int", default = 1, sign_out = true, about = "sound of a click: 0 is Quiet Click" }
 ForceSuppressed = { type = "bool", default = false, sign_out = true, about = "Force Click is off" }
+SecondClickThreshold = { type = "int", default = 1, sign_out = true, about = "pressure of a Force Click: 0 light, 1 medium, 2 firm" }
+ActuateDetents = { type = "int", default = 1, sign_out = true, about = "haptic feedback: 1 is on" }
+TrackpadPinch = { type = "int", default = 1, sign_out = true, about = "zoom with two fingers: 0 off, 1 on" }
+TrackpadRotate = { type = "int", default = 1, sign_out = true, about = "rotate with two fingers: 0 off, 1 on" }
+TrackpadTwoFingerDoubleTapGesture = { type = "int", default = 1, sign_out = true, about = "smart zoom with two fingers: 0 off, 1 on" }
+TrackpadTwoFingerFromRightEdgeSwipeGesture = { type = "int", default = 3, sign_out = true, about = "Notification Center with two fingers from the right edge: 0 off, 3 on" }
+TrackpadThreeFingerHorizSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe left or right with three fingers: 0 off, 1 pages, 2 full-screen apps" }
+TrackpadFourFingerHorizSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe left or right with four fingers: 0 off, 2 full-screen apps" }
+TrackpadThreeFingerVertSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe up or down with three fingers: 0 off, 2 Mission Control and App Exposé" }
+TrackpadFourFingerVertSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe up or down with four fingers: 0 off, 2 Mission Control and App Exposé" }
+TrackpadFourFingerPinchGesture = { type = "int", default = 2, sign_out = true, about = "pinch or spread four fingers: 0 off, 2 apps and desktop" }
+TrackpadFiveFingerPinchGesture = { type = "int", default = 2, sign_out = true, about = "pinch or spread five fingers: 0 off, 2 apps and desktop" }
+TrackpadMomentumScroll = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
+TrackpadScroll = { type = "bool", default = true, sign_out = true, about = "use the trackpad for scrolling" }
+
+["com.apple.driver.AppleBluetoothMultitouch.trackpad"]
+Clicking = { type = "int", default = 0, sign_out = true, about = "tap to click: 1 is on" }
+Dragging = { type = "int", default = 0, sign_out = true, about = "double-tap to drag: 1 is on" }
+DragLock = { type = "int", default = 0, sign_out = true, about = "drag lock: 1 is on" }
+TrackpadThreeFingerDrag = { type = "bool", default = false, sign_out = true, about = "three-finger drag" }
+TrackpadRightClick = { type = "bool", default = true, sign_out = true, about = "secondary click with two fingers" }
+TrackpadCornerSecondaryClick = { type = "int", default = 0, sign_out = true, about = "secondary click in a corner: 0 off, 1 left, 2 right" }
+TrackpadPinch = { type = "int", default = 1, sign_out = true, about = "zoom with two fingers: 0 off, 1 on" }
+TrackpadRotate = { type = "int", default = 1, sign_out = true, about = "rotate with two fingers: 0 off, 1 on" }
+TrackpadTwoFingerDoubleTapGesture = { type = "int", default = 1, sign_out = true, about = "smart zoom with two fingers: 0 off, 1 on" }
+TrackpadTwoFingerFromRightEdgeSwipeGesture = { type = "int", default = 3, sign_out = true, about = "Notification Center with two fingers from the right edge: 0 off, 3 on" }
+TrackpadThreeFingerHorizSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe left or right with three fingers: 0 off, 1 pages, 2 full-screen apps" }
+TrackpadFourFingerHorizSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe left or right with four fingers: 0 off, 2 full-screen apps" }
+TrackpadThreeFingerVertSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe up or down with three fingers: 0 off, 2 Mission Control and App Exposé" }
+TrackpadFourFingerVertSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe up or down with four fingers: 0 off, 2 Mission Control and App Exposé" }
+TrackpadFourFingerPinchGesture = { type = "int", default = 2, sign_out = true, about = "pinch or spread four fingers: 0 off, 2 apps and desktop" }
+TrackpadFiveFingerPinchGesture = { type = "int", default = 2, sign_out = true, about = "pinch or spread five fingers: 0 off, 2 apps and desktop" }
+TrackpadMomentumScroll = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
+TrackpadScroll = { type = "bool", default = true, sign_out = true, about = "use the trackpad for scrolling" }
+
+["currentHost NSGlobalDomain"]
+"com.apple.mouse.tapBehavior" = { type = "int", default = 0, sign_out = true, about = "tap to click: 0 off, 1 on, 2 with dragging, 3 with drag lock" }
+"com.apple.trackpad.enableSecondaryClick" = { type = "bool", default = true, sign_out = true, about = "secondary click with two fingers" }
+"com.apple.trackpad.trackpadCornerClickBehavior" = { type = "int", default = 0, sign_out = true, about = "secondary click in a corner: 0 is off" }
+"com.apple.trackpad.threeFingerDragGesture" = { type = "bool", default = false, sign_out = true, about = "three-finger drag" }
+"com.apple.trackpad.pinchGesture" = { type = "bool", default = true, sign_out = true, about = "zoom with two fingers" }
+"com.apple.trackpad.rotateGesture" = { type = "bool", default = true, sign_out = true, about = "rotate with two fingers" }
+"com.apple.trackpad.twoFingerDoubleTapGesture" = { type = "int", default = 1, sign_out = true, about = "smart zoom with two fingers: 0 off, 1 on" }
+"com.apple.trackpad.twoFingerFromRightEdgeSwipeGesture" = { type = "int", default = 3, sign_out = true, about = "Notification Center with two fingers from the right edge: 0 off, 3 on" }
+"com.apple.trackpad.threeFingerHorizSwipeGesture" = { type = "int", default = 2, sign_out = true, about = "swipe left or right with three fingers: 0 off, 1 pages, 2 full-screen apps" }
+"com.apple.trackpad.fourFingerHorizSwipeGesture" = { type = "int", default = 2, sign_out = true, about = "swipe left or right with four fingers: 0 off, 2 full-screen apps" }
+"com.apple.trackpad.threeFingerVertSwipeGesture" = { type = "int", default = 2, sign_out = true, about = "swipe up or down with three fingers: 0 off, 2 Mission Control and App Exposé" }
+"com.apple.trackpad.fourFingerVertSwipeGesture" = { type = "int", default = 2, sign_out = true, about = "swipe up or down with four fingers: 0 off, 2 Mission Control and App Exposé" }
+"com.apple.trackpad.fourFingerPinchSwipeGesture" = { type = "int", default = 2, sign_out = true, about = "pinch or spread four fingers: 0 off, 2 apps and desktop" }
+"com.apple.trackpad.fiveFingerPinchSwipeGesture" = { type = "int", default = 2, sign_out = true, about = "pinch or spread five fingers: 0 off, 2 apps and desktop" }
+"com.apple.trackpad.momentumScroll" = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
+"com.apple.trackpad.scrollBehavior" = { type = "int", default = 2, sign_out = true, about = "use the trackpad for scrolling: 0 off, 2 on" }
+
+# A Magic Mouse has two places, and System Settings writes both: with a cable, and wireless in the next table
+["com.apple.AppleMultitouchMouse"]
+MouseButtonMode = { type = "string", default = "OneButton", sign_out = true, about = "secondary click of a Magic Mouse: OneButton off, TwoButton right side, TwoButtonSwapped left side" }
+MouseOneFingerDoubleTapGesture = { type = "int", default = 0, sign_out = true, about = "smart zoom, double-tap with one finger: 0 is off" }
+MouseTwoFingerHorizSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe with two fingers: 0 off, 1 pages, 2 full-screen apps" }
+MouseTwoFingerDoubleTapGesture = { type = "int", default = 3, sign_out = true, about = "Mission Control, double-tap with two fingers: 0 off, 3 on" }
+MouseMomentumScroll = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
+
+["com.apple.driver.AppleBluetoothMultitouch.mouse"]
+MouseButtonMode = { type = "string", default = "OneButton", sign_out = true, about = "secondary click of a Magic Mouse: OneButton off, TwoButton right side, TwoButtonSwapped left side" }
+MouseOneFingerDoubleTapGesture = { type = "int", default = 0, sign_out = true, about = "smart zoom, double-tap with one finger: 0 is off" }
+MouseTwoFingerHorizSwipeGesture = { type = "int", default = 2, sign_out = true, about = "swipe with two fingers: 0 off, 1 pages, 2 full-screen apps" }
+MouseTwoFingerDoubleTapGesture = { type = "int", default = 3, sign_out = true, about = "Mission Control, double-tap with two fingers: 0 off, 3 on" }
+MouseMomentumScroll = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
 
 ["currentHost com.apple.screensaver"]
 idleTime = { type = "int", default = 1200, sign_out = true, about = "seconds until the screen saver starts: 0 is never" }

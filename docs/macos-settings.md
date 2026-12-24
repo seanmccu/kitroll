@@ -96,6 +96,8 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
   to compare with.
 - **Keyboard shortcuts that aren't in Apple's table,** such as those for Siri and Dictation, and mouse buttons for
   Mission Control. Nothing says what macOS starts with.
+- **Look up with a tap of three fingers** (`TrackpadThreeFingerTapGesture`). It is on by default for some trackpads and
+  off for others, so nothing shows a choice.
 - **Turning the shortcuts for the input source on or off.** macOS does that itself when you add an input source. Other
   keys for them are saved.
 - **Other profiles of Apple's in Terminal that you changed.** Only the default one is saved. To keep another one, make a
@@ -158,6 +160,13 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 | `com.apple.trackpad.scaling` | trackpad tracking speed | `0.6875` | after signing out |
 | `com.apple.scrollwheel.scaling` | mouse scrolling speed | `0.3125` | after signing out |
 | `com.apple.trackpad.forceClick` | Force Click and haptic feedback | `true` | after signing out |
+| `AppleEnableSwipeNavigateWithScrolls` | swipe between pages with two fingers on a trackpad | `true` | when an app is opened again |
+| `AppleEnableMouseSwipeNavigateWithScrolls` | swipe between pages with one finger on a Magic Mouse | `false` | when an app is opened again |
+| `com.apple.mouse.linear` | no pointer acceleration for a mouse | `false` | after signing out |
+| `com.apple.mouse.doubleClickThreshold` | double-click speed, in seconds | not set | after signing out |
+| `com.apple.springing.enabled` | spring-loading: folders open when something is dragged onto them | `true` | Finder restarts |
+| `com.apple.springing.delay` | spring-loading speed, in seconds | `0.5` | Finder restarts |
+| `com.apple.keyboard.fnState` | F1, F2 and so on are standard function keys | `false` | after signing out |
 | `com.apple.sound.beep.volume` | alert volume: 1 is the loudest | `1` | after signing out |
 | `NSUserKeyEquivalents` | keyboard shortcuts for menu items, in all apps | not set | when an app is opened again |
 
@@ -192,6 +201,9 @@ is saved there.
 | `scroll-to-open` | scroll on an icon to show its windows | `false` | Dock restarts |
 | `mru-spaces` | rearrange Spaces by most recent use | `true` | Dock restarts |
 | `expose-group-apps` | Mission Control groups windows by app | `false` | Dock restarts |
+| `showMissionControlGestureEnabled` | the trackpad gesture for Mission Control | `true` | Dock restarts |
+| `showAppExposeGestureEnabled` | the trackpad gesture for App Exposé | `false` | Dock restarts |
+| `showDesktopGestureEnabled` | the trackpad gesture for Show Desktop | `true` | Dock restarts |
 | `wvous-tl-corner` | hot corner, top left: 1 is none | `1` | Dock restarts |
 | `wvous-tr-corner` | hot corner, top right: 1 is none | `1` | Dock restarts |
 | `wvous-bl-corner` | hot corner, bottom left: 1 is none | `1` | Dock restarts |
@@ -312,6 +324,10 @@ Screenshots.
 
 ### `com.apple.AppleMultitouchTrackpad`
 
+The trackpad that is built in. macOS keeps a gesture in three places, and System Settings writes it to each of them:
+here, in the next table for a wireless trackpad, and in the one after that, where it reads its switches. So a gesture
+that you changed is three lines in `settings.toml`. To leave it out, add all three names to `skip`.
+
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
 | `Clicking` | tap to click: 1 is on | `0` | after signing out |
@@ -323,6 +339,92 @@ Screenshots.
 | `FirstClickThreshold` | click pressure: 0 light, 1 medium, 2 firm | `1` | after signing out |
 | `ActuationStrength` | sound of a click: 0 is Quiet Click | `1` | after signing out |
 | `ForceSuppressed` | Force Click is off | `false` | after signing out |
+| `SecondClickThreshold` | pressure of a Force Click: 0 light, 1 medium, 2 firm | `1` | after signing out |
+| `ActuateDetents` | haptic feedback: 1 is on | `1` | after signing out |
+| `TrackpadPinch` | zoom with two fingers: 0 off, 1 on | `1` | after signing out |
+| `TrackpadRotate` | rotate with two fingers: 0 off, 1 on | `1` | after signing out |
+| `TrackpadTwoFingerDoubleTapGesture` | smart zoom with two fingers: 0 off, 1 on | `1` | after signing out |
+| `TrackpadTwoFingerFromRightEdgeSwipeGesture` | Notification Center with two fingers from the right edge: 0 off, 3 on | `3` | after signing out |
+| `TrackpadThreeFingerHorizSwipeGesture` | swipe left or right with three fingers: 0 off, 1 pages, 2 full-screen apps | `2` | after signing out |
+| `TrackpadFourFingerHorizSwipeGesture` | swipe left or right with four fingers: 0 off, 2 full-screen apps | `2` | after signing out |
+| `TrackpadThreeFingerVertSwipeGesture` | swipe up or down with three fingers: 0 off, 2 Mission Control and App Exposé | `2` | after signing out |
+| `TrackpadFourFingerVertSwipeGesture` | swipe up or down with four fingers: 0 off, 2 Mission Control and App Exposé | `2` | after signing out |
+| `TrackpadFourFingerPinchGesture` | pinch or spread four fingers: 0 off, 2 apps and desktop | `2` | after signing out |
+| `TrackpadFiveFingerPinchGesture` | pinch or spread five fingers: 0 off, 2 apps and desktop | `2` | after signing out |
+| `TrackpadMomentumScroll` | scrolling with inertia | `true` | after signing out |
+| `TrackpadScroll` | use the trackpad for scrolling | `true` | after signing out |
+
+### `com.apple.driver.AppleBluetoothMultitouch.trackpad`
+
+A wireless trackpad.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `Clicking` | tap to click: 1 is on | `0` | after signing out |
+| `Dragging` | double-tap to drag: 1 is on | `0` | after signing out |
+| `DragLock` | drag lock: 1 is on | `0` | after signing out |
+| `TrackpadThreeFingerDrag` | three-finger drag | `false` | after signing out |
+| `TrackpadRightClick` | secondary click with two fingers | `true` | after signing out |
+| `TrackpadCornerSecondaryClick` | secondary click in a corner: 0 off, 1 left, 2 right | `0` | after signing out |
+| `TrackpadPinch` | zoom with two fingers: 0 off, 1 on | `1` | after signing out |
+| `TrackpadRotate` | rotate with two fingers: 0 off, 1 on | `1` | after signing out |
+| `TrackpadTwoFingerDoubleTapGesture` | smart zoom with two fingers: 0 off, 1 on | `1` | after signing out |
+| `TrackpadTwoFingerFromRightEdgeSwipeGesture` | Notification Center with two fingers from the right edge: 0 off, 3 on | `3` | after signing out |
+| `TrackpadThreeFingerHorizSwipeGesture` | swipe left or right with three fingers: 0 off, 1 pages, 2 full-screen apps | `2` | after signing out |
+| `TrackpadFourFingerHorizSwipeGesture` | swipe left or right with four fingers: 0 off, 2 full-screen apps | `2` | after signing out |
+| `TrackpadThreeFingerVertSwipeGesture` | swipe up or down with three fingers: 0 off, 2 Mission Control and App Exposé | `2` | after signing out |
+| `TrackpadFourFingerVertSwipeGesture` | swipe up or down with four fingers: 0 off, 2 Mission Control and App Exposé | `2` | after signing out |
+| `TrackpadFourFingerPinchGesture` | pinch or spread four fingers: 0 off, 2 apps and desktop | `2` | after signing out |
+| `TrackpadFiveFingerPinchGesture` | pinch or spread five fingers: 0 off, 2 apps and desktop | `2` | after signing out |
+| `TrackpadMomentumScroll` | scrolling with inertia | `true` | after signing out |
+| `TrackpadScroll` | use the trackpad for scrolling | `true` | after signing out |
+
+### `currentHost NSGlobalDomain`
+
+The same gestures once more. System Settings shows what is here.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `com.apple.mouse.tapBehavior` | tap to click: 0 off, 1 on, 2 with dragging, 3 with drag lock | `0` | after signing out |
+| `com.apple.trackpad.enableSecondaryClick` | secondary click with two fingers | `true` | after signing out |
+| `com.apple.trackpad.trackpadCornerClickBehavior` | secondary click in a corner: 0 is off | `0` | after signing out |
+| `com.apple.trackpad.threeFingerDragGesture` | three-finger drag | `false` | after signing out |
+| `com.apple.trackpad.pinchGesture` | zoom with two fingers | `true` | after signing out |
+| `com.apple.trackpad.rotateGesture` | rotate with two fingers | `true` | after signing out |
+| `com.apple.trackpad.twoFingerDoubleTapGesture` | smart zoom with two fingers: 0 off, 1 on | `1` | after signing out |
+| `com.apple.trackpad.twoFingerFromRightEdgeSwipeGesture` | Notification Center with two fingers from the right edge: 0 off, 3 on | `3` | after signing out |
+| `com.apple.trackpad.threeFingerHorizSwipeGesture` | swipe left or right with three fingers: 0 off, 1 pages, 2 full-screen apps | `2` | after signing out |
+| `com.apple.trackpad.fourFingerHorizSwipeGesture` | swipe left or right with four fingers: 0 off, 2 full-screen apps | `2` | after signing out |
+| `com.apple.trackpad.threeFingerVertSwipeGesture` | swipe up or down with three fingers: 0 off, 2 Mission Control and App Exposé | `2` | after signing out |
+| `com.apple.trackpad.fourFingerVertSwipeGesture` | swipe up or down with four fingers: 0 off, 2 Mission Control and App Exposé | `2` | after signing out |
+| `com.apple.trackpad.fourFingerPinchSwipeGesture` | pinch or spread four fingers: 0 off, 2 apps and desktop | `2` | after signing out |
+| `com.apple.trackpad.fiveFingerPinchSwipeGesture` | pinch or spread five fingers: 0 off, 2 apps and desktop | `2` | after signing out |
+| `com.apple.trackpad.momentumScroll` | scrolling with inertia | `true` | after signing out |
+| `com.apple.trackpad.scrollBehavior` | use the trackpad for scrolling: 0 off, 2 on | `2` | after signing out |
+
+### `com.apple.AppleMultitouchMouse`
+
+A Magic Mouse with a cable. System Settings writes its gestures here and to the next table.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `MouseButtonMode` | secondary click of a Magic Mouse: OneButton off, TwoButton right side, TwoButtonSwapped left side | `OneButton` | after signing out |
+| `MouseOneFingerDoubleTapGesture` | smart zoom, double-tap with one finger: 0 is off | `0` | after signing out |
+| `MouseTwoFingerHorizSwipeGesture` | swipe with two fingers: 0 off, 1 pages, 2 full-screen apps | `2` | after signing out |
+| `MouseTwoFingerDoubleTapGesture` | Mission Control, double-tap with two fingers: 0 off, 3 on | `3` | after signing out |
+| `MouseMomentumScroll` | scrolling with inertia | `true` | after signing out |
+
+### `com.apple.driver.AppleBluetoothMultitouch.mouse`
+
+A wireless Magic Mouse.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `MouseButtonMode` | secondary click of a Magic Mouse: OneButton off, TwoButton right side, TwoButtonSwapped left side | `OneButton` | after signing out |
+| `MouseOneFingerDoubleTapGesture` | smart zoom, double-tap with one finger: 0 is off | `0` | after signing out |
+| `MouseTwoFingerHorizSwipeGesture` | swipe with two fingers: 0 off, 1 pages, 2 full-screen apps | `2` | after signing out |
+| `MouseTwoFingerDoubleTapGesture` | Mission Control, double-tap with two fingers: 0 off, 3 on | `3` | after signing out |
+| `MouseMomentumScroll` | scrolling with inertia | `true` | after signing out |
 
 ### `currentHost com.apple.screensaver`
 
