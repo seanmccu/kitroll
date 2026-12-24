@@ -20,7 +20,9 @@ class Item:
     value: object = field(default=None, repr=False)
     shown: str = field(default="", repr=False)  # the value on the screen, for one that fits on a line
     group: str = ""  # the name of several items together, such as all settings of an app. skip takes it too
-    step: str = ""  # what a person has to do to get this on a Mac, for what kitroll can't do
+    # What a person has to do to get this on a Mac, for what kitroll can't do. It is logged, and it is in the output of
+    # status --json, so it never has the value in it: the screen shows that after it
+    step: str = ""
 
 
 @dataclass(frozen=True)

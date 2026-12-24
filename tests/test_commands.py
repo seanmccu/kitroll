@@ -657,15 +657,16 @@ def test_a_made_up_part_is_applied_and_what_is_left_to_a_person_is_said(
     shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     shelf.mac = {"setting dock size": "45", "setting dock color": "blue"}
-    shelf.steps = {"setting dock color": "choose red in System Settings"}
+    shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply", "--yes") == 0
     out = capsys.readouterr().out
     assert out.startswith(
         "==> To apply\n"
         "    setting dock size: 45 -> 64\n"
         "==> Left to you\n"
-        "    setting dock color: choose red in System Settings\n"
+        "    setting dock color: choose the color in System Settings: red\n"
     )
+    assert "    setting dock color: choose the color in System Settings: ***\n" in saved.log()
     assert shelf.mac == {"setting dock size": "64", "setting dock color": "blue"} and "45 -> 64" not in saved.log()
     (backup,) = saved.home.backup.iterdir()
     assert json.loads((backup / "setting.json").read_text()) == {"setting dock size": "45"}
@@ -697,9 +698,9 @@ def test_what_is_left_to_a_person_waits_when_there_is_nothing_else_to_apply(
     shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     del shelf.mac["setting dock color"]
-    shelf.steps = {"setting dock color": "choose red in System Settings"}
+    shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply") == 0
     assert capsys.readouterr().out == (
-        "==> Left to you\n    setting dock color: choose red in System Settings\n==> Nothing to apply\n"
+        "==> Left to you\n    setting dock color: choose the color in System Settings: red\n==> Nothing to apply\n"
     )
     assert waiting.read(saved.home.waiting) == shelf.steps
