@@ -34,8 +34,7 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `data/` | a property list, as XML, for each value that is nested or binary, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
-**`settings.toml` and `data/` come later,** with the issues in the last column. Until
-then, no folder has them.
+**`data/` comes later,** with the issues in the last column. Until then, no folder has it.
 
 ## Working in the repo by hand
 
@@ -137,8 +136,17 @@ mas "CotEditor", id: 1024640650
 # settings.toml
 ["com.apple.dock"]
 autohide = true  # hide the Dock automatically
-persistent-apps = ["/System/Applications/Mail.app", "/Applications/Safari.app"]
+tilesize = 45.0  # Dock size
+
+["com.apple.screencapture"]
+location = "~/Pictures/Screenshots"  # the folder for screenshots. Without it, they go to the desktop
+
+["currentHost com.apple.screensaver"]
+idleTime = 300  # seconds until the screen saver starts: 0 is never
 ```
+
+A table is a domain, as macOS calls the settings that belong together. [macos-settings.md](macos-settings.md) says what
+is saved, and has every setting.
 
 ```toml
 # checklist.toml

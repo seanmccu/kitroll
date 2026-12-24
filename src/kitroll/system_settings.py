@@ -11,7 +11,7 @@ from pathlib import Path
 
 from kitroll import files, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import Item, Result
+from kitroll.parts import Item, Result, on_screen
 from kitroll.runner import Runner
 
 CHECKLIST, SYSTEM = "checklist.toml", "system"  # the file, and the table in it
@@ -105,8 +105,7 @@ class SystemSettings:
 
 
 def _item(name: str, value: object) -> Item:
-    shown = ("on" if value else "off") if isinstance(value, bool) else str(value)
-    return Item(f"{SYSTEM} {name}", value, shown, step=SETTINGS[name][1])
+    return Item(f"{SYSTEM} {name}", value, on_screen(value), step=SETTINGS[name][1])
 
 
 def _computer_name(printed: str) -> str:

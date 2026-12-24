@@ -1,6 +1,6 @@
 """Macs for the tests of the commands: each has a home folder of its own, and all share one settings repo, a bare git
-repo on the disk. git is the real one. Homebrew, gitleaks, the programs that read the system's settings and the check
-that the repo is private are stand-ins."""
+repo on the disk. git is the real one. Homebrew, gitleaks, the programs that read or change settings and the check that
+the repo is private are stand-ins."""
 
 import json
 import os
@@ -10,12 +10,14 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+import defaults
 import pytest
 from brew import Brew
+from defaults import Defaults
 from system import System
 from terminal import Terminal
 
-from kitroll import apps, cli
+from kitroll import apps, cli, preferences
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
 from kitroll.settings_repo import SettingsRepo
@@ -45,6 +47,8 @@ class Programs(SubprocessRunner):
             return system.run(args)
         if args[0] == "brew":
             return Brew(Path(os.environ["HOME"])).run(args, input=input, env=env, check=check)
+        if args[0] in defaults.PROGRAMS:
+            return Defaults(Path(os.environ["HOME"])).run(args, input=input, check=check)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
         staged = super().run(["git", "diff", "--cached", "--text"], env=env, cwd=cwd).stdout
         leaks = [{"Fingerprint": "machines/desktop/files/.zprofile:made-up:1"}] if SECRET.encode() in staged else []
@@ -112,6 +116,7 @@ class Machine:
         self.folder = self.home.repo / "machines" / name
         self.brew = Brew(self.user)
         self.system = System(self.user)
+        self.defaults = Defaults(self.user)
         self.applications = self.user / "Applications"  # in place of /Applications
         self.applications.mkdir()
 
@@ -132,6 +137,7 @@ class Machine:
         patch = self.github.monkeypatch
         patch.setenv("HOME", str(self.user))
         patch.setattr(apps, "APPLICATIONS", self.applications)
+        patch.setattr(preferences, "HOME", self.user)
         with patch.context() as terminal:
             self.screen = Terminal()
             if typed is not None:

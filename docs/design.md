@@ -120,6 +120,8 @@ Mac and doesn't save, so that nothing is missed quietly. A name under
 - **A part that can't read this Mac is left alone** by a save and by an apply. Half of its items would look like the
   others were removed.
 - **A name is logged and a value isn't,** so a part never puts one in the other.
+- **A part says which items take effect only after signing out,** and the apply names them at its end. What has to
+  restart, the part restarts itself, so the core knows no process.
 
 ## Homebrew installs the apps
 
@@ -142,6 +144,24 @@ is saved.
   that nobody has to do.
 - **Apps aren't pinned.** Homebrew installs the newest version of a cask, and these apps update themselves, so a pin
   wouldn't hold.
+
+## macOS settings come from a list
+
+macOS can't say which settings somebody changed, and its files are full of its own state, such as window positions and
+counters. So kitroll has a list of settings with their defaults (`macos-settings.toml`), and saves each one that this
+Mac has set to something else. Nobody picks them, and `skip` leaves one out.
+[macos-settings.md](macos-settings.md) has all of them.
+
+- **A setting at its default isn't saved,** as if it weren't there. So an apply doesn't set one back to its default that
+  only this Mac changed. It lists it, as for every item that only this Mac has.
+- **A value counts and not its type.** macOS takes 1, 1.0, true and the text YES for each other, and different programs
+  write different ones. What is saved has the type that the list says.
+- **What kitroll can't read waits,** as for every part: a domain that macOS protects, or a value that makes no sense.
+  The other settings go on, and `status` names it.
+- **An apply never restarts an app that somebody works in,** also if a setting shows only after that. The list names the
+  process for each setting, and a test keeps it to those that macOS starts again by itself.
+- **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
+  person is to update kitroll.
 
 ## What needs an administrator is left to a person
 

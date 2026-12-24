@@ -115,10 +115,10 @@ Each thing that kitroll saves has a name, which is the same in every command. It
 | an app or tool, as in the `Brewfile` | `cask docker-desktop`, `brew gh`, `mas CotEditor`, `uv ruff`. [apps.md](apps.md) has all kinds |
 | an app that Homebrew doesn't have, by its identifier | `app com.example.viewer` |
 | a tool in `~/.local/bin`, which is named and not saved | `tool claude` |
+| a macOS setting, by its domain and its name | `setting com.apple.dock tilesize`, and `setting com.apple.dock` for all of a domain. [macos-settings.md](macos-settings.md) has all of them |
 | a setting that needs an administrator, by its name in `checklist.toml` | `system remote_login`, `system power_ac_sleep`. [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) has all of them |
 
-More come with the issues for settings ([#6](https://github.com/seanmccu/kitroll/issues/6),
-[#15](https://github.com/seanmccu/kitroll/issues/15)).
+More come with the settings of apps ([#15](https://github.com/seanmccu/kitroll/issues/15)).
 
 ## The commands
 
@@ -219,6 +219,9 @@ Apply this to this Mac? [y/N] y
   for the next apply, and a save leaves it in the folder until then.
 - **Apps are installed by Homebrew,** which can take long and may ask for your password. [apps.md](apps.md) has the
   details.
+- **macOS settings** are set together, and then the Dock, Finder and others that need it are restarted, once each. If
+  one takes effect only after you sign out, the apply says so at its end, and names it.
+  [macos-settings.md](macos-settings.md#when-a-setting-takes-effect) has the details.
 - **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it. For a
   setting, the value to set is at the end of the line:
 

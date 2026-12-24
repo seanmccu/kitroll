@@ -1,0 +1,159 @@
+# The macOS settings that kitroll saves and applies: macOS can't say which ones somebody changed, so this list has them
+# with their defaults. docs/macos-settings.md shows it to users, and a test compares the two.
+#
+# A table is a domain, as the program defaults calls it. With "currentHost" in front, it has what macOS keeps for one Mac
+# only (defaults -currentHost). Each setting has:
+#
+#   type      bool, int, float or string: the one that macOS writes
+#   default   what counts as not changed, so it isn't saved. Without one, the setting is saved whenever it is set: macOS
+#             has no value for it until somebody chooses one, or kitroll doesn't know the default
+#   restart   the process that has to start again before the setting takes effect. Only one that macOS starts again by
+#             itself and that holds nobody's work: never an app, such as Terminal
+#   sign_out  true if it takes effect only after signing out. With neither, an app has it once it is opened again
+#   about     what it is, for true if it is a bool. It is the comment in settings.toml
+
+[NSGlobalDomain]
+AppleInterfaceStyle = { type = "string", sign_out = true, about = "appearance: Dark. Light has no value" }
+AppleInterfaceStyleSwitchesAutomatically = { type = "bool", default = false, sign_out = true, about = "appearance: Auto" }
+AppleAccentColor = { type = "int", sign_out = true, about = "accent color: -1 graphite, 0 red to 6 pink" }
+AppleHighlightColor = { type = "string", sign_out = true, about = "text highlight color" }
+NSGlassTintAmount = { type = "float", sign_out = true, about = "Liquid Glass, from clear to tinted" }
+AppleReduceDesktopTinting = { type = "bool", default = false, about = "windows aren't tinted with the wallpaper color" }
+AppleShowScrollBars = { type = "string", default = "Automatic", about = "show scroll bars: Automatic, WhenScrolling or Always" }
+AppleScrollerPagingBehavior = { type = "bool", default = false, about = "a click in the scroll bar jumps to that spot" }
+AppleShowAllExtensions = { type = "bool", default = false, restart = "Finder", about = "show all filename extensions" }
+NSTableViewDefaultSizeMode = { type = "int", default = 2, about = "sidebar icon size: 1 small, 2 medium, 3 large" }
+AppleWindowTabbingMode = { type = "string", default = "fullscreen", about = "prefer tabs when opening documents: always, fullscreen or manual" }
+AppleActionOnDoubleClick = { type = "string", default = "Maximize", about = "double-click a title bar to: Maximize (zoom), Fill, Minimize or None" }
+AppleMiniaturizeOnDoubleClick = { type = "bool", default = false, about = "double-click a title bar to minimize" }
+NSQuitAlwaysKeepsWindows = { type = "bool", default = false, about = "keep windows when quitting an app" }
+NSCloseAlwaysConfirmsChanges = { type = "bool", default = false, about = "ask to keep changes when closing documents" }
+NSDocumentSaveNewDocumentsToCloud = { type = "bool", default = true, about = "save new documents to iCloud" }
+_HIHideMenuBar = { type = "bool", default = false, sign_out = true, about = "hide the menu bar on the desktop" }
+AppleMenuBarVisibleInFullscreen = { type = "bool", default = false, sign_out = true, about = "show the menu bar in full screen" }
+AppleSpacesSwitchOnActivate = { type = "bool", default = true, restart = "Dock", about = "switch to a Space with the app's windows" }
+AppleICUForce24HourTime = { type = "bool", about = "24-hour time" }
+AppleKeyboardUIMode = { type = "int", default = 0, about = "keyboard navigation with Tab: 0 off, 2 on" }
+KeyRepeat = { type = "int", default = 5, sign_out = true, about = "key repeat rate: 2 is fast, 120 slow" }
+InitialKeyRepeat = { type = "int", default = 30, sign_out = true, about = "delay until a key repeats: 15 is short, 120 long" }
+ApplePressAndHoldEnabled = { type = "bool", default = true, about = "hold a key for accented letters, rather than repeat it" }
+NSAutomaticSpellingCorrectionEnabled = { type = "bool", default = true, about = "correct spelling automatically" }
+WebAutomaticSpellingCorrectionEnabled = { type = "bool", default = true, about = "correct spelling automatically, in web views" }
+NSAutomaticCapitalizationEnabled = { type = "bool", default = true, about = "capitalize words automatically" }
+NSAutomaticPeriodSubstitutionEnabled = { type = "bool", default = true, about = "add a period with a double space" }
+NSAutomaticQuoteSubstitutionEnabled = { type = "bool", default = true, about = "smart quotes" }
+NSAutomaticDashSubstitutionEnabled = { type = "bool", default = true, about = "smart dashes" }
+NSAutomaticInlinePredictionEnabled = { type = "bool", default = true, about = "show inline predictive text" }
+"com.apple.swipescrolldirection" = { type = "bool", default = true, sign_out = true, about = "natural scrolling" }
+"com.apple.mouse.scaling" = { type = "float", sign_out = true, about = "mouse tracking speed" }
+"com.apple.trackpad.scaling" = { type = "float", sign_out = true, about = "trackpad tracking speed" }
+"com.apple.scrollwheel.scaling" = { type = "float", sign_out = true, about = "mouse scrolling speed" }
+"com.apple.trackpad.forceClick" = { type = "bool", default = true, sign_out = true, about = "Force Click and haptic feedback" }
+"com.apple.sound.beep.volume" = { type = "float", sign_out = true, about = "alert volume: 1 is the loudest" }
+
+["com.apple.dock"]
+autohide = { type = "bool", default = false, restart = "Dock", about = "hide the Dock automatically" }
+autohide-delay = { type = "float", restart = "Dock", about = "seconds before the hidden Dock shows" }
+autohide-time-modifier = { type = "float", restart = "Dock", about = "how long the hidden Dock takes to slide in" }
+# 52 if the main display is 800 points high or less
+tilesize = { type = "float", default = 64.0, restart = "Dock", about = "Dock size" }
+magnification = { type = "bool", default = false, restart = "Dock", about = "magnify the Dock's icons" }
+largesize = { type = "float", default = 128.0, restart = "Dock", about = "size of a magnified icon" }
+orientation = { type = "string", default = "bottom", restart = "Dock", about = "the Dock's position: bottom, left or right" }
+mineffect = { type = "string", default = "genie", restart = "Dock", about = "minimize windows using: genie, scale or suck" }
+minimize-to-application = { type = "bool", default = false, restart = "Dock", about = "minimize windows into the app's icon" }
+show-recents = { type = "bool", default = true, restart = "Dock", about = "show suggested and recent apps in the Dock" }
+show-process-indicators = { type = "bool", default = true, restart = "Dock", about = "show dots under open apps" }
+launchanim = { type = "bool", default = true, restart = "Dock", about = "bounce apps as they open" }
+static-only = { type = "bool", default = false, restart = "Dock", about = "show only open apps in the Dock" }
+scroll-to-open = { type = "bool", default = false, restart = "Dock", about = "scroll on an icon to show its windows" }
+mru-spaces = { type = "bool", default = true, restart = "Dock", about = "rearrange Spaces by most recent use" }
+expose-group-apps = { type = "bool", default = false, restart = "Dock", about = "Mission Control groups windows by app" }
+wvous-tl-corner = { type = "int", default = 1, restart = "Dock", about = "hot corner, top left: 1 is none" }
+wvous-tr-corner = { type = "int", default = 1, restart = "Dock", about = "hot corner, top right: 1 is none" }
+wvous-bl-corner = { type = "int", default = 1, restart = "Dock", about = "hot corner, bottom left: 1 is none" }
+wvous-br-corner = { type = "int", default = 1, restart = "Dock", about = "hot corner, bottom right: 1 is none, 14 Quick Note" }
+
+["com.apple.spaces"]
+spans-displays = { type = "bool", default = false, sign_out = true, about = "one Space spans all displays" }
+
+["com.apple.WindowManager"]
+GloballyEnabled = { type = "bool", default = false, restart = "WindowManager", about = "Stage Manager" }
+EnableStandardClickToShowDesktop = { type = "bool", default = true, restart = "WindowManager", about = "click the wallpaper to show the desktop, also outside Stage Manager" }
+StandardHideDesktopIcons = { type = "bool", default = false, restart = "WindowManager", about = "hide items on the desktop" }
+StandardHideWidgets = { type = "bool", default = false, restart = "WindowManager", about = "hide widgets on the desktop" }
+EnableTilingByEdgeDrag = { type = "bool", default = true, restart = "WindowManager", about = "drag a window to a screen edge to tile it" }
+EnableTopTilingByEdgeDrag = { type = "bool", default = true, restart = "WindowManager", about = "drag a window to the menu bar to fill the screen" }
+EnableTilingOptionAccelerator = { type = "bool", default = true, restart = "WindowManager", about = "hold Option while dragging a window to tile it" }
+EnableTiledWindowMargins = { type = "bool", default = true, restart = "WindowManager", about = "tiled windows have margins" }
+
+["com.apple.finder"]
+AppleShowAllFiles = { type = "bool", default = false, restart = "Finder", about = "show hidden files" }
+ShowPathbar = { type = "bool", default = false, restart = "Finder", about = "show the path bar" }
+ShowStatusBar = { type = "bool", default = false, restart = "Finder", about = "show the status bar" }
+ShowSidebar = { type = "bool", default = true, restart = "Finder", about = "show the sidebar" }
+FXPreferredViewStyle = { type = "string", default = "icnv", restart = "Finder", about = "default view: icnv icons, Nlsv list, clmv columns, glyv gallery" }
+FXDefaultSearchScope = { type = "string", default = "SCev", restart = "Finder", about = "search in: SCev this Mac, SCcf the current folder, SCsp the last place" }
+NewWindowTarget = { type = "string", default = "PfAF", restart = "Finder", about = "new windows show: PfAF Recents, PfHm home, PfDe Desktop, PfDo Documents, PfLo another folder" }
+NewWindowTargetPath = { type = "string", restart = "Finder", about = "the folder that new windows show" }
+FinderSpawnTab = { type = "bool", default = true, restart = "Finder", about = "open folders in tabs instead of new windows" }
+_FXSortFoldersFirst = { type = "bool", default = false, restart = "Finder", about = "keep folders on top in windows" }
+_FXSortFoldersFirstOnDesktop = { type = "bool", default = false, restart = "Finder", about = "keep folders on top on the desktop" }
+_FXShowPosixPathInTitle = { type = "bool", default = false, restart = "Finder", about = "show the full path in the title bar" }
+FXEnableExtensionChangeWarning = { type = "bool", default = true, restart = "Finder", about = "warn before changing an extension" }
+FXRemoveOldTrashItems = { type = "bool", default = false, restart = "Finder", about = "remove items from the Trash after 30 days" }
+WarnOnEmptyTrash = { type = "bool", default = true, restart = "Finder", about = "warn before emptying the Trash" }
+ShowRecentTags = { type = "bool", default = true, restart = "Finder", about = "show recent tags in the sidebar" }
+ShowHardDrivesOnDesktop = { type = "bool", default = false, restart = "Finder", about = "show hard disks on the desktop" }
+ShowExternalHardDrivesOnDesktop = { type = "bool", default = true, restart = "Finder", about = "show external disks on the desktop" }
+ShowRemovableMediaOnDesktop = { type = "bool", default = true, restart = "Finder", about = "show CDs, DVDs and iPods on the desktop" }
+ShowMountedServersOnDesktop = { type = "bool", default = false, restart = "Finder", about = "show connected servers on the desktop" }
+CreateDesktop = { type = "bool", default = true, restart = "Finder", about = "show icons on the desktop" }
+QuitMenuItem = { type = "bool", default = false, restart = "Finder", about = "Finder has a Quit item in its menu" }
+
+["com.apple.desktopservices"]
+DSDontWriteNetworkStores = { type = "bool", default = false, sign_out = true, about = "no .DS_Store files on network drives" }
+DSDontWriteUSBStores = { type = "bool", default = false, sign_out = true, about = "no .DS_Store files on USB drives" }
+
+["com.apple.screencapture"]
+location = { type = "string", restart = "SystemUIServer", about = "the folder for screenshots. Without it, they go to the desktop" }
+name = { type = "string", restart = "SystemUIServer", about = "how the name of a screenshot starts" }
+type = { type = "string", default = "png", restart = "SystemUIServer", about = "screenshot format: png, jpg, heic, tiff or pdf" }
+disable-shadow = { type = "bool", default = false, restart = "SystemUIServer", about = "no shadow around the screenshot of a window" }
+show-thumbnail = { type = "bool", default = true, restart = "SystemUIServer", about = "show a thumbnail after a screenshot" }
+include-date = { type = "bool", default = true, restart = "SystemUIServer", about = "put the date in the name of a screenshot" }
+
+["com.apple.menuextra.clock"]
+ShowSeconds = { type = "bool", default = false, restart = "ControlCenter", about = "the clock shows seconds" }
+ShowDayOfWeek = { type = "bool", default = true, restart = "ControlCenter", about = "the clock shows the day of the week" }
+ShowDate = { type = "int", default = 0, restart = "ControlCenter", about = "the clock shows the date: 0 when there is room, 1 always, 2 never" }
+IsAnalog = { type = "bool", default = false, restart = "ControlCenter", about = "analog clock" }
+FlashDateSeparators = { type = "bool", default = false, restart = "ControlCenter", about = "flash the clock's separators" }
+
+["currentHost com.apple.controlcenter"]
+BatteryShowPercentage = { type = "bool", default = false, restart = "ControlCenter", about = "battery percentage in the menu bar" }
+
+["com.apple.AppleMultitouchTrackpad"]
+Clicking = { type = "int", default = 0, sign_out = true, about = "tap to click: 1 is on" }
+Dragging = { type = "int", default = 0, sign_out = true, about = "double-tap to drag: 1 is on" }
+DragLock = { type = "int", default = 0, sign_out = true, about = "drag lock: 1 is on" }
+TrackpadThreeFingerDrag = { type = "bool", default = false, sign_out = true, about = "three-finger drag" }
+TrackpadRightClick = { type = "bool", default = true, sign_out = true, about = "secondary click with two fingers" }
+TrackpadCornerSecondaryClick = { type = "int", default = 0, sign_out = true, about = "secondary click in a corner: 0 off, 1 left, 2 right" }
+FirstClickThreshold = { type = "int", default = 1, sign_out = true, about = "click pressure: 0 light, 1 medium, 2 firm" }
+ActuationStrength = { type = "int", default = 1, sign_out = true, about = "sound of a click: 0 is Quiet Click" }
+ForceSuppressed = { type = "bool", default = false, sign_out = true, about = "Force Click is off" }
+
+["com.apple.HIToolbox"]
+AppleFnUsageType = { type = "int", sign_out = true, about = "the Globe key: 0 nothing, 1 input source, 2 emoji, 3 Dictation" }
+
+["currentHost com.apple.screensaver"]
+idleTime = { type = "int", default = 1200, sign_out = true, about = "seconds until the screen saver starts: 0 is never" }
+
+["com.apple.Terminal"]
+"Default Window Settings" = { type = "string", default = "Clear Dark", about = "Terminal's default profile" }
+"Startup Window Settings" = { type = "string", default = "Clear Dark", about = "the profile of Terminal's first window" }
+SecureKeyboardEntry = { type = "bool", default = false, about = "secure keyboard entry in Terminal" }
+
+["com.apple.TextEdit"]
+RichText = { type = "bool", default = true, about = "new documents are rich text" }

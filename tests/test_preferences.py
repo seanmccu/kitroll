@@ -91,3 +91,11 @@ def test_no_value_is_in_the_log_or_an_error(
     told = f"{error.value}{error.value.unlogged}{logged()}"
     assert f"ran defaults import {EDITOR} -: exit 0" in told
     assert old not in told and new not in told
+
+
+@pytest.mark.parametrize("program", ["defaults", "killall"])
+def test_no_test_reaches_the_real_programs(program: str) -> None:
+    """Also not one that forgets the stand-in, or that starts kitroll as a program: see conftest.py."""
+    with pytest.raises(KitrollError) as error:
+        SubprocessRunner().run([program, "-help"])
+    assert error.value.unlogged == f":\nno test may run {program}"

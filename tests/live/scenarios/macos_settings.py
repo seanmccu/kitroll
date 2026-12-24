@@ -1,0 +1,154 @@
+"""kitroll save puts the macOS settings that were changed in the settings repo, and kitroll apply sets them again with
+the types they had, and restarts only the processes that need it.
+
+This changes settings with defaults, as anybody can, and puts them all back. The two rounds need different processes, so
+in each one the others have to stay as they are."""
+
+import json
+import plistlib
+import subprocess
+import time
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from machines import MAC, Results, World
+
+RESTART_SECONDS = 30  # how long macOS may take to start a process again
+ONE_MAC = "currentHost "
+SHOTS = "Kitroll Made Up Screenshots"
+
+
+@dataclass(frozen=True)
+class Round:
+    """Settings that are changed together, by their domain as kitroll calls it."""
+
+    wanted: dict[str, dict[str, object]]
+    restarts: set[str]
+
+
+ROUNDS = (
+    Round(
+        {
+            "com.apple.dock": {"autohide": True, "largesize": 71.5, "orientation": "left"},
+            "com.apple.screencapture": {"location": str(Path.home() / SHOTS)},
+            "NSGlobalDomain": {"KeyRepeat": 12},
+            "currentHost com.apple.screensaver": {"idleTime": 540},
+        },
+        {"Dock", "SystemUIServer"},
+    ),
+    Round(
+        {
+            "com.apple.finder": {"ShowPathbar": True, "FXPreferredViewStyle": "clmv"},
+            "com.apple.menuextra.clock": {"ShowDate": 2},
+            "com.apple.WindowManager": {"EnableTiledWindowMargins": False},
+        },
+        {"Finder", "ControlCenter", "WindowManager"},
+    ),
+)
+PROCESSES = {process for round_ in ROUNDS for process in round_.restarts}
+
+
+def run(world: World, results: Results) -> None:
+    world.values.add(SHOTS)
+    before = {domain: read(domain) for round_ in ROUNDS for domain in round_.wanted}
+    try:
+        for round_ in ROUNDS:
+            for domain, settings in round_.wanted.items():
+                change(domain, settings)
+        world.kitroll("init", world.url, "--name", MAC, "--yes")
+        saved = tomllib.loads(world.saved("settings.toml") or "")
+        wanted = {domain: dict(settings) for round_ in ROUNDS for domain, settings in round_.wanted.items()}
+        wanted["com.apple.screencapture"]["location"] = f"~/{SHOTS}"  # for an account with another name
+        there = {domain: {name: saved.get(domain, {}).get(name) for name in wanted[domain]} for domain in wanted}
+        results.check("a save puts what was changed in settings.toml", same(there, wanted), str(there))
+        for number, round_ in enumerate(ROUNDS, 1):
+            check(world, results, round_, f"round {number}: ")
+    finally:
+        for round_ in ROUNDS:
+            for domain, settings in round_.wanted.items():
+                change(domain, {name: before[domain].get(name) for name in settings})
+        subprocess.run(["killall", *PROCESSES], capture_output=True)
+
+
+def check(world: World, results: Results, round_: Round, which: str) -> None:
+    for domain, settings in round_.wanted.items():
+        change(domain, dict.fromkeys(settings))
+    names = {f"setting {domain} {name}" for domain, settings in round_.wanted.items() for name in settings}
+    status = world.status()
+    gone = {change["name"] for change in status["to_save"]}
+    results.check(f"{which}status sees what was changed back", gone == names, str(gone))
+    results.check(f"{which}status --json has no value", SHOTS not in json.dumps(status))
+
+    others = {domain: untouched(domain, settings) for domain, settings in round_.wanted.items()}
+    running = {process: ids(process) for process in PROCESSES}
+    results.check(f"{which}every process was running", all(running.values()), str(running))
+    world.kitroll("apply", "--yes")
+    now = {domain: {name: read(domain).get(name) for name in settings} for domain, settings in round_.wanted.items()}
+    results.check(f"{which}an apply sets all of them, with their types", same(now, round_.wanted), str(now))
+    lost = [name for domain, kept in others.items() for name in kept if name not in read(domain)]
+    results.check(f"{which}an apply leaves the other settings there", not lost, ", ".join(lost))
+    for process in sorted(round_.restarts):
+        again = restarted(process, running[process])
+        results.check(f"{which}{process} was restarted", again, f"{running[process]}, now {ids(process)}")
+    alone = {process for process in PROCESSES - round_.restarts if ids(process) != running[process]}
+    results.check(f"{which}no other process was restarted", not alone, ", ".join(sorted(alone)))
+    commits, running = world.commits(), {process: ids(process) for process in PROCESSES}
+    world.kitroll("save", "--yes")
+    world.kitroll("apply", "--yes")
+    status = world.status()
+    nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
+    nothing = nothing and running == {process: ids(process) for process in PROCESSES}
+    results.check(f"{which}a second save and apply find nothing to do", nothing, str(status))
+
+
+def same(here: object, wanted: object) -> bool:
+    """Whether they are equal, with the same types: to Python, 1 is also True and 1.0."""
+    return repr(here) == repr(wanted)
+
+
+def untouched(domain: str, settings: dict[str, object]) -> set[str]:
+    return read(domain).keys() - settings.keys()
+
+
+def read(domain: str) -> dict[str, Any]:
+    xml = subprocess.run([*defaults(domain), "export", bare(domain), "-"], capture_output=True, check=True).stdout
+    binary = subprocess.run(
+        ["plutil", "-convert", "binary1", "-o", "-", "-"], input=xml, capture_output=True, check=True
+    ).stdout
+    found: dict[str, Any] = plistlib.loads(binary)
+    return found
+
+
+def change(domain: str, settings: dict[str, Any]) -> None:
+    """Set these, or take away what is None."""
+    for name, value in settings.items():
+        if value is None:
+            subprocess.run([*defaults(domain), "delete", bare(domain), name], capture_output=True)
+            continue
+        kind = {bool: "-bool", int: "-int", float: "-float", str: "-string"}[type(value)]
+        text = str(value).lower() if isinstance(value, bool) else str(value)
+        subprocess.run([*defaults(domain), "write", bare(domain), name, kind, text], check=True)
+
+
+def defaults(domain: str) -> list[str]:
+    return ["defaults", "-currentHost"] if domain.startswith(ONE_MAC) else ["defaults"]
+
+
+def bare(domain: str) -> str:
+    return domain.removeprefix(ONE_MAC)
+
+
+def ids(process: str) -> set[str]:
+    return set(subprocess.run(["pgrep", "-x", process], capture_output=True, text=True).stdout.split())
+
+
+def restarted(process: str, before: set[str]) -> bool:
+    """Whether it runs again, as another process. It waits for that."""
+    end = time.monotonic() + RESTART_SECONDS
+    while not (now := ids(process)) or now & before:
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.5)
+    return True

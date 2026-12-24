@@ -551,6 +551,94 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
     assert json.loads(new.home.waiting.read_text()) == {}
 
 
+# macOS settings
+
+
+def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_are_only_on_the_screen(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    shots = f"{saved.user}/made-up-shots"
+    saved.defaults.set("com.apple.dock", {"autohide": True, "tilesize": 45.25, "orientation": "left"})
+    saved.defaults.set("com.apple.screencapture", {"location": shots})
+    saved.defaults.set("NSGlobalDomain", {"KeyRepeat": 2, "InitialKeyRepeat": 15})
+    assert saved.run("save", "--yes") == 0
+    assert capsys.readouterr().out == (
+        "==> To save\n"
+        "    setting NSGlobalDomain InitialKeyRepeat: new: 15\n"
+        "    setting NSGlobalDomain KeyRepeat: new: 2\n"
+        "    setting com.apple.dock autohide: new: on\n"
+        "    setting com.apple.dock orientation: new: left\n"
+        "    setting com.apple.dock tilesize: new: 45.25\n"
+        "    setting com.apple.screencapture location: new: ~/made-up-shots\n"
+        "==> Saved desktop: 6 settings\n"
+    )
+
+    new = take_over(github, "new")
+    new.defaults.set("com.apple.dock", {"orientation": "right", "magnification": True})
+    new.defaults.set("NSGlobalDomain", {"KeyRepeat": 2})
+    new.defaults.protect("com.apple.screencapture", sandboxed=False)
+    assert new.run("apply", "--yes") == 1
+    (backup,) = new.home.backup.iterdir()
+    out = capsys.readouterr().out
+    assert out.startswith(
+        "==> To apply\n"
+        "    file .zprofile: new\n"
+        "    setting NSGlobalDomain InitialKeyRepeat: new: 15\n"
+        "    setting com.apple.dock autohide: new: on\n"
+        "    setting com.apple.dock orientation: right -> left\n"
+        "    setting com.apple.dock tilesize: new: 45.25\n"
+        "    setting com.apple.screencapture location: new: ~/made-up-shots\n"
+        "==> Only on this Mac, and not saved\n"
+        "    setting com.apple.dock magnification\n"
+        f"==> What this replaces is in {backup}\n"
+    )
+    assert "    FAIL setting com.apple.screencapture location: macOS doesn't let kitroll read" in out
+    # Once, at the end, and only for what was set now
+    assert out.endswith(
+        "==> Sign out and in again, for these to take effect\n    setting NSGlobalDomain InitialKeyRepeat\n"
+    )
+    assert 'orientation = "right"' in (backup / "settings.toml").read_text()
+    assert new.defaults.here("com.apple.dock") == {
+        "autohide": True,
+        "tilesize": 45.25,
+        "orientation": "left",
+        "magnification": True,
+    }
+    assert new.defaults.restarted == ["Dock"]
+
+    # What failed waits, with the reason, and a save leaves it in the repo
+    assert new.run("save", "--yes") == 0 and new.run("status", "--json") == 0
+    printed = capsys.readouterr().out
+    assert "location = " in github.files("desktop")["settings.toml"]
+    seen = json.loads(printed[printed.index("{") :])
+    assert [item["name"] for item in seen["waiting"]] == ["setting com.apple.screencapture location"]
+    assert "setting com.apple.screencapture" in [item["name"] for item in seen["not_saved"]]
+    assert "Full Disk Access" in seen["waiting"][0]["why"] and seen["to_save"] == []
+    new.defaults.unprotect("com.apple.screencapture")
+    assert new.run("apply", "--yes") == 0
+    assert new.defaults.here("com.apple.screencapture") == {"location": f"{new.user}/made-up-shots"}
+    assert new.defaults.restarted == ["Dock", "SystemUIServer"] and "Sign out" not in capsys.readouterr().out
+    assert new.run("apply") == 0 and new.run("save") == 0
+    assert capsys.readouterr().out == "==> Nothing to apply\n==> Nothing to save\n"
+
+    hidden = new.log() + saved.log() + json.dumps(seen) + github.git("log", "--format=%B", "main")
+    assert "    setting com.apple.dock orientation: ***\n" in hidden
+    assert not any(value in hidden for value in ("made-up-shots", "right -> left", "new: on", "45.25", "new: 15"))
+
+
+def test_a_whole_domain_or_one_setting_can_be_left_out(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    saved.defaults.set("com.apple.dock", {"autohide": True, "tilesize": 45})
+    saved.defaults.set("com.apple.finder", {"ShowPathbar": True, "ShowStatusBar": True})
+    assert saved.run("save", "--yes") == 0
+    saved.keep(".zprofile", skip=["setting com.apple.dock tilesize", "setting com.apple.finder"])
+    capsys.readouterr()
+    assert saved.run("save", "--yes") == 0
+    assert "    setting com.apple.finder ShowPathbar: under skip\n" in capsys.readouterr().out
+    assert github.files("desktop")["settings.toml"] == (
+        '["com.apple.dock"]\nautohide = true  # hide the Dock automatically\n'
+    )
+
+
 # settings that need an administrator
 
 
