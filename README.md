@@ -42,9 +42,14 @@ It asks what this Mac is called, and makes a folder for it in the repo. List the
 | `kitroll status` | shows what differs, what waits for an apply and what isn't saved |
 | `kitroll save` | saves what changed on this Mac to the repo |
 | `kitroll apply` | changes this Mac to what the repo has |
+| `kitroll join` | adds another Mac to the repo, or sets up one again that is in it |
+| `kitroll compare` | shows what differs from another Mac in the repo, and takes over what you choose |
 
 `save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
+
+**A second Mac** starts with `kitroll join` and the same URL, as a copy of the first one or as it is now.
+[docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
 
 **Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
 apps that are there as they are.
@@ -73,6 +78,7 @@ differs, `kitroll apply` says what to do.
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
+| [several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) | how to use kitroll with several Macs, with an example |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |
 | [CHANGELOG.md](https://github.com/seanmccu/kitroll/blob/main/CHANGELOG.md) | what changed in each release |
 | [CONTRIBUTING.md](https://github.com/seanmccu/kitroll/blob/main/CONTRIBUTING.md) | how to work on kitroll |
