@@ -8,7 +8,7 @@ import apples
 import defaults
 import pytest
 from accounts import Account, apply, save, to_do
-from apples import APPS, COMMAND, CONTROL, FN, new_dock, new_profiles, new_shortcuts, shortcut, tile
+from apples import APPS, COMMAND, CONTROL, FN, new_dock, new_folders, new_profiles, new_shortcuts, shortcut, tile
 
 from kitroll import nested, preferences
 from kitroll.compare import compare, gaps
@@ -24,6 +24,8 @@ DOCK, KEYS, TERMINAL, FINDER, GLOBAL = (
     "NSGlobalDomain",
 )
 DEFAULT = "Default Window Settings"
+SOURCES = "com.apple.HIToolbox"
+EMOJI = {"Bundle ID": "com.apple.CharacterPaletteIM", "InputSourceKind": "Non Keyboard Input Method"}
 
 
 @pytest.fixture
@@ -35,13 +37,14 @@ def mac(tmp_path: Path) -> Account:
 
 
 def renew(mac: Account) -> None:
-    mac.set(DOCK, {"persistent-apps": new_dock(), "persistent-others": [{"GUID": 53}], "recent-apps": []})
+    mac.set(DOCK, {"persistent-apps": new_dock(), "persistent-others": new_folders(mac.home), "recent-apps": []})
     mac.set(KEYS, {"AppleSymbolicHotKeys": new_shortcuts()})
     mac.set(
         TERMINAL, {"Window Settings": new_profiles(), DEFAULT: "Clear Dark", "Startup Window Settings": "Clear Dark"}
     )
     mac.set(FINDER, {"DesktopViewSettings": {"IconViewSettings": {"iconSize": 64, "gridOffsetX": 0.0}}})
     mac.set(GLOBAL, {})
+    mac.set(SOURCES, {"AppleEnabledInputSources": [EMOJI]})
 
 
 @pytest.fixture
@@ -96,13 +99,13 @@ def test_the_docks_apps_are_a_list_of_paths(mac: Account, folder: Path) -> None:
     assert [result.problem for result in results.values()] == [None]
     now = mac.here(DOCK)
     assert dock(mac) == ["Apps", "small-spacer-tile", "Safari", "Photos", "App Store", "System Settings", "My App #1"]
-    assert now["persistent-others"] == [{"GUID": 53}] and mac.restarted == ["Dock"]
+    assert now["persistent-others"] == new_folders(mac.home) and mac.restarted == ["Dock"]
     for there in now["persistent-apps"]:
         owner = there["tile-data"].get("bundle-identifier")
         assert owner is None or there["tile-data"] == before[owner]["tile-data"]
     # No two have the same number, also not one of the folders
     numbers = [there["GUID"] for there in now["persistent-apps"]]
-    assert len({*numbers, 53}) == len(numbers) + 1
+    assert len({*numbers, now["persistent-others"][0]["GUID"]}) == len(numbers) + 1
     assert to_do(mac, folder) == [] and save(mac, folder) == {}
     list(MacosSettings(mac).apply([]))
     assert mac.restarted == ["Dock"]
@@ -200,7 +203,7 @@ def test_an_applied_dock_never_looks_like_one_that_nobody_changed(mac: Account, 
     apps = ", ".join(f'"{app}"' for app in APPS if "Keynote" not in app)
     (folder / "settings.toml").write_text(f'["com.apple.dock"]\npersistent-apps = [{apps}]\n')
     # A folder with a number that isn't in the way of the new ones
-    mac.set(DOCK, {"persistent-apps": new_dock(), "persistent-others": [{"GUID": 9000}]})
+    mac.set(DOCK, {"persistent-apps": new_dock(), "persistent-others": [apples.folder(mac.home / "Downloads", 9000)]})
     assert len(to_do(mac, folder)) == 1
     apply(mac, folder)
     assert to_do(mac, folder) == [] and names(mac) == ["setting com.apple.dock persistent-apps"]
@@ -226,6 +229,51 @@ def test_a_tile_that_makes_no_sense_waits_and_is_named(odd: object, mac: Account
     assert "persistent-apps" in (folder / "settings.toml").read_text()
     # An apply sets it right
     assert apply(mac, folder)[name].problem is None and dock(mac) == ["Apps", "Safari"]
+
+
+# The Dock's right side
+
+
+def test_the_folders_in_the_dock_are_a_list_of_paths(mac: Account, folder: Path) -> None:
+    (mac.home / "Code").mkdir()
+    (mac.home / "Notes.txt").touch()
+    downloads = apples.folder(mac.home / "Downloads", 3006, showas=2)
+    mine = [downloads, apples.folder(mac.home / "Code", 77), tile(str(mac.home / "Notes.txt"), 78)]
+    mac.set(DOCK, {"persistent-apps": new_dock(), "persistent-others": mine})
+    save(mac, folder)
+    assert (folder / "settings.toml").read_text() == (
+        '["com.apple.dock"]\n'
+        'persistent-others = ["~/Downloads", "~/Code", "~/Notes.txt"]'
+        "  # the folders and files on the Dock's right side\n"
+    )
+    renew(mac)
+    # How a folder shows stays as this Mac has it
+    here = [apples.folder(mac.home / "Downloads", 3006, showas=3)]
+    mac.set(DOCK, {"persistent-apps": new_dock(), "persistent-others": here})
+    results = apply(mac, folder)
+    now = mac.here(DOCK)
+    assert [result.problem for result in results.values()] == [None] and mac.restarted == ["Dock"]
+    assert [there["tile-type"] for there in now["persistent-others"]] == ["directory-tile"] * 2 + ["file-tile"]
+    assert now["persistent-others"][0]["tile-data"] == here[0]["tile-data"] and now["persistent-apps"] == new_dock()
+    numbers = [there["GUID"] for name in ("persistent-apps", "persistent-others") for there in now[name]]
+    assert len(set(numbers)) == len(numbers)
+    assert to_do(mac, folder) == [] and save(mac, folder) == {}
+
+
+def test_a_folder_that_isnt_there_waits(mac: Account, folder: Path) -> None:
+    (folder / "settings.toml").write_text('["com.apple.dock"]\npersistent-others = ["~/Code", "~/Downloads"]\n')
+    ((name, result),) = apply(mac, folder).items()
+    assert name == "setting com.apple.dock persistent-others" and result.problem
+    assert "some of the folders aren't on this Mac" in str(result.problem) and "Make them" in str(result.problem)
+
+
+@pytest.mark.parametrize(
+    ("here", "is_chosen"), [(["Downloads"], False), (["Documents"], True), (["Downloads", "Code"], True), ([], True)]
+)
+def test_a_new_mac_has_downloads_in_the_dock(here: list[str], is_chosen: bool, mac: Account) -> None:
+    folders = [apples.folder(mac.home / name, number) for number, name in enumerate(here)]
+    mac.set(DOCK, {"persistent-others": folders})
+    assert names(mac) == ["setting com.apple.dock persistent-others"] * is_chosen
 
 
 # Keyboard shortcuts
@@ -338,6 +386,66 @@ def test_a_file_goes_with_the_last_thing_in_it(mac: Account, folder: Path) -> No
     save(mac, folder)
     assert [path.name for path in folder.rglob("*.plist")] == ["NSUserKeyEquivalents.plist"]
     assert data(folder, "NSGlobalDomain/NSUserKeyEquivalents.plist") == {"Zoom": "@z"}
+
+
+# Input sources and modifier keys
+
+
+def keyboard(name: str, number: int) -> dict[str, Any]:
+    return {"InputSourceKind": "Keyboard Layout", "KeyboardLayout ID": number, "KeyboardLayout Name": name}
+
+
+def test_input_sources_go_to_a_mac_with_some_of_its_own(mac: Account, folder: Path) -> None:
+    method = "com.apple.inputmethod.Kotoeri.RomajiTyping"
+    kotoeri = {"Bundle ID": method, "InputSourceKind": "Keyboard Input Method"}
+    japanese = {"Bundle ID": method, "Input Mode": "com.apple.inputmethod.Japanese", "InputSourceKind": "Input Mode"}
+    mac.set(SOURCES, {"AppleEnabledInputSources": [keyboard("German", 3), EMOJI, kotoeri, japanese]})
+    group = "setting com.apple.HIToolbox AppleEnabledInputSources"
+    assert names(mac) == [f"{group} German", f"{group} {method}", f"{group} com.apple.inputmethod.Japanese"]
+    save(mac, folder)
+    saved = data(folder, "com.apple.HIToolbox/AppleEnabledInputSources.plist")
+    assert saved == {"German": keyboard("German", 3), method: kotoeri, japanese["Input Mode"]: japanese}
+    # An older one of the same name is replaced, and what else is there stays
+    mac.set(SOURCES, {"AppleEnabledInputSources": [keyboard("U.S.", 0), keyboard("German", 99), EMOJI], "other": 1})
+    apply(mac, folder)
+    now = mac.here(SOURCES)
+    assert now["AppleEnabledInputSources"][:3] == [keyboard("U.S.", 0), keyboard("German", 3), EMOJI]
+    assert all(source in now["AppleEnabledInputSources"][3:] for source in (kotoeri, japanese)) and now["other"] == 1
+    assert len(now["AppleEnabledInputSources"]) == 5 and to_do(mac, folder) == []
+    # Also where macOS has no list yet, or one with something odd in it
+    mac.set(SOURCES, {"AppleEnabledInputSources": ["odd"]})
+    apply(mac, folder)
+    assert len(mac.here(SOURCES)["AppleEnabledInputSources"]) == 4
+    mac.set(SOURCES, {})
+    apply(mac, folder)
+    assert to_do(mac, folder) == [] and len(mac.here(SOURCES)["AppleEnabledInputSources"]) == 3
+
+
+CAPS_LOCK, COMMAND_KEY, CONTROL_KEY = 30064771129, 30064771299, 30064771300
+
+
+def pair(key: int, does: int) -> dict[str, int]:
+    return {"HIDKeyboardModifierMappingSrc": key, "HIDKeyboardModifierMappingDst": does}
+
+
+def test_modifier_keys_are_saved_for_each_keyboard(mac: Account, folder: Path) -> None:
+    first, second = (f"com.apple.keyboard.modifiermapping.{numbers}" for numbers in ("1133-50475-0", "1452-641-0"))
+    domain, group = "currentHost NSGlobalDomain", "setting currentHost NSGlobalDomain"
+    here = {
+        first: [pair(CAPS_LOCK, CONTROL_KEY), pair(COMMAND_KEY, COMMAND_KEY)],  # the second does what it says
+        second: [pair(CAPS_LOCK, COMMAND_KEY)],
+        "com.apple.keyboard.other": 1,
+    }
+    mac.set(GLOBAL, here, this_mac_only=True)
+    assert names(mac) == [f"{group} {first} {CAPS_LOCK}", f"{group} {second} {CAPS_LOCK}"]
+    save(mac, folder)
+    assert data(folder, f"{domain}/{first}.plist") == {str(CAPS_LOCK): pair(CAPS_LOCK, CONTROL_KEY)}
+    mac.set(GLOBAL, {first: [pair(COMMAND_KEY, CONTROL_KEY)]}, this_mac_only=True)
+    results = apply(mac, folder)
+    assert all(result.sign_out and not result.problem for result in results.values()) and len(results) == 2
+    now = mac.here(GLOBAL, this_mac_only=True)
+    assert now[first] == [pair(COMMAND_KEY, CONTROL_KEY), pair(CAPS_LOCK, CONTROL_KEY)]
+    assert now[second] == [pair(CAPS_LOCK, COMMAND_KEY)] and to_do(mac, folder) == []
 
 
 # Terminal's profiles
@@ -500,6 +608,10 @@ def test_without_apples_files_nothing_is_saved(
         (GLOBAL, "NSUserKeyEquivalents", "Zoom"),
         (TERMINAL, "Window Settings", {"Mine": "x"}),
         (DOCK, "persistent-apps", "x"),
+        (DOCK, "persistent-others", [{"tile-type": "url-tile", "tile-data": {}}]),
+        (SOURCES, "AppleEnabledInputSources", ["x"]),
+        (SOURCES, "AppleEnabledInputSources", [{"InputSourceKind": "Keyboard Layout"}]),
+        (GLOBAL, "AppleLanguages", [1]),
     ],
 )
 def test_a_value_that_makes_no_sense_is_named(domain: str, name: str, value: object, mac: Account) -> None:

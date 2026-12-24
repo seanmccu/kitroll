@@ -119,6 +119,10 @@ def test_the_names_that_skip_takes(mac: Account) -> None:
         ("com.apple.sharingd", "DiscoverableMode", "Off", "Off"),
         # Chosen while the Mac was set up
         (GLOBAL, "AppleLocale", "en_US", "en_US"),
+        (GLOBAL, "AppleLanguages", ["en-US", "de-DE"], ["en-US", "de-DE"]),
+        # macOS makes this one, with nothing in it
+        ("com.apple.Spotlight", "DisabledUTTypes", [], None),
+        ("com.apple.Spotlight", "DisabledUTTypes", ["public.movie"], ["public.movie"]),
     ],
 )
 def test_a_value_counts_and_not_its_type(domain: str, name: str, here: object, saved: object, mac: Account) -> None:
@@ -321,8 +325,8 @@ def test_a_file_that_was_changed_by_hand_is_an_error(text: str, error: str, mac:
 def test_the_list_is_right_by_its_own_rules() -> None:
     settings = [(f"{domain} {name}", setting) for domain, names in known().items() for name, setting in names.items()]
     for name, setting in settings:
-        if setting.type in (list, dict):
-            assert setting.defaults in ((), ("Apple's own",)) and setting.kind in KINDS, name
+        if setting.kind in KINDS:
+            assert setting.defaults in ((), ("Apple's own",)), name
         else:
             assert all(type(default) is setting.type for default in setting.defaults), name
         assert not (setting.restart and setting.sign_out), name
@@ -348,7 +352,9 @@ def test_a_gesture_is_on_the_list_in_every_place_that_system_settings_writes() -
     }
     taps = {"Clicking", "Dragging", "DragLock"}
     names = {third.get(name, name[8].lower() + name[9:]) for name in wireless.keys() - taps}
-    there = {name for name in known()["currentHost NSGlobalDomain"] if name.startswith("com.apple.")}
+    there = {
+        name for name in known()["currentHost NSGlobalDomain"] if re.match(r"com\.apple\.(trackpad|mouse)\.", name)
+    }
     assert there == {f"com.apple.trackpad.{name}" for name in names} | {"com.apple.mouse.tapBehavior"}
 
 

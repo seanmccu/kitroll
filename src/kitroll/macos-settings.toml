@@ -3,14 +3,17 @@
 #
 # A table is a domain, as the program defaults calls it. With "currentHost" in front, it has what macOS keeps for one Mac
 # only (defaults -currentHost). A / in the name of a setting goes into a dictionary: "A/B" is B in the dictionary A, of
-# which the rest stays as it is. Each setting has:
+# which the rest stays as it is. A * stands for whatever macOS has there, such as the numbers of a keyboard. Each setting
+# has:
 #
 #   type      bool, int, float or string: the one that macOS writes. path for a string that says where a file or folder
-#             is: only there, ~ is saved in place of the home folder. Or, for one that holds several things, what they
-#             are: apps, shortcuts, menu items or profiles. nested.py tells which of them somebody chose
+#             is: only there, ~ is saved in place of the home folder. list for a list of texts, which is saved as a whole.
+#             Or, for one that holds several things, what they are: apps, folders, shortcuts, menu items, profiles, input
+#             sources or modifier keys. nested.py tells which of them somebody chose
 #   default   what it is if nobody chose a value, which isn't saved: the value, or a list if macOS has more than one, such
-#             as an old and a new default. [] if macOS leaves it unset until somebody chooses a value, so each one is
-#             saved. "Apple's own" if macOS starts with several things, which nested.py finds in Apple's files
+#             as an old and a new default. The default of a list is a list in this one: [[]] if it starts empty. [] if
+#             macOS leaves it unset until somebody chooses a value, so each one is saved. "Apple's own" if macOS starts
+#             with several things, which nested.py finds in Apple's files
 #   restart   the process that has to start again before the setting takes effect. Only one that macOS starts again by
 #             itself and that holds nobody's work: never an app, such as Terminal
 #   sign_out  true if it takes effect only after signing out. With neither, an app has it once it is opened again
@@ -83,6 +86,21 @@ AppleTemperatureUnit = { type = "string", default = [], about = "temperature: Ce
 AppleCollationOrder = { type = "string", default = [], about = "sort order of lists" }
 AppleLocale = { type = "string", default = [], sign_out = true, about = "region" }
 TISRomanSwitchState = { type = "int", default = [], sign_out = true, about = "Caps Lock switches to and from the last Latin input source: 0 off, 1 on" }
+AppleLanguages = { type = "list", default = [], sign_out = true, about = "preferred languages, the first one first" }
+"AppleFirstWeekday/gregorian" = { type = "int", default = [], about = "first day of the week: 1 Sunday, 2 Monday" }
+"AppleICUDateFormatStrings/1" = { type = "string", default = [], about = "short date format, such as y-MM-dd" }
+"AppleICUDateFormatStrings/2" = { type = "string", default = [], about = "medium date format" }
+"AppleICUDateFormatStrings/3" = { type = "string", default = [], about = "long date format" }
+"AppleICUDateFormatStrings/4" = { type = "string", default = [], about = "full date format" }
+"AppleICUNumberSymbols/0" = { type = "string", default = [], about = "number format: decimal separator" }
+"AppleICUNumberSymbols/1" = { type = "string", default = [], about = "number format: grouping separator" }
+"AppleICUNumberSymbols/10" = { type = "string", default = [], about = "number format: decimal separator of an amount of money" }
+"AppleICUNumberSymbols/17" = { type = "string", default = [], about = "number format: grouping separator of an amount of money" }
+NSUserQuotesArray = { type = "list", default = [], about = "smart quotes: how double and single ones start and end" }
+
+["com.apple.HIToolbox"]
+AppleEnabledInputSources = { type = "input sources", default = [], sign_out = true, about = "input sources, by their names" }
+"AppleGlobalTextInputProperties/TextInputGlobalPropertyPerContextInput" = { type = "bool", default = false, sign_out = true, about = "switch to a document's input source automatically" }
 
 ["com.apple.symbolichotkeys"]
 AppleSymbolicHotKeys = { type = "shortcuts", default = "Apple's own", sign_out = true, about = "macOS's keyboard shortcuts, by Apple's number for each" }
@@ -120,6 +138,7 @@ wvous-tl-modifier = { type = "int", default = 0, restart = "Dock", about = "keys
 wvous-tr-modifier = { type = "int", default = 0, restart = "Dock", about = "keys held for the hot corner, top right: 0 is none" }
 wvous-bl-modifier = { type = "int", default = 0, restart = "Dock", about = "keys held for the hot corner, bottom left: 0 is none" }
 wvous-br-modifier = { type = "int", default = 0, restart = "Dock", about = "keys held for the hot corner, bottom right: 0 is none" }
+persistent-others = { type = "folders", default = "Apple's own", restart = "Dock", about = "the folders and files on the Dock's right side" }
 
 ["com.apple.spaces"]
 spans-displays = { type = "bool", default = false, sign_out = true, about = "one Space spans all displays" }
@@ -301,6 +320,7 @@ TrackpadScroll = { type = "bool", default = true, sign_out = true, about = "use 
 "com.apple.trackpad.momentumScroll" = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
 "com.apple.trackpad.scrollBehavior" = { type = "int", default = 2, sign_out = true, about = "use the trackpad for scrolling: 0 off, 2 on" }
 AppleFontSmoothing = { type = "int", default = [], sign_out = true, about = "font smoothing: 0 off, 1 light, 2 medium, 3 strong" }
+"com.apple.keyboard.modifiermapping.*" = { type = "modifier keys", default = [], sign_out = true, about = "modifier keys that do what another one does, by Apple's number for each" }
 
 # A Magic Mouse has two places, and System Settings writes both: with a cable, and wireless in the next table
 ["com.apple.AppleMultitouchMouse"]
@@ -407,6 +427,11 @@ liveSpeechEnabled = { type = "bool", default = false, sign_out = true, about = "
 "cursorFill/green" = { type = "float", default = [], sign_out = true, about = "pointer fill color: green, from 0 to 1" }
 "cursorFill/blue" = { type = "float", default = [], sign_out = true, about = "pointer fill color: blue, from 0 to 1" }
 "cursorFill/alpha" = { type = "float", default = [], sign_out = true, about = "pointer fill color: alpha, from 0 to 1" }
+
+["com.apple.Spotlight"]
+# Against its name, it has what is off: Spotlight shows what isn't in it
+EnabledPreferenceRules = { type = "list", default = [[]], sign_out = true, about = "results from apps and the system that Spotlight hides" }
+DisabledUTTypes = { type = "list", default = [[]], sign_out = true, about = "kinds of files that Spotlight hides" }
 
 ["com.apple.TextEdit"]
 RichText = { type = "bool", default = true, about = "new documents are rich text" }

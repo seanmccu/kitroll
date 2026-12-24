@@ -14,7 +14,8 @@ each one on it that was changed on this Mac. macOS doesn't note who set a value,
 - **It has "Apple's own",** which is for a setting that holds several things, such as Terminal's profiles. macOS puts
   things in it by itself, and [what isn't from Apple](#settings-that-hold-several-things) is saved.
 
-What you chose while setting up the Mac counts as well. So the region is saved on every Mac.
+What you chose while setting up the Mac counts as well. So the languages, the region and the input sources are saved on
+every Mac.
 
 If you choose the value that is a default, kitroll can't tell that from a Mac that nobody changed, and doesn't save it.
 What macOS may set by itself in a way that looks like your choice is [not on the list](#left-off-the-list).
@@ -38,9 +39,10 @@ They are in `settings.toml` and `data/`, in this Mac's folder in the
 
 ## Settings that hold several things
 
-Keyboard shortcuts and Terminal's profiles are saved one by one, each with a name of its own, such as
-`setting com.apple.Terminal Window Settings My Profile`. An apply adds them to what the Mac has, or replaces the one
-with the same name. The others that are there stay. The Dock's apps are one setting, since their order counts.
+Keyboard shortcuts, input sources, modifier keys and Terminal's profiles are saved one by one, each with a name of its
+own, such as `setting com.apple.Terminal Window Settings My Profile`. An apply adds them to what the Mac has, or
+replaces the one with the same name. The others that are there stay. The Dock's apps are one setting, since their order
+counts, and so are the folders on its right side. A list of texts, such as your languages, is one setting too.
 
 What macOS starts with is in Apple's own files on each Mac, and kitroll compares with those. If a new macOS has them
 elsewhere or in another form, kitroll saves nothing of that setting. `kitroll status` names it then, and what is saved
@@ -54,8 +56,14 @@ already stays.
 - **A space between apps** is saved with the name that the Dock has for it, such as `small-spacer-tile`.
 - **An app that isn't installed is left out,** since the Dock would show a question mark. The apply names it, and the
   setting waits. Install the app and apply again, and it goes in its place. Until then, a save doesn't change the list.
-- **The right side of the Dock isn't saved yet,** where the folders are. It comes with
-  [#6](https://github.com/seanmccu/kitroll/issues/6).
+
+### The Dock's right side
+
+- **The folders and files there are saved in their order,** unless it has only Downloads, as on a new Mac.
+- **How a folder shows isn't saved,** such as as a fan or a grid, and sorted by what. One that the Mac has already keeps
+  that, and a new one starts as the Dock shows a new folder.
+- **A folder that isn't on the Mac is left out,** and the setting waits, as with an app. Make the folder and apply again.
+- **A link to a web page can't be saved.** With one there, `kitroll status` names the setting, and none of it is saved.
 
 ### Keyboard shortcuts
 
@@ -66,6 +74,16 @@ already stays.
 - **Those for a menu item in all apps** (App Shortcuts > All Applications) are saved as you made them, since macOS has
   none. The name has the title of the item, with `->` between menus. Those for one app come with
   [#15](https://github.com/seanmccu/kitroll/issues/15).
+
+### Input sources and modifier keys
+
+- **Every keyboard and input method that is on is saved,** by the name that macOS has for it, such as `German`. What
+  macOS adds by itself, such as the one for emoji, isn't.
+- **An apply adds input sources and takes none away.** So the order can differ, and a Mac that was set up with another
+  keyboard has both.
+- **Modifier keys are saved for each keyboard,** such as Caps Lock as Control. macOS tells keyboards apart by the
+  numbers of their maker and model, so another Mac has them once the same model is connected. A key has Apple's number:
+  30064771129 is Caps Lock.
 
 ### Terminal's profiles
 
@@ -226,6 +244,24 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 | `AppleCollationOrder` | sort order of lists | not set | when an app is opened again |
 | `AppleLocale` | region | not set | after signing out |
 | `TISRomanSwitchState` | Caps Lock switches to and from the last Latin input source: 0 off, 1 on | not set | after signing out |
+| `AppleLanguages` | preferred languages, the first one first | not set | after signing out |
+| `AppleFirstWeekday/gregorian` | first day of the week: 1 Sunday, 2 Monday | not set | when an app is opened again |
+| `AppleICUDateFormatStrings/1` | short date format, such as y-MM-dd | not set | when an app is opened again |
+| `AppleICUDateFormatStrings/2` | medium date format | not set | when an app is opened again |
+| `AppleICUDateFormatStrings/3` | long date format | not set | when an app is opened again |
+| `AppleICUDateFormatStrings/4` | full date format | not set | when an app is opened again |
+| `AppleICUNumberSymbols/0` | number format: decimal separator | not set | when an app is opened again |
+| `AppleICUNumberSymbols/1` | number format: grouping separator | not set | when an app is opened again |
+| `AppleICUNumberSymbols/10` | number format: decimal separator of an amount of money | not set | when an app is opened again |
+| `AppleICUNumberSymbols/17` | number format: grouping separator of an amount of money | not set | when an app is opened again |
+| `NSUserQuotesArray` | smart quotes: how double and single ones start and end | not set | when an app is opened again |
+
+### `com.apple.HIToolbox`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `AppleEnabledInputSources` | input sources, by their names | not set | after signing out |
+| `AppleGlobalTextInputProperties/TextInputGlobalPropertyPerContextInput` | switch to a document's input source automatically | `false` | after signing out |
 
 ### `com.apple.symbolichotkeys`
 
@@ -271,6 +307,7 @@ is saved there.
 | `wvous-tr-modifier` | keys held for the hot corner, top right: 0 is none | `0` | Dock restarts |
 | `wvous-bl-modifier` | keys held for the hot corner, bottom left: 0 is none | `0` | Dock restarts |
 | `wvous-br-modifier` | keys held for the hot corner, bottom right: 0 is none | `0` | Dock restarts |
+| `persistent-others` | the folders and files on the Dock's right side | Apple's own | Dock restarts |
 
 ### `com.apple.spaces`
 
@@ -501,6 +538,7 @@ The same gestures once more. System Settings shows what is here.
 | `com.apple.trackpad.momentumScroll` | scrolling with inertia | `true` | after signing out |
 | `com.apple.trackpad.scrollBehavior` | use the trackpad for scrolling: 0 off, 2 on | `2` | after signing out |
 | `AppleFontSmoothing` | font smoothing: 0 off, 1 light, 2 medium, 3 strong | not set | after signing out |
+| `com.apple.keyboard.modifiermapping.*` | modifier keys that do what another one does, by Apple's number for each | not set | after signing out |
 
 ### `com.apple.AppleMultitouchMouse`
 
@@ -656,6 +694,13 @@ Accessibility. To apply these, the app that kitroll runs in needs Full Disk Acce
 | `cursorFill/green` | pointer fill color: green, from 0 to 1 | not set | after signing out |
 | `cursorFill/blue` | pointer fill color: blue, from 0 to 1 | not set | after signing out |
 | `cursorFill/alpha` | pointer fill color: alpha, from 0 to 1 | not set | after signing out |
+
+### `com.apple.Spotlight`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `EnabledPreferenceRules` | results from apps and the system that Spotlight hides | `[]` | after signing out |
+| `DisabledUTTypes` | kinds of files that Spotlight hides | `[]` | after signing out |
 
 ### `com.apple.TextEdit`
 

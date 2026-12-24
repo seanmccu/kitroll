@@ -170,9 +170,10 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
   Mac changed. It lists it, as for every item that only this Mac has.
 - **A value counts and not its type.** macOS takes 1, 1.0, true and the text YES for each other, and different programs
   write different ones. What is saved has the type that the list says.
-- **Each shortcut and each profile is an item of its own.** macOS only replaces such a setting as a whole. With one item
-  for all of it, a Mac with one more of its own would differ forever, or lose it. So an apply puts the items in what the
-  Mac has. The Dock's apps are one item, since their order counts.
+- **Each shortcut, input source, modifier key and profile is an item of its own.** macOS only replaces such a setting as
+  a whole. With one item for all of it, a Mac with one more of its own would differ forever, or lose it. So an apply
+  puts the items in what the Mac has. The Dock's apps are one item, since their order counts, and so are its folders and
+  every list of texts.
 - **What Apple starts with comes from Apple's files on the same Mac,** and not from a copy in kitroll, which would be
   wrong with the next macOS (`nested.py`). If the files aren't as kitroll knows them, the setting waits.
 - **An applied Dock never looks untouched.** An untouched one is told by its numbers, which follow each other. So
