@@ -22,6 +22,7 @@ class Shelf:
         self.stops_with: BaseException | None = None  # by what. Without it, the rest is just never mentioned
         self.asked: list[list[str]] = []
         self.unsaved: dict[str, str] = {}
+        self.unsure: dict[str, str] = {}  # what this Mac can't tell whether it has, and why
 
     def _item(self, name: str, value: str) -> Item:
         words = name.split()
@@ -56,3 +57,6 @@ class Shelf:
 
     def gaps(self) -> dict[str, str]:
         return self.unsaved
+
+    def why_unsure(self, item: Item) -> str | None:
+        return self.unsure.get(item.name)

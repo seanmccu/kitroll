@@ -2,6 +2,7 @@
 
 import re
 import threading
+import time
 
 import pytest
 from terminal import Terminal
@@ -77,6 +78,19 @@ def test_a_shorter_step_covers_a_longer_one_and_nothing_stays(at_once: None) -> 
         assert re.fullmatch(r"kitroll: saving\.\.\. \d+s", terminal.screen())
     assert terminal.steps() == ["pulling the settings repo", "saving"]
     assert terminal.screen() == ""
+
+
+def test_a_still_line_is_drawn_once_and_leaves_a_password_question_alone(
+    at_once: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(progress, "REDRAW_SECONDS", 0.001)
+    terminal = Terminal()
+    with Progress(terminal).show("applying", still=True):
+        terminal.write("Password:")
+        time.sleep(0.05)
+        assert terminal.screen() == "kitroll: applying... Password:"
+        terminal.write("\n")
+    assert terminal.screen() == "kitroll: applying... Password:"
 
 
 def test_it_is_gone_after_ctrl_c_too(at_once: None) -> None:
