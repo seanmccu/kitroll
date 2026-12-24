@@ -11,13 +11,15 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import defaults
+import desktop
 import pytest
 from brew import Brew
 from defaults import Defaults
+from desktop import Desktop
 from system import System
 from terminal import Terminal
 
-from kitroll import apps, cli, preferences
+from kitroll import apps, cli, preferences, running
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
 
@@ -28,6 +30,8 @@ SECRET = "made-up-5ecret"
 
 class Programs(SubprocessRunner):
     """Runs git, and answers for the other programs."""
+
+    desktop = Desktop()  # what runs on the Mac that kitroll runs on now
 
     def run(
         self,
@@ -48,6 +52,8 @@ class Programs(SubprocessRunner):
             return Brew(Path(os.environ["HOME"])).run(args, input=input, env=env, check=check)
         if args[0] in defaults.PROGRAMS:
             return Defaults(Path(os.environ["HOME"])).run(args, input=input, check=check)
+        if args[0] in desktop.PROGRAMS:
+            return self.desktop.run(args, input=input, timeout=timeout, check=check)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
         assert cwd is not None
         staged = super().run(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=d"], env=env, cwd=cwd)
@@ -118,6 +124,7 @@ class Machine:
         self.brew = Brew(self.user)
         self.system = System(self.user)
         self.defaults = Defaults(self.user)
+        self.desktop = Desktop()
         self.applications = self.user / "Applications"  # in place of /Applications
         self.applications.mkdir()
 
@@ -139,6 +146,9 @@ class Machine:
         patch.setenv("HOME", str(self.user))
         patch.setattr(apps, "APPLICATIONS", self.applications)
         patch.setattr(preferences, "HOME", self.user)
+        patch.setattr(Programs, "desktop", self.desktop)
+        patch.setattr(running, "time", self.desktop)
+        patch.delenv(running.STARTED_BY, raising=False)  # this may run in an app
         with patch.context() as terminal:
             self.screen = Terminal()
             if typed is not None:

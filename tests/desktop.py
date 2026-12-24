@@ -12,6 +12,7 @@ from kitroll import running
 from kitroll.errors import KitrollError
 from kitroll.runner import Completed
 
+PROGRAMS = ("env", "osascript", "ps")
 # How kitroll was started, from its shell on: over SSH, and in no app
 SHELL, SSH = 501, {501: (400, "-zsh"), 400: (1, "/usr/sbin/sshd"), 1: (0, "/sbin/launchd")}
 
