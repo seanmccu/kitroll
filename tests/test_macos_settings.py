@@ -308,9 +308,9 @@ def test_what_macos_lets_only_be_read_waits_and_nothing_is_written(mac: Account,
 
 def test_a_setting_that_isnt_on_the_list(mac: Account, folder: Path) -> None:
     """It can come from a Mac with a newer kitroll, or from before it was taken off the list."""
-    text = '["com.apple.dock"]\nmade-up = "x"\n\n["com.example.made-up"]\nsize = 1\n'
+    text = '["com.apple.dock"]\nmade-up = "x"\n\n["com.apple.made-up"]\nsize = 1\n'
     (folder / "settings.toml").write_text(text)
-    left = {"setting com.apple.dock made-up", "setting com.example.made-up size"}
+    left = {"setting com.apple.dock made-up", "setting com.apple.made-up size"}
     assert {item.name: item.step for item in to_do(mac, folder)} == dict.fromkeys(left, NOT_KNOWN)
     # A Mac that never got it leaves it there. On one that has nothing to wait for, it goes
     mac.set(DOCK, {"autohide": True})

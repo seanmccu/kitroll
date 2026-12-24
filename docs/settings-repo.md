@@ -32,10 +32,11 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `files/` | the config files under `files` in `kitroll.toml` | kitroll | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6) |
-| `data/` | a property list, as XML, for each setting that holds several things, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
+| `data/` | property lists, as XML, with the settings that don't fit on a line in `settings.toml`, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
-**What apps export comes later,** with [#15](https://github.com/seanmccu/kitroll/issues/15).
+**The settings of apps other than Apple's come later,** and what apps export too, with
+[#15](https://github.com/seanmccu/kitroll/issues/15).
 
 ## Working in the repo by hand
 
@@ -142,16 +143,28 @@ tilesize = 45.0  # Dock size
 ["com.apple.screencapture"]
 location = "~/Pictures/Screenshots"  # the folder for screenshots. Without it, they go to the desktop
 
+["com.example.viewer"]
+"recent folders" = ["~/Pictures"]
+zoom = 1.5
+
 ["currentHost com.apple.screensaver"]
 idleTime = 300  # seconds until the screen saver starts: 0 is never
 ```
 
-A table is a domain, as macOS calls the settings that belong together. [macos-settings.md](macos-settings.md) says what
-is saved, and has every setting.
+A table is a domain, as macOS calls the settings that belong together. Its name says whose they are:
 
-`data/` has a file for each [setting that holds several things](macos-settings.md#settings-that-hold-several-things), in
-a folder for its domain. The files have the names that kitroll's list has, whatever you call a profile. One with nothing
-left in it goes.
+| Table | Whose settings |
+|---|---|
+| `NSGlobalDomain`, a name that starts with `com.apple.`, and either with `currentHost` in front | macOS's and those of Apple's apps. [macos-settings.md](macos-settings.md) says what is saved, and has every setting |
+| any other name, such as `com.example.viewer` | those of the app with this identifier, by the names that the app gives them. They have no comment, since only the app knows what they are |
+
+`data/` has what doesn't fit on a line, as property lists. A file with nothing left in it goes.
+
+- **For macOS,** it has a file for each
+  [setting that holds several things](macos-settings.md#settings-that-hold-several-things), in a folder for its domain.
+  The files have the names that kitroll's list has, whatever you call a profile.
+- **For any other app,** it has one file with all of its settings that aren't text, a number, true or false, or a list
+  of those. The file has the app's identifier as its name, and the settings are in it by their names.
 
 | File in `data/` | What is in it |
 |---|---|
@@ -160,6 +173,7 @@ left in it goes.
 | `com.apple.Terminal/Window Settings.plist` | Terminal's profiles, by their names |
 | `com.apple.HIToolbox/AppleEnabledInputSources.plist` | input sources, by the names that macOS has for them |
 | `currentHost NSGlobalDomain/com.apple.keyboard.modifiermapping.<numbers>.plist` | modifier keys of a keyboard, by Apple's number for each |
+| `com.example.viewer.plist` | what of the settings of the app `com.example.viewer` isn't in `settings.toml` |
 
 ```toml
 # checklist.toml
