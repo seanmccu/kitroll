@@ -115,6 +115,7 @@ Each thing that kitroll saves has a name, which is the same in every command. It
 | an app or tool, as in the `Brewfile` | `cask docker-desktop`, `brew gh`, `mas CotEditor`, `uv ruff`. [apps.md](apps.md) has all kinds |
 | an app that Homebrew doesn't have, by its identifier | `app com.example.viewer` |
 | a tool in `~/.local/bin`, which is named and not saved | `tool claude` |
+| a setting that needs an administrator, by its name in `checklist.toml` | `system remote_login`, `system power_ac_sleep`. [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) has all of them |
 
 More come with the issues for settings ([#6](https://github.com/seanmccu/kitroll/issues/6),
 [#15](https://github.com/seanmccu/kitroll/issues/15)).
@@ -218,7 +219,14 @@ Apply this to this Mac? [y/N] y
   for the next apply, and a save leaves it in the folder until then.
 - **Apps are installed by Homebrew,** which can take long and may ask for your password. [apps.md](apps.md) has the
   details.
-- **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it.
+- **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it. For a
+  setting, the value to set is at the end of the line:
+
+  ```
+  ==> Left to you
+      system computer_name: set the Mac's name in System Settings > General > About: Desk
+      system power_ac_sleep: run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never): 0
+  ```
 - **It changes nothing in the settings repo.**
 
 ### status
@@ -253,7 +261,7 @@ prints an error instead.
 | `last_saved` | when it was last saved, such as `2026-01-02T09:00:00-08:00`, or `null` |
 | `pushed` | `false` if the last save couldn't be pushed yet |
 | `to_save` | a list of `name` and `change`, which is `new`, `changed`, `gone` or `under skip` |
-| `waiting` | a list of `name` and `why`, which is empty if it was never tried |
+| `waiting` | a list of `name` and `why`, which is empty if it was never tried. For what is left to a person, it is what they have to do, without the value |
 | `not_saved` | a list of `name` and `advice` |
 
 ### config

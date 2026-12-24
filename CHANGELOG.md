@@ -8,6 +8,7 @@
   - `kitroll apply` brings them back, and keeps what it replaces in `~/.kitroll/backup` ([#28](https://github.com/seanmccu/kitroll/pull/28))
   - Apps and command-line tools are saved in a `Brewfile`, and `kitroll apply` installs what is missing with Homebrew ([#33](https://github.com/seanmccu/kitroll/pull/33))
   - Apps you installed by hand are saved as their Homebrew cask, or as a download that is left to you ([#32](https://github.com/seanmccu/kitroll/pull/32), [#34](https://github.com/seanmccu/kitroll/pull/34))
+  - Settings that need an administrator, such as Remote Login and power, are saved, and `kitroll apply` says what to do where a Mac differs ([#36](https://github.com/seanmccu/kitroll/pull/36))
   - `kitroll status` shows what differs, what waits for an apply and what isn't saved ([#28](https://github.com/seanmccu/kitroll/pull/28))
   - `kitroll config` shows the settings and where each came from ([#20](https://github.com/seanmccu/kitroll/pull/20))
   - Every command leaves a log without values in `~/.kitroll/logs`, and `--verbose` shows it as it happens ([#20](https://github.com/seanmccu/kitroll/pull/20))

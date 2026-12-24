@@ -130,8 +130,8 @@ cask "docker-desktop"
 mas "CotEditor", id: 1024640650
 ```
 
-`settings.toml` and `checklist.toml` are sorted, with one item on a line, so that a change reads well in git. A comment
-after an item says what it is.
+`settings.toml` and `checklist.toml` are sorted, with one item on a line, so that a change reads well in git. In
+`settings.toml`, a comment after an item says what it is.
 
 ```toml
 # settings.toml
@@ -146,8 +146,43 @@ persistent-apps = ["/System/Applications/Mail.app", "/Applications/Safari.app"]
 "com.example.viewer" = "Viewer"
 
 [system]
+computer_name = "Desk"
+filevault = true
+power_ac_sleep = 0
 remote_login = true
 ```
+
+### Settings that need an administrator
+
+`[system]` in `checklist.toml` has the macOS settings that only an administrator can change. kitroll reads them, which
+needs no password, and never sets them. Where a Mac differs, `kitroll apply` lists each with what you have to do. In
+`skip`, its name has `system` in front, such as `system remote_login`.
+
+| Name | What it is | Where to set it |
+|---|---|---|
+| `computer_name` | the Mac's name | General > About |
+| `filevault` | whether FileVault encrypts the disk | Privacy & Security |
+| `firewall` | whether the firewall is on | Network > Firewall |
+| `firewall_block_all` | whether it blocks all incoming connections | Network > Firewall > Options |
+| `remote_login` | whether the Mac can be reached with SSH | General > Sharing |
+| `screen_sharing` | whether its screen can be shared | General > Sharing |
+| `power_<source>_<setting>` | a power setting, for each source of power that the Mac knows: `ac` is the power adapter, `battery` the battery, and `ups` a UPS | `sudo pmset` with `-c`, `-b` or `-u`, the setting and the value |
+
+The power settings have the names and values of `pmset`: `man pmset` explains them. Most of them are also in System
+Settings, under Energy or Battery and under Lock Screen, but not always with the same choices.
+
+| Power setting | What it is |
+|---|---|
+| `sleep`, `displaysleep`, `disksleep` | the minutes until the Mac, the display and hard disks sleep. 0 is never |
+| `womp` | wake for network access. 1 is on, as for the ones below but `powermode` |
+| `powernap` | Power Nap |
+| `autorestart`, `autorestartatconnect` | start up after a power failure, and when power is connected |
+| `lowpowermode`, `highpowermode`, `powermode` | the energy mode. A Mac has only those that its model knows. For `powermode`, 0 is automatic, 1 low power and 2 high power |
+| `lessbright` | dim the display a little |
+
+- **`pmset` has more,** such as `hibernatemode` and `standby`. They aren't saved: System Settings doesn't show them, and
+  what is right depends on the model of the Mac.
+- **A setting that a Mac can't have,** such as one for the battery on a desktop, waits until you add it to `skip`.
 
 ## When gitleaks takes something harmless for a secret
 

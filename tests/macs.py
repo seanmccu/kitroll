@@ -1,6 +1,6 @@
 """Macs for the tests of the commands: each has a home folder of its own, and all share one settings repo, a bare git
-repo on the disk. git is the real one. Homebrew, gitleaks, scutil and the check that the repo is private are
-stand-ins."""
+repo on the disk. git is the real one. Homebrew, gitleaks, the programs that read the system's settings and the check
+that the repo is private are stand-ins."""
 
 import json
 import os
@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from brew import Brew
+from system import System
 from terminal import Terminal
 
 from kitroll import apps, cli
@@ -39,8 +40,9 @@ class Programs(SubprocessRunner):
     ) -> Completed:
         if args[0] == "git":
             return super().run(args, input=input, env=env, cwd=cwd, timeout=timeout, check=check)
-        if args[0] == "scutil":
-            return Completed(0, "Someone’s Mac Pro (2)\n".encode(), "")
+        system = System(Path(os.environ["HOME"]))
+        if system.knows(args):
+            return system.run(args)
         if args[0] == "brew":
             return Brew(Path(os.environ["HOME"])).run(args, input=input, env=env, check=check)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
@@ -109,6 +111,7 @@ class Machine:
         self.home = Home(self.user / ".kitroll")
         self.folder = self.home.repo / "machines" / name
         self.brew = Brew(self.user)
+        self.system = System(self.user)
         self.applications = self.user / "Applications"  # in place of /Applications
         self.applications.mkdir()
 

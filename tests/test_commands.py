@@ -8,6 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+import system
 from bundles import install
 from macs import SECRET, URL, GitHub, Machine
 from shelf import Shelf
@@ -50,13 +51,23 @@ def nothing_left(mac: Machine) -> bool:
 
 def test_init_saves_the_first_mac(github: GitHub, desktop: Machine, capsys: Capture) -> None:
     assert desktop.run("init", URL, "--name", "desktop", "--yes") == 0
-    assert github.files() == {"machines/desktop/kitroll.toml": machine_file.NEW_TEXT}
-    assert github.commits() == ["desktop: a new Mac"]
+    files = github.files("desktop")
+    assert files.pop("checklist.toml").startswith('[system]\ncomputer_name = "Someone’s Mac Pro (2)"\n')
+    assert files == {"kitroll.toml": machine_file.NEW_TEXT}
+    assert github.commits() == ["desktop: a new Mac, 8 system settings"]
     out, err = capsys.readouterr()
     assert out == (
         "==> To save\n"
         "    kitroll.toml: new\n"
-        "==> Saved desktop: a new Mac\n"
+        "    system computer_name: new: Someone’s Mac Pro (2)\n"
+        "    system filevault: new: on\n"
+        "    system firewall: new: off\n"
+        "    system firewall_block_all: new: off\n"
+        "    system power_ac_displaysleep: new: 10\n"
+        "    system power_ac_sleep: new: 0\n"
+        "    system remote_login: new: on\n"
+        "    system screen_sharing: new: off\n"
+        "==> Saved desktop: a new Mac, 8 system settings\n"
         f"    to keep config files too, list them in {desktop.folder / 'kitroll.toml'}, and run kitroll save\n"
     )
     assert err == ""
@@ -75,7 +86,7 @@ def test_init_asks_for_the_name_and_whether_to_save(
 ) -> None:
     """Return takes the computer's name, as a folder can have it."""
     assert desktop.run("init", URL, typed=typed) == 0
-    assert list(github.files()) == [f"machines/{name}/kitroll.toml"]
+    assert github.files(name).keys() == {"kitroll.toml", "checklist.toml"}
     asked = desktop.screen.getvalue()
     assert "What is this Mac called? It is the name of its folder in the repo [someones-mac-pro-2] " in asked
     assert f"Save this Mac to the settings repo as {name}? [y/N] " in asked
@@ -150,7 +161,7 @@ def test_init_refuses_settings_that_say_something_else(desktop: Machine, capsys:
 def test_init_starts_over_after_one_that_was_cut_off(github: GitHub, desktop: Machine) -> None:
     desktop.write(".kitroll/repo.new/half", "a clone")
     assert desktop.run("init", URL, "--name", "desktop", "--yes") == 0
-    assert list(github.files()) == ["machines/desktop/kitroll.toml"]
+    assert github.files().keys() == {"machines/desktop/kitroll.toml", "machines/desktop/checklist.toml"}
 
 
 # save
@@ -183,7 +194,8 @@ def test_save_shows_what_changed_and_saves_it(github: GitHub, saved: Machine, ca
         "==> Saved desktop: 3 config files, kitroll.toml\n"
     )
     files = github.files("desktop")
-    assert files.pop("kitroll.toml") and files == {"files/.zprofile": "export A=2\n"}
+    assert files.keys() == {"kitroll.toml", "checklist.toml", "files/.zprofile"}
+    assert files["files/.zprofile"] == "export A=2\n"
     # The history says which Mac it was, and what changed by name
     assert github.git("log", "-1", "--format=%an%n%B", "main").rstrip("\n") == (
         "desktop\ndesktop: 3 config files, kitroll.toml\n\n"
@@ -530,12 +542,51 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
     assert new.brew.here == ['cask "viewer"']
     # It waits until somebody has done it, and a save leaves it in the repo until then
     assert new.run("save", "--yes") == 0
-    assert github.files("desktop")["checklist.toml"] == '[download]\n"com.example.player" = "Player"\n'
+    checklist = github.files("desktop")["checklist.toml"]
+    assert checklist.startswith('[download]\n"com.example.player" = "Player"\n\n[system]\n')
     assert json.loads(new.home.waiting.read_text()).keys() == {"app com.example.player"}
     new.brew.knows(viewer=("Viewer", "com.example.viewer"))
     install(new.applications, "Player", "com.example.player")
     assert new.run("save", "--yes") == 0
     assert json.loads(new.home.waiting.read_text()) == {}
+
+
+# settings that need an administrator
+
+
+def test_a_setting_that_needs_an_administrator_is_left_to_a_person_and_its_value_is_only_on_the_screen(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    new = take_over(github, "new")
+    new.system.set(system.NAME, "Another Mac\n")
+    new.system.set(system.SERVICES, system.services())
+    name = "    system computer_name: set the Mac's name in System Settings > General > About: "
+    login = "    system remote_login: set Remote Login in System Settings > General > Sharing: "
+    assert new.run("apply", "--yes") == 0
+    assert f"==> Left to you\n{name}Someone’s Mac Pro (2)\n{login}on\n" in capsys.readouterr().out
+    for command in ("status", "save"):
+        assert new.run(command) == 0
+        assert f"==> Waiting for an apply\n{name}Someone’s Mac Pro (2)\n{login}on\n" in capsys.readouterr().out
+    assert new.run("status", "--json") == 0
+    printed = capsys.readouterr().out
+    assert json.loads(printed)["waiting"] == [
+        {"name": line.split(": ")[0].strip(), "why": line.split(": ")[1]} for line in (name, login)
+    ]
+    # Once somebody has done it, nothing waits, and nothing is left to save
+    new.system.set(system.NAME, "Someone’s Mac Pro (2)\n")
+    new.system.set(system.SERVICES, system.services('"com.openssh.sshd" => enabled'))
+    assert new.run("save") == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n" and waiting.read(new.home.waiting) == {}
+    # Changed on purpose, it is saved
+    new.system.set(system.NAME, "Another Mac\n")
+    assert new.run("save", "--yes") == 0
+    assert capsys.readouterr().out == (
+        "==> To save\n    system computer_name: Someone’s Mac Pro (2) -> Another Mac\n"
+        "==> Saved desktop: 1 system setting\n"
+    )
+    hidden = new.log() + saved.log() + printed + github.git("log", "--format=%B", "main")
+    assert f"{name}***\n" in hidden and f"{login}***\n" in hidden
+    assert not any(value in hidden for value in ("Someone", "Another Mac", f"{login}on"))
 
 
 # status
@@ -657,15 +708,16 @@ def test_a_made_up_part_is_applied_and_what_is_left_to_a_person_is_said(
     shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     shelf.mac = {"setting dock size": "45", "setting dock color": "blue"}
-    shelf.steps = {"setting dock color": "choose red in System Settings"}
+    shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply", "--yes") == 0
     out = capsys.readouterr().out
     assert out.startswith(
         "==> To apply\n"
         "    setting dock size: 45 -> 64\n"
         "==> Left to you\n"
-        "    setting dock color: choose red in System Settings\n"
+        "    setting dock color: choose the color in System Settings: red\n"
     )
+    assert "    setting dock color: choose the color in System Settings: ***\n" in saved.log()
     assert shelf.mac == {"setting dock size": "64", "setting dock color": "blue"} and "45 -> 64" not in saved.log()
     (backup,) = saved.home.backup.iterdir()
     assert json.loads((backup / "setting.json").read_text()) == {"setting dock size": "45"}
@@ -697,9 +749,9 @@ def test_what_is_left_to_a_person_waits_when_there_is_nothing_else_to_apply(
     shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     del shelf.mac["setting dock color"]
-    shelf.steps = {"setting dock color": "choose red in System Settings"}
+    shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply") == 0
     assert capsys.readouterr().out == (
-        "==> Left to you\n    setting dock color: choose red in System Settings\n==> Nothing to apply\n"
+        "==> Left to you\n    setting dock color: choose the color in System Settings: red\n==> Nothing to apply\n"
     )
     assert waiting.read(saved.home.waiting) == shelf.steps

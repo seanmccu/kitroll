@@ -107,7 +107,7 @@ the rest, without knowing any part by name:
 2. **Get items on this Mac.**
 3. **Store items in a Mac's folder, and load them.**
 4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
-   the Mac has it.
+   the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
 
 It also says why it can't tell whether this Mac has an item, if that is so, and names its own gaps: what it sees on the
 Mac and doesn't save, so that nothing is missed quietly. A name under
@@ -142,3 +142,19 @@ is saved.
   that nobody has to do.
 - **Apps aren't pinned.** Homebrew installs the newest version of a cask, and these apps update themselves, so a pin
   wouldn't hold.
+
+## What needs an administrator is left to a person
+
+Power, Remote Login, Screen Sharing, the firewall, FileVault and the Mac's name can be read without a password, but not
+set. They are saved, and where a Mac differs, each is a step for a person. They matter most on a Mac without a screen,
+which nobody can reach if sharing is off or it sleeps.
+[settings-repo.md](settings-repo.md#settings-that-need-an-administrator) lists them.
+
+- **kitroll doesn't set them,** also not with `sudo`. They are few and set once, and a wrong one can lock you out of a
+  Mac that you can't sit at.
+- **Output that looks different from what kitroll knows is an error.** These programs print text for people, which a new
+  macOS can change. A setting that was taken for off would be saved as off.
+- **Only the power settings that System Settings has too are saved.** The defaults of the others depend on the model, so
+  on another Mac each would be a step that nobody should do.
+- **A service that launchd doesn't list is off.** It lists Remote Login and Screen Sharing only once somebody has turned
+  them on or off.

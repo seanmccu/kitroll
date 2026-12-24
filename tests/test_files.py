@@ -16,6 +16,15 @@ def test_a_file_gets_its_content_mode_and_folder(tmp_path: Path) -> None:
     assert list(path.parent.iterdir()) == [path]
 
 
+def test_a_file_with_nothing_left_in_it_goes(tmp_path: Path) -> None:
+    path = tmp_path / "new" / "file"
+    files.replace_or_remove(path, "")
+    files.replace_or_remove(path, "téxt\n")
+    assert path.read_text(encoding="utf-8") == "téxt\n" and path.stat().st_mode & 0o777 == 0o644
+    files.replace_or_remove(path, "")
+    assert not path.exists()
+
+
 def test_a_write_that_fails_leaves_the_old_file_and_nothing_else(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

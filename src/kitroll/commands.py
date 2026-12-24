@@ -19,7 +19,7 @@ from kitroll.compare import Comparison, Difference, still_waiting
 from kitroll.errors import KitrollError
 from kitroll.home import Home
 from kitroll.lock import hold
-from kitroll.parts import Result
+from kitroll.parts import Item, Result
 from kitroll.progress import Progress
 from kitroll.report import Report
 from kitroll.runner import Runner
@@ -198,11 +198,12 @@ def apply(kitroll: Kitroll, *, yes: bool) -> None:
             kitroll.progress.step("looking at this Mac")
             found = kitroll.look(repo.folder(name))
         wanted = [difference for c in found for difference in c.differences if difference.for_apply]
-        steps = {item.name: item.step for change in wanted if (item := change.saved) and item.step}
+        by_hand = [item for change in wanted if (item := change.saved) and item.step]
+        steps = {item.name: item.step for item in by_hand}
         changes = [change for change in wanted if change.name not in steps]
         extra = [change.name for c in found for change in c.differences if change.saved is None]
         _list(report, "To apply", [_line(change, to_mac=True) for change in changes])
-        _list(report, "Left to you", list(steps.items()))
+        _list(report, "Left to you", [(f"{item.name}: {item.step}", _to_set(item)) for item in by_hand])
         _list(report, "Only on this Mac, and not saved", [(name, "") for name in extra])
         _problems(report, found)
         if not changes:
@@ -305,8 +306,9 @@ def _show(report: Report, found: Sequence[Comparison], by_hand: Sequence[str]) -
     """What a save would change, what it leaves because it waits, and what can't be read."""
     changes = [difference for comparison in found for difference in comparison.differences if difference.for_save]
     _list(report, "To save", [*((line, "") for line in by_hand), *map(_line, changes)])
-    waits = still_waiting(found)
-    _list(report, "Waiting for an apply", [(f"{name}: {why}" if why else name, "") for name, why in waits.items()])
+    saved = {item.name: item for comparison in found for item in comparison.saved}
+    waits = [(f"{name}: {why}" if why else name, _to_set(saved[name])) for name, why in still_waiting(found).items()]
+    _list(report, "Waiting for an apply", waits)
     _problems(report, found)
 
 
@@ -347,6 +349,12 @@ def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
     if not new.shown:
         return f"{change.name}: changed", ""
     return change.name, f"{old.shown} -> {new.shown}"
+
+
+def _to_set(item: Item) -> str:
+    """The value that a person has to set for an item that is left to them, to show after what they have to do. An item
+    without a value, such as an app to download, has none to set."""
+    return item.shown if item.step and item.value is not None else ""
 
 
 def _ago(passed: timedelta) -> str:
