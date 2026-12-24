@@ -1,6 +1,7 @@
 """The settings of apps that aren't Apple's: which are saved, what is in a Mac's folder, and what an apply sets, quits
 and starts. All apps are made up, and defaults and the apps that run are stand-ins."""
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,7 @@ from kitroll.machine_file import App, MachineFile
 from kitroll.parts import Item, Result
 from kitroll.runner import Completed
 
+ROOT = Path(__file__).resolve().parents[1]
 VIEWER, EDITOR = "com.example.viewer", "com.example.editor"
 
 
@@ -419,3 +421,16 @@ def test_what_macos_doesnt_keep_fails_without_its_value_and_the_others_go_on(mac
     _, failed = apply(mac, folder)
     assert failed.keys() == {"setting com.example.broken theme"} and mac.here(VIEWER) == {"theme": "made-up-value"}
     assert "macOS didn't keep" in str(failed) and "made-up-value" not in str(failed)
+
+
+# No app is known by name
+
+
+def test_no_app_that_the_docs_name_is_in_the_code() -> None:
+    """kitroll works for any app, so support for one never needs a change to its code."""
+    page = (ROOT / "docs/app-settings.md").read_text(encoding="utf-8")
+    apps = re.findall(r"^\| ([^|`]+) \| `([\w.-]+\.[\w.-]+)` \|", page, flags=re.MULTILINE)
+    assert len(apps) >= 5, "the table with an app and its identifier in each row"
+    code = "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "src/kitroll").glob("*.*"))
+    known = {word for app in apps for word in app if re.search(rf"\b{re.escape(word)}\b", code, flags=re.IGNORECASE)}
+    assert not known

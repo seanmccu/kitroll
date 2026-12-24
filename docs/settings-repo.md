@@ -31,12 +31,11 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. `kitroll init` and `kitroll join` make it, with every key explained and empty. For a Mac that starts as a copy, it is the other Mac's | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `files/` | the config files under `files` in `kitroll.toml` | kitroll | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
-| `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6) |
+| `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `data/` | property lists, as XML, with the settings that don't fit on a line in `settings.toml`, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
-**The settings of apps other than Apple's come later,** and what apps export too, with
-[#15](https://github.com/seanmccu/kitroll/issues/15).
+**What apps export comes later,** with [#15](https://github.com/seanmccu/kitroll/issues/15).
 
 ## Working in the repo by hand
 
@@ -87,7 +86,9 @@ apply = '''editor --import "$KITROLL_FILE"'''
 | `download` | for an app that Homebrew doesn't have: the page to get it from | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it | [#15](https://github.com/seanmccu/kitroll/issues/15) |
 
-- **kitroll already checks all of them,** but `steps`, `save` and `apply` do nothing until their issue is done.
+- **kitroll already checks all of them,** but `steps`, `save` and `apply` do nothing until their issue is done. An app
+  with `save` and `apply` isn't saved [the automatic way](app-settings.md#the-automatic-way) any more, so don't add them
+  yet.
 - **A name under `files` that kitroll doesn't take is an error:** see [config files](#config-files).
 - **The first three are lists of texts,** and have to be above the first app. In TOML, what comes after a line such as
   `[app."com.example.viewer"]` belongs to that app.
@@ -156,7 +157,7 @@ A table is a domain, as macOS calls the settings that belong together. Its name 
 | Table | Whose settings |
 |---|---|
 | `NSGlobalDomain`, a name that starts with `com.apple.`, and either with `currentHost` in front | macOS's and those of Apple's apps. [macos-settings.md](macos-settings.md) says what is saved, and has every setting |
-| any other name, such as `com.example.viewer` | those of the app with this identifier, by the names that the app gives them. They have no comment, since only the app knows what they are |
+| any other name, such as `com.example.viewer` | those of the app with this identifier, by the names that the app gives them. They have no comment, since only the app knows what they are. [app-settings.md](app-settings.md) says what is saved |
 
 `data/` has what doesn't fit on a line, as property lists. A file with nothing left in it goes.
 

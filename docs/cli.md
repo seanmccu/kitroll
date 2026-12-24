@@ -92,6 +92,16 @@ In a terminal, work that takes longer than a second shows what is being done and
 An apply shows it without the time, as a line that stays as it is. Installing an app can ask for your password at the
 terminal, and a line that moves would go over that question.
 
+### When the connection drops
+
+A command goes on to its end if its terminal goes away, such as when an SSH connection drops, or when an
+[apply](#apply) quits the VPN that you use. [The log](#the-log) has the rest of what it did. A question counts as not
+answered then, so nothing is changed.
+
+- **Output to a program that stopped reading is no error,** as in `kitroll status | head -1`.
+- **Ctrl+C waits until an app that kitroll quit is running again.** If it couldn't be started, the message says how to
+  do that: `kitroll: stopped: ...`.
+
 ### The log
 
 Every command writes a log to `~/.kitroll/logs/<date>-<time>-<command>-<process ID>.log`, such as
@@ -101,7 +111,8 @@ version and wrong usage leave none.
 
 - **What is in it:** the command and kitroll's version, each program kitroll ran, with its arguments, its exit code and
   how long it took, what was printed and asked, and where in the code an error nobody expected came from. So it names
-  apps, settings and folders, and also Terminal's profiles, input sources and the menu items that have a shortcut.
+  apps, settings and folders, and also Terminal's profiles, input sources and the menu items that have a shortcut. It
+  also names what an app has stored and isn't saved, with [the reason](app-settings.md#what-is-left-out).
 - **What never is:** the value of a setting, the answer to a question, what a program was given on standard input or in
   its environment, what it printed, and the text of a config file or of an app's export. `***` stands in the place of a
   value, and of what signs in to a host in a URL. The screen does show values, and the end of what a failed program
@@ -123,9 +134,8 @@ what it is:
 | an app that Homebrew doesn't have, by its identifier | `app com.example.viewer` |
 | a tool in `~/.local/bin`, which is named and not saved | `tool claude` |
 | a macOS setting, by its domain and its name | `setting com.apple.dock tilesize`, and `setting com.apple.dock` for all of a domain. A shortcut, an input source, a modifier key or a profile has its own name after that, such as `setting com.apple.Terminal Window Settings My Profile`. [macos-settings.md](macos-settings.md) has all of them |
+| a setting of an app that isn't Apple's, by the app's identifier and the name that the app gives it | `setting com.example.viewer zoom`, and `setting com.example.viewer` for all of the app's. [app-settings.md](app-settings.md) says what is saved |
 | a setting that needs an administrator, by its name in `checklist.toml` | `system remote_login`, `system power_ac_sleep`. [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) has all of them |
-
-More come with the settings of apps ([#15](https://github.com/seanmccu/kitroll/issues/15)).
 
 ## The commands
 
@@ -223,7 +233,7 @@ Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for n
   and 6 together.
 - **An app that isn't Apple's is one line,** with one number for all of its settings and how many there are, such as
   `setting com.example.viewer: 212 app settings`. An app can have hundreds. If there is only one, the line is that
-  setting, with its value. The settings of such apps come with [#15](https://github.com/seanmccu/kitroll/issues/15).
+  setting, with its value.
 - **Nothing on this Mac changes.** What was copied waits for [`kitroll apply`](#apply), and a save before that leaves it
   in the folder.
 - **The two Macs are separate from then on.** The other Mac's folder is never changed. [`kitroll compare`](#compare)
@@ -274,6 +284,9 @@ Save this to the settings repo? [y/N] y
 | `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it |
 
 - **What waits for an apply stays in the folder.** [design.md](design.md#what-waits) says what waits and why.
+- **What it adds of an app is listed by name,** each setting on a line, so that you see what gets into the repo. What
+  leaves the folder or waits is one line for each app, with how many settings that are:
+  `setting com.example.viewer: 212 app settings: gone`.
 - **An edit of this Mac's `kitroll.toml`** in `~/.kitroll/repo` is saved too. If it was also changed on GitHub, kitroll
   stops and says so.
 - **It needs [gitleaks](https://github.com/gitleaks/gitleaks),** and saves nothing without it. If that finds a secret,
@@ -317,6 +330,19 @@ Apply this to this Mac? [y/N] y
 - **macOS settings** are set together, and then the Dock, Finder and others that need it are restarted, once each. If
   one takes effect only after you sign out, the apply says so at its end, and names it.
   [macos-settings.md](macos-settings.md#when-a-setting-takes-effect) has the details.
+- **An app that runs is quit while its settings are set,** and started again. The list says which ones, under "Running
+  now", before the question and also with `--yes` and `--quiet`. No other app is quit, and never the one that kitroll
+  runs in: its settings wait. [app-settings.md](app-settings.md#what-an-apply-does) has the details.
+- **The settings of an app are one line,** as in [`join`](#as-a-copy-of-another-mac), also when they fail or wait:
+
+  ```
+  ==> To apply
+      setting com.apple.dock tilesize: 36.0 -> 45.0
+      setting com.example.viewer: 212 app settings
+  ==> Running now
+      !! Viewer: quits while its settings are set, and is started again
+  Apply this to this Mac? [y/N]
+  ```
 - **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it. For a
   setting, the value to set is at the end of the line:
 
@@ -374,7 +400,7 @@ Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 
 
 A line with two values has this Mac's first, and then the other one's. Items that belong together also have one number
 for all of them, and an app that isn't Apple's is one line, as in [`join`](#as-a-copy-of-another-mac). Here, that line
-says how many of its settings differ.
+says how many of its settings differ, and it is also one line under "On this Mac, and not on desktop".
 
 - **`--take ITEM` answers the question,** with [the name](#the-names-of-items) of an item or of a group, as `skip` takes
   it. Repeat it for several: `kitroll compare desktop --take "cask viewer" --take "setting com.apple.dock"`. It is an
@@ -391,6 +417,8 @@ says how many of its settings differ.
   goes into the same commit.
 - **What `skip` names on this Mac isn't listed.**
 - **What it replaces is kept, and what fails or is left to you waits,** as in [`apply`](#apply).
+- **It quits a running app while its settings are set, as `apply` does,** if you take some of that app's. Before the
+  question, "Running now" names each app in the list that would be, and with `--take` only those that you take from.
 - **If it stops before the commit,** such as at a secret, this Mac and the repo are as they were. If it stops after
   that, such as when the push fails, what you took waits for [`kitroll apply`](#apply). The next save pushes it.
 - **Harmless text that gitleaks takes for a secret** needs a line of its own in `.gitleaksignore`, also if there is one
@@ -420,7 +448,8 @@ $ kitroll status
 ```
 
 What is only different is under "To save", because kitroll can't tell which side is newer:
-[an apply](design.md#which-side-wins) would put back what the folder has.
+[an apply](design.md#which-side-wins) would put back what the folder has. The settings of an app that leave the folder
+or wait are one line, as in [`save`](#save).
 
 `--json` prints one JSON object, for scripts. It has names and no values. If a part of the setup can't be read, it
 prints an error instead.
