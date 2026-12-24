@@ -207,6 +207,12 @@ def test_every_step_says_where_and_never_the_value() -> None:
     assert len(SETTINGS) == 6 + 3 * len(POWER)
 
 
+def test_the_docs_have_every_setting() -> None:
+    page = (Path(__file__).parents[1] / "docs/settings-repo.md").read_text(encoding="utf-8")
+    fixed = {name for name in SETTINGS if not name.startswith("power_")}
+    assert [name for name in sorted(fixed | set(POWER)) if f"`{name}`" not in page] == []
+
+
 def test_a_value_is_in_no_repr(mac: System) -> None:
     """So that it can't get in a log."""
     assert "Someone" not in repr(SystemSettings(mac).read())
