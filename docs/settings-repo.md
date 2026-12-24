@@ -1,0 +1,122 @@
+# The settings repo
+
+The private git repo of your own that kitroll saves your Macs to. This page says what each file in it is, and what you
+can write in `kitroll.toml`. A change to either changes this file in the same pull request.
+
+## Layout
+
+```
+.gitleaksignore           harmless text that gitleaks takes for a secret, if there is any
+machines/
+  desktop/                one Mac, complete
+    kitroll.toml          what you decide by hand
+    Brewfile              apps and command-line tools
+    settings.toml         macOS and app settings
+    checklist.toml        what is left to a person on a new Mac
+    data/                 values that don't fit on a line, and what apps export
+    files/                config files, laid out as in the home folder
+  laptop/                 another Mac, just as complete
+    ...
+```
+
+Each Mac has a folder of its own, by the name it has in kitroll's settings (`machine.name`), and shares nothing with
+another. On a Mac, the repo is in `~/.kitroll/repo`.
+
+**You edit `kitroll.toml` and, if you need it, `.gitleaksignore`. kitroll writes everything else.** To change one of
+those files, change the Mac and save it: a save makes the folder match the Mac.
+
+| In a Mac's folder | What it is | Written by | Comes with |
+|---|---|---|---|
+| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. kitroll makes it, with every key explained and empty | [#13](https://github.com/seanmccu/kitroll/issues/13) |
+| `files/` | the config files under `files` in `kitroll.toml` | kitroll | [#13](https://github.com/seanmccu/kitroll/issues/13) |
+| `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
+| `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6) |
+| `data/` | a property list, as XML, for each value that is nested or binary, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
+| `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
+
+**`Brewfile`, `settings.toml`, `data/` and `checklist.toml` come later,** with the issues in the last column. Until then,
+no folder has them.
+
+## `kitroll.toml`
+
+It can stay as kitroll made it: every key is optional. Edit it in `~/.kitroll/repo/machines/<name>/`, and the next save
+commits it with the rest.
+
+```toml
+# Config files to keep, as paths in the home folder
+files = [".zprofile", ".gitconfig", "Library/Application Support/Code/User/settings.json"]
+
+# Never saved or applied
+skip = ["setting com.apple.dock tilesize", "cask docker-desktop"]
+
+# Your own steps, at the end of the checklist
+steps = ["Enter the license from the password manager", "Clone your repos"]
+
+# An app that needs help, by its identifier
+[app."com.example.viewer"]
+download = "https://example.com/download"
+
+[app."com.example.editor"]
+save = '''editor --export "$KITROLL_FILE"'''
+apply = '''editor --import "$KITROLL_FILE"'''
+```
+
+| Key | What it is | Comes with |
+|---|---|---|
+| `files` | config files to keep, as paths in the home folder | [#13](https://github.com/seanmccu/kitroll/issues/13) |
+| `skip` | what is never saved or applied, by the names that `kitroll status` shows. What is saved already is taken out at the next save | [#13](https://github.com/seanmccu/kitroll/issues/13) |
+| `steps` | your own steps, at the end of the checklist | [#17](https://github.com/seanmccu/kitroll/issues/17) |
+| `download` | for an app that Homebrew doesn't have: the page to get it from | [#14](https://github.com/seanmccu/kitroll/issues/14) |
+| `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it | [#15](https://github.com/seanmccu/kitroll/issues/15) |
+
+- **kitroll already checks all of them,** but `steps`, `download`, `save` and `apply` do nothing until their issue is
+  done.
+- **The first three are lists of texts,** and have to be above the first app. In TOML, what comes after a line such as
+  `[app."com.example.viewer"]` belongs to that app.
+- **`download`, `save` and `apply` go under `[app."<identifier>"]`,** with the quotes. This prints an app's identifier:
+  `osascript -e 'id of app "Viewer"'`.
+- **A command goes between `'''`,** where quotes and backslashes stay as they are.
+- **Never write a secret in it,** such as a license or a password. It is committed like the other files.
+
+These are errors, and all of them are shown at once, by the name of the key and without its value:
+
+- a key that kitroll doesn't know;
+- a value of the wrong type;
+- `save` without `apply`, or the other way round. Empty text counts as not there.
+
+## The files kitroll writes
+
+`settings.toml` and `checklist.toml` are sorted, with one item on a line, so that a change reads well in git. A comment
+after an item says what it is.
+
+```toml
+# settings.toml
+["com.apple.dock"]
+autohide = true  # hide the Dock automatically
+persistent-apps = ["/System/Applications/Mail.app", "/Applications/Safari.app"]
+```
+
+```toml
+# checklist.toml
+[download]
+"com.example.viewer" = "Viewer"
+
+[system]
+remote_login = true
+```
+
+## When gitleaks takes something harmless for a secret
+
+Every save is scanned with [gitleaks](https://github.com/gitleaks/gitleaks), and one with a secret in it stops before
+anything is committed. If it is a real secret, take it out of the file, or the file out of `files`.
+
+If it is harmless, add the finding's fingerprint to `.gitleaksignore` at the top of the settings repo, on a line of its
+own, and save again. Make the file if there is none, and commit it, so that your other Macs have it too:
+
+```
+# An example token from the manual
+machines/desktop/files/.zprofile:generic-api-key:12
+```
+
+A fingerprint is the file's path from the top of the repo, the name of gitleaks' rule, and the line. If the text moves
+to another line, gitleaks can report it again. Then change the number.
