@@ -1,14 +1,14 @@
 """The numbered list of what differs, for the user to pick from. It goes by part and by app: each item has a number, and
 so has a group of several, such as the settings of one app, for all of them at once.
 
-What happens with what was picked is up to the command. kitroll join leaves it out, for example."""
+What happens with what was picked is up to the command: kitroll join leaves it out, and kitroll compare takes it."""
 
 import itertools
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from kitroll.asking import Asker
-from kitroll.compare import Comparison, Difference, summary
+from kitroll.compare import Comparison, Difference, counted
 from kitroll.report import Report
 
 
@@ -24,7 +24,11 @@ class Choice:
 class Choices:
     def __init__(self, found: Sequence[Comparison], line: Callable[[Difference], tuple[str, str]]) -> None:
         """line is what to show of an item: a text that can be logged, and the value apart."""
-        self._parts = [(summary([part]), _choices(part.differences, line)) for part in found if part.differences]
+        self._parts = [
+            (counted(len(each.differences), each.part.noun), _choices(each.differences, line))
+            for each in found
+            if each.differences
+        ]
         self._all = [choice for _, choices in self._parts for choice in choices]
 
     def show(self, report: Report) -> None:

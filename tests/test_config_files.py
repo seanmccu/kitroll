@@ -195,3 +195,15 @@ def test_gaps_are_well_known_files_and_listed_ones_that_arent_there(tmp_path: Pa
     }
     found = gaps(compare([part], tmp_path / "desktop", [], {}), ["file .vimrc"])
     assert found.keys() == {"file .zprofle", "file .gitconfig"}
+
+
+def test_a_file_from_another_mac_has_to_be_listed_first(tmp_path: Path) -> None:
+    home, other = new_home(tmp_path, "home"), tmp_path / "desktop"
+    for name in (".zprofile", 'notes "old"', "plain"):
+        write(other, f"files/{name}")
+    part = ConfigFiles(home, [".zprofile"])
+    assert {item.name: part.needs_first(item) for item in part.load(other)} == {
+        "file .zprofile": None,
+        'file notes "old"': r'add "notes \"old\"" to files',
+        "file plain": 'add "plain" to files',
+    }

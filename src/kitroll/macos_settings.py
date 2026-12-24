@@ -214,6 +214,9 @@ class MacosSettings:
     def why_unsure(self, item: Item) -> str | None:
         return self._unsure.get(f"{item.group} {_split(item)[1]}") or self._unsure.get(item.group)
 
+    def needs_first(self, item: Item) -> None:
+        return None
+
 
 def _items(domain: str, name: str, value: object, step: str = "") -> list[Item]:
     """The items of a setting: one for each thing in a dictionary, and else one."""

@@ -11,6 +11,7 @@ the same pull request. Why kitroll works the way it does is in [design.md](desig
 | [`kitroll join`](#join) | adds this Mac to a settings repo that has others, or sets up one of those again | the settings repo, `~/.kitroll` |
 | [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
 | [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
+| [`kitroll compare`](#compare) | shows what differs from another Mac in the settings repo, asks what to take, and gets it | this Mac, and its folder in the settings repo |
 | [`kitroll status`](#status) | shows what differs, what waits for an apply and what isn't saved | nothing |
 | [`kitroll config`](#config) | shows the settings and where each came from | nothing |
 
@@ -76,7 +77,7 @@ answers it.
 An answer that doesn't fit is asked again, also if only a part of it is wrong.
 
 Without an answer, nothing is changed. The error names the option that answers the question, and the command exits
-with 1:
+with 1. Only [`compare`](#compare) does without one in a script: it shows what differs, and that is no error.
 
 ```
 kitroll: error: nothing was changed: "Save this?" needs an answer. Give it at a terminal and without --quiet, or with --yes
@@ -112,7 +113,8 @@ version and wrong usage leave none.
 ### The names of items
 
 Each thing that kitroll saves has a name, which is the same in every command. It is also what goes under `skip` in
-[`kitroll.toml`](settings-repo.md#kitrolltoml). The first word says what it is:
+[`kitroll.toml`](settings-repo.md#kitrolltoml), and what `--take` of [`compare`](#compare) takes. The first word says
+what it is:
 
 | Item | Such as |
 |---|---|
@@ -221,7 +223,8 @@ Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for n
   6 together.
 - **Nothing on this Mac changes.** What was copied waits for [`kitroll apply`](#apply), and a save before that leaves it
   in the folder.
-- **The two Macs are separate from then on.** The other Mac's folder is never changed.
+- **The two Macs are separate from then on.** The other Mac's folder is never changed. [`kitroll compare`](#compare)
+  takes something from it later.
 - **What `skip` in that `kitroll.toml` names isn't listed or copied.** It goes for this Mac too.
 - **What you take out isn't blocked.** If this Mac has it, the next save adds this Mac's own. To never save it, add it
   to `skip`.
@@ -320,6 +323,76 @@ Apply this to this Mac? [y/N] y
       system remote_login: set Remote Login in System Settings > General > Sharing: on
   ```
 - **It changes nothing in the settings repo.**
+
+### compare
+
+```
+kitroll compare [<mac>] [--take ITEM ...]
+```
+
+Shows what differs between this Mac, as it is now, and another Mac's folder in the settings repo, and asks what to take.
+It gets what the repo has first. Without a name, it lists the Macs in the repo and changes nothing:
+
+```
+$ kitroll compare
+==> Macs in the settings repo
+    desktop, last saved 2 days ago
+    laptop (this Mac), last saved 3 hours ago
+```
+
+What you choose is written to this Mac's folder, committed and pushed, and then applied to this Mac. Your answer is the
+go-ahead: there is no second question. Nothing is chosen at first, so only Return takes nothing.
+
+```
+$ kitroll compare desktop
+==> desktop, last saved 2 days ago
+==> 1 config file
+    1  file .zprofile: changed
+==> 1 app
+    2  cask docker-desktop: new
+==> 2 settings
+    3  setting com.apple.dock: all 2
+    4    setting com.apple.dock autohide: new: on
+    5    setting com.apple.dock tilesize: 32.0 -> 45.0
+==> 1 system setting
+    6  system remote_login: new: on
+==> To take these, first edit /Users/you/.kitroll/repo/machines/laptop/kitroll.toml
+    file .vimrc: add ".vimrc" to files
+==> On this Mac, and not on desktop
+    cask editor
+Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 1 3
+==> Saved laptop: taken from desktop, 1 config file, 2 settings
+==> What this replaces is in /Users/you/.kitroll/backup/20260102-090000
+==> Applying
+    ok file .zprofile
+    ok setting com.apple.dock autohide
+    ok setting com.apple.dock tilesize
+```
+
+A line with two values has this Mac's first, and then the other one's. Items that belong together also have one number
+for all of them, as in [`join`](#as-a-copy-of-another-mac).
+
+- **`--take ITEM` answers the question,** with [the name](#the-names-of-items) of an item or of a group, as `skip` takes
+  it. Repeat it for several: `kitroll compare desktop --take "cask viewer" --take "setting com.apple.dock"`. It is an
+  error, before anything changes, if the other folder doesn't have one of them, if this Mac's `skip` names it, if it
+  needs a line in `kitroll.toml` first, or if this Mac can't be read there. What this Mac has already is no error, and
+  there is nothing to do for it.
+- **Without a terminal and without `--take`** it shows what differs, changes nothing and exits with 0.
+- **It only adds and changes.** What only this Mac has is listed without a number, and stays.
+- **Nothing else is saved or applied.** What you changed on this Mac and didn't save is still not saved, and what waits
+  still waits.
+- **A config file has to be under `files` in this Mac's `kitroll.toml` first,** because kitroll never writes that file.
+  Add what the list says, in the file it names, and run `compare` again. The edit doesn't have to be saved before: it
+  goes into the same commit.
+- **What `skip` names on this Mac isn't listed.**
+- **What it replaces is kept, and what fails or is left to you waits,** as in [`apply`](#apply).
+- **If it stops before the commit,** such as at a secret, this Mac and the repo are as they were. If it stops after
+  that, such as when the push fails, what you took waits for [`kitroll apply`](#apply). The next save pushes it.
+- **Harmless text that gitleaks takes for a secret** needs a line of its own in `.gitleaksignore`, also if there is one
+  for the other Mac already: a line there counts for one Mac's folder.
+  [settings-repo.md](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret) has more about that file.
+- **If a part of this Mac can't be read,** it is left alone, with a `FAIL` line, and you can take from the others.
+- **The other Mac's folder is never changed.**
 
 ### status
 
@@ -425,7 +498,7 @@ The settings file is this Mac's own. It is never synced.
 | `config.toml` | the [settings](#settings) |
 | `repo/` | the clone of the [settings repo](settings-repo.md) |
 | `repo.new/` | the clone while `init` or `join` is working on it |
-| `backup/` | what each [apply](#apply) replaced, in a folder for each |
+| `backup/` | what each [apply](#apply) and [compare](#compare) replaced, in a folder for each |
 | `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |
 | `logs/` | the [logs](#the-log) |
 | `lock` | keeps two runs from overlapping: a second kitroll waits until the first one is done. An empty file that can stay, since a kitroll that ends lets go of it, also after a crash |

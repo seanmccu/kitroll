@@ -124,6 +124,25 @@ def test_a_save_after_a_half_failed_apply_takes_nothing_out(tmp_path: Path) -> N
     assert waiting.read(setup.list) == {}
 
 
+@pytest.mark.parametrize("listed", [True, False])
+def test_an_apply_of_only_some_leaves_the_others_and_what_waits_of_them(listed: bool, tmp_path: Path) -> None:
+    shelf = Shelf({"thing changed": "mac"}, steps={"thing step": "do it", "thing other step": "do it"})
+    shelf.failing = {"thing fails": "nobody was signed in"}
+    setup = Setup(tmp_path, shelf)
+    names = ("changed", "done", "fails", "step", "other step", "waits")
+    shelf.store(setup.folder, [Item(f"thing {name}", "folder") for name in names])
+    if listed:
+        waiting.write(setup.list, {"thing waits": "why", "thing done": "why"})
+    wanted = {"thing done", "thing fails", "thing step"}
+    results: list[Result] = []
+    apply(setup.compare(), setup.list, results.append, wanted.__contains__)
+    assert [result.name for result in results] == ["thing done", "thing fails"] == shelf.asked[0]
+    assert shelf.mac == {"thing changed": "mac", "thing done": "folder"}
+    # Without a list everything waited, so what wasn't wanted still does
+    others = {"thing waits": "why"} if listed else {f"thing {name}": "" for name in ("changed", "other step", "waits")}
+    assert waiting.read(setup.list) == {"thing fails": "nobody was signed in", "thing step": "do it"} | others
+
+
 @pytest.mark.parametrize("stop", [KeyboardInterrupt(), RuntimeError("a bug")])
 def test_a_save_after_an_apply_that_was_stopped_takes_nothing_out(stop: BaseException, tmp_path: Path) -> None:
     first, second = Shelf({}), Shelf({}, "other")

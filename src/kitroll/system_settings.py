@@ -110,6 +110,9 @@ class SystemSettings:
     def why_unsure(self, item: Item) -> str | None:
         return None
 
+    def needs_first(self, item: Item) -> None:
+        return None
+
 
 def _chosen(values: Mapping[str, object]) -> list[Item]:
     """The items for these values, without those at a default. The folder can have one of those if somebody wrote it by

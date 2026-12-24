@@ -58,6 +58,12 @@ def test_it_goes_by_part_and_by_app_with_a_number_for_each_item_and_each_app() -
     ]
 
 
+def test_the_heading_counts_all_that_is_listed_also_what_waits() -> None:
+    """Such as an App Store app, on a Mac that can't tell whether it has it."""
+    found = Comparison(Shelf({}), (), (Difference("file .vimrc", None, FILES[0], waiting=True),))
+    assert lines(Choices([found], lambda change: (change.name, "")))[0].text == "1 thing"
+
+
 @pytest.mark.parametrize(
     ("typed", "names"),
     [
