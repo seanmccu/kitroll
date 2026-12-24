@@ -461,6 +461,22 @@ def test_what_the_repo_tells_git_about_files_doesnt_change_what_is_saved(desktop
     assert desktop.git("cat-file", "-s", "HEAD:machines/desktop/files/.zprofile") == "10"
 
 
+@pytest.mark.parametrize("rule", ["ident", "working-tree-encoding=UTF-16", "text eol=crlf", "filter=lfs -diff"])
+def test_a_saved_gitattributes_doesnt_change_the_files_next_to_it(rule: str, desktop: Mac, tmp_path: Path) -> None:
+    """A user can keep the .gitattributes of their home folder, which then counts for files/ in the clone."""
+    text = "$Id$ and $Id: mine $\none\ntwo\r\n"
+    desktop.put("files/.gitattributes", f"* {rule}\n")
+    desktop.put("files/notes", text)
+    assert desktop.repo.commit("desktop", "desktop: 2 files")
+    desktop.repo.push("desktop")
+    other = Mac(tmp_path / "other")
+    assert (other.repo.folder("desktop") / "files/notes").read_bytes() == text.encode()
+    desktop.put("files/notes", f"{text}{SECRET}")
+    with pytest.raises(KitrollError, match="files/notes:made-up-rule"):
+        desktop.repo.commit("desktop", "desktop: 1 file")
+    assert (desktop.repo.folder("desktop") / "files/notes").read_bytes() == text.encode()
+
+
 def test_only_a_change_is_committed(desktop: Mac) -> None:
     desktop.programs.ran.clear()
     assert not desktop.repo.commit("desktop", "desktop: nothing")

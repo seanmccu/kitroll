@@ -40,8 +40,9 @@ ASK_NOTHING = {**ALWAYS, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never",
 
 # In the clone's own .git/info, which is never committed and wins over a .gitattributes in the repo
 INFO = {
-    # -text: git changes no line endings. diff: gitleaks sees what is in every file, and skips none as binary
-    "attributes": "* -text diff\n",
+    # git changes nothing in a file: no line endings, no $Id$ and no encoding. And with diff, gitleaks sees what is in
+    # every file, and skips none as binary
+    "attributes": "* -text -ident !working-tree-encoding diff\n",
     # Finder leaves these where somebody looked, and they are nobody's work
     "exclude": ".DS_Store\n",
 }
