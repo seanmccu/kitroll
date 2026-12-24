@@ -282,6 +282,23 @@ def test_a_domain_that_fails_stops_no_other_and_restarts_nothing(mac: Account, f
     assert [name for name, result in results.items() if result.sign_out] == ["setting NSGlobalDomain KeyRepeat"]
 
 
+def test_what_macos_lets_only_be_read_waits_and_nothing_is_written(mac: Account, folder: Path) -> None:
+    domain = "com.apple.universalaccess"
+    mac.set(domain, {"reduceMotion": True})
+    mac.set(DOCK, {"autohide": True})
+    save(mac, folder)
+    mac.set(domain, {"stickyKey": True})
+    mac.set(DOCK, {})
+    mac.protect_from_changes(domain)
+    mac.ran.clear()
+    problem = apply(mac, folder)[f"setting {domain} reduceMotion"].problem
+    assert str(problem).startswith(f"macOS doesn't let kitroll change the settings of {domain}. To allow it, ")
+    assert "Full Disk Access" in str(problem)
+    assert [command[-2] for command in mac.ran if "import" in command] == [DOCK]
+    assert mac.here(domain) == {"stickyKey": True} and mac.here(DOCK) == {"autohide": True}
+    assert [item.name for item in to_do(mac, folder)] == [f"setting {domain} reduceMotion"]
+
+
 # settings.toml from elsewhere
 
 
