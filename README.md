@@ -33,6 +33,7 @@ that every command has.
 | Page | What it's for |
 |---|---|
 | [cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) | the command-line interface |
+| [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |
 | [CHANGELOG.md](https://github.com/seanmccu/kitroll/blob/main/CHANGELOG.md) | what changed in each release |
 | [CONTRIBUTING.md](https://github.com/seanmccu/kitroll/blob/main/CONTRIBUTING.md) | how to work on kitroll |

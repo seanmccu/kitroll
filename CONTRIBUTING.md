@@ -55,6 +55,7 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 | `tests/` | its tests (pytest); `check_skills.py` checks the skills for coding agents |
 | `README.md` | what kitroll is; PyPI shows it too |
 | `docs/cli.md` | the command-line interface |
+| `docs/settings-repo.md` | the files in a user's settings repo |
 | `docs/design.md` | the design |
 | `pyproject.toml`, `uv.lock` | the project, its tools, and their pinned versions |
 | `.python-version` | the Python version uv uses (patch releases are taken as they come) |
