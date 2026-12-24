@@ -6,7 +6,7 @@ What kitroll writes is sorted, with one item on a line, so that a change reads w
 import json
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -27,24 +27,38 @@ def read(path: Path) -> dict[str, Any] | None:
         raise SettingsError([f"{path} isn't valid TOML: {e}"]) from e
 
 
-def dump(tables: Mapping[str, Mapping[str, object]], notes: Mapping[str, Mapping[str, str]] | None = None) -> str:
-    """The text of a file with these tables. A value is text, a whole number, a float, true or false, or a list of
-    those. notes has the comment after an item, by table and key as in tables. One for an item that isn't there is left
-    out."""
-    notes = notes or {}
-    return _join([_table(name, tables[name], notes.get(name, {})) for name in sorted(tables)])
-
-
 def with_table(text: str, name: str, items: Mapping[str, object]) -> str:
-    """The text of a file that dump wrote, with this table replaced, or taken out if items is empty. The other tables
-    stay as they were, with their comments."""
-    # A line that starts with [ starts a table: dump writes a list on the line of its key
+    """The text of a file with this table replaced, or taken out if items is empty: with_tables for a single one."""
+    return with_tables(text, name.__eq__, {name: items})
+
+
+def with_tables(
+    text: str,
+    is_replaced: Callable[[str], bool],
+    tables: Mapping[str, Mapping[str, object]],
+    notes: Mapping[str, Mapping[str, str]] | None = None,
+) -> str:
+    """The text of a file that kitroll wrote, or of an empty one, with these tables in the place of those that
+    is_replaced says yes to, by name. The others stay as they were, with their comments.
+
+    A value is one that fits. A table without any is left out. notes has the comment after an item, by table and key as
+    in tables. One for an item that isn't there is left out."""
+    # A line that starts with [ starts a table: kitroll writes a list on the line of its key
     top, *parts = re.split(r"^(?=\[)", text, flags=re.MULTILINE)
-    tables = [(next(iter(tomllib.loads(part))), part) for part in parts]
-    tables = [(other, part) for other, part in tables if other != name]
-    if items:
-        tables.append((name, _table(name, items, {})))
-    return _join([top, *(part for _, part in sorted(tables))])
+    named = [(next(iter(tomllib.loads(part))), part) for part in parts]
+    kept = [(name, part) for name, part in named if not is_replaced(name)]
+    new = [(name, _table(name, items, (notes or {}).get(name, {}))) for name, items in tables.items() if items]
+    return _join([top, *(part for _, part in sorted(kept + new))])
+
+
+def fits(value: object) -> bool:
+    """Whether a value can be in a file that kitroll writes: text, a whole number, a float, true or false, or a list of
+    those."""
+    try:
+        _value(value).encode()  # fails on text that isn't Unicode, as Python has a file name that isn't UTF-8
+    except (TypeError, UnicodeEncodeError):
+        return False
+    return True
 
 
 def quote_key(key: str) -> str:

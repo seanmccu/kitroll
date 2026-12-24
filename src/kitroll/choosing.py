@@ -1,5 +1,6 @@
-"""The numbered list of what differs, for the user to pick from. It goes by part and by app: each item has a number, and
-so has a group of several, such as the settings of one app, for all of them at once.
+"""The numbered list of what differs, for the user to pick from. It goes by part and by group: each item has a number,
+and so has a group of several, such as the settings of the Dock, for all of them at once. A group that is only taken as
+a whole has just that one.
 
 What happens with what was picked is up to the command: kitroll join leaves it out, and kitroll compare takes it."""
 
@@ -25,9 +26,7 @@ class Choices:
     def __init__(self, found: Sequence[Comparison], line: Callable[[Difference], tuple[str, str]]) -> None:
         """line is what to show of an item: a text that can be logged, and the value apart."""
         self._parts = [
-            (counted(len(each.differences), each.part.noun), _choices(each.differences, line))
-            for each in found
-            if each.differences
+            (counted(len(each.differences), each.part.noun), _choices(each, line)) for each in found if each.differences
         ]
         self._all = [choice for _, choices in self._parts for choice in choices]
 
@@ -45,17 +44,24 @@ class Choices:
         return {name for number in numbers for name in self._all[number - 1].names}
 
 
-def _choices(differences: Sequence[Difference], line: Callable[[Difference], tuple[str, str]]) -> list[Choice]:
+def _choices(found: Comparison, line: Callable[[Difference], tuple[str, str]]) -> list[Choice]:
     groups: dict[str, list[Difference]] = {}
-    for difference in differences:
+    whole = set()  # the groups that are only taken as a whole
+    for difference in found.differences:
         item = difference.here or difference.saved
         groups.setdefault((item and item.group) or difference.name, []).append(difference)
+        if item and item.whole:
+            whole.add(item.group)
     choices = []
     for group, members in groups.items():
-        several = len(members) > 1
-        if several:
-            choices.append(Choice(f"{group}: all {len(members)}", "", tuple(member.name for member in members)))
-        for member in members:
-            text, value = line(member)
-            choices.append(Choice(f"  {text}" if several else text, value, (member.name,)))
+        names = tuple(member.name for member in members)
+        if len(members) == 1:  # as itself, also in a whole group: it is one line then too, and says more
+            choices.append(Choice(*line(members[0]), names))
+        elif group in whole:
+            choices.append(Choice(f"{group}: {counted(len(members), found.part.noun)}", "", names))
+        else:
+            choices.append(Choice(f"{group}: all {len(members)}", "", names))
+            for member in members:
+                text, value = line(member)
+                choices.append(Choice(f"  {text}", value, (member.name,)))
     return choices

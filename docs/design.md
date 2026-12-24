@@ -85,6 +85,12 @@ what was chosen.
 - **It only adds and changes.** That another Mac doesn't have something is no reason to remove it here. It is listed, so
   that nobody has to look for it.
 - **Nothing is chosen at first,** other than in a copy. The two Macs differ on purpose, and most of the list is that.
+- **An app that isn't Apple's is one line,** here and in a copy, with one number for all of its settings. It can have
+  hundreds, and nobody goes through those one by one. What doesn't belong on another Mac is mostly a whole app, such as
+  one that is about a Mac's displays. If only one setting differs, the line is that setting with its value: it is as
+  short, and says more. macOS's own settings are listed one by one, since a person knows them and picks from them.
+- **The part says that its groups are only taken as a whole,** with a field of its items (`whole`), since the core knows
+  no part by name. It is only about the list: `--take` and `skip` still take the name of one item.
 - **The answer is the go-ahead.** The list shows the old and the new value, so a second question would ask the same.
 - **The folder comes first, and then the Mac.** So the secret scan, the commit and the push, which can say no, come
   before anything on the Mac changes.
@@ -239,6 +245,23 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
   process for each setting, and a test keeps it to those that macOS starts again by itself.
 - **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
   person is to update kitroll.
+
+## Two parts share settings.toml
+
+macOS's own settings and those of other apps are the same kind of thing: names and values in a domain. So a Mac's folder
+has one file for both, and somebody who looks for an app's settings doesn't have to know which part of kitroll saved
+them. They are two parts all the same, because kitroll has a list for macOS's settings and can't have one for every app.
+[settings-repo.md](settings-repo.md#the-files-kitroll-writes) has the format.
+
+- **The name of a table says whose it is.** Apple's domains are `NSGlobalDomain` and what starts with `com.apple.`, and
+  every other one is an app's identifier. Nothing in the file has to say it, and the rule is in one place in the code
+  (`saved_settings.py`).
+- **Each part loads and stores only its own tables and files.** What the other one has stays as it is, to the letter. So
+  a save of one app can't change a macOS setting, and what a newer kitroll wrote for the other part isn't lost.
+- **A setting of Apple's that isn't on the list is still one that kitroll doesn't know,** and waits for an update. For
+  an app's there is no list, so none is unknown.
+- **An app has one file in `data/`,** and not one for each setting, as macOS's have. Those have names from kitroll's
+  list. An app can give a setting any name, also one with a slash in it, which can't be the name of a file.
 
 ## What needs an administrator is left to a person
 

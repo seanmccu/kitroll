@@ -1,6 +1,6 @@
 """macOS's own settings, such as those of the Dock, Finder and the keyboard: the ones on kitroll's list
 (macos-settings.toml) that somebody chose on this Mac, as far as macOS shows it. In a Mac's folder they are in
-settings.toml.
+settings.toml, which the settings of other apps are in too (saved_settings.py).
 
 A setting that holds several things by name, such as Terminal's profiles, has an item for each of them. They are in a
 property list under data/, one for each such setting.
@@ -17,14 +17,13 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from kitroll import files, nested, preferences, toml_file
+from kitroll import nested, preferences, saved_settings, toml_file
 from kitroll.errors import KitrollError
 from kitroll.parts import NOT_KNOWN, Item, Result, on_screen
 from kitroll.runner import Runner
+from kitroll.saved_settings import DATA, FILE, ONE_MAC, is_apples
 
-FILE, DATA = "settings.toml", "data"
 KIND = "setting"
-ONE_MAC = "currentHost "
 PLAIN: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": str, "path": str, "list": list}
 TYPES = PLAIN | {
     "apps": list,
@@ -170,18 +169,15 @@ class MacosSettings:
             self._runner.run(["killall", process], check=False)
 
     def load(self, folder: Path) -> list[Item]:
-        path = folder / FILE
         items = []
-        for domain, values in (toml_file.read(path) or {}).items():
-            if not isinstance(values, dict):
-                raise KitrollError(f"{path}: {toml_file.quote_key(domain)} must be a table")
+        for domain, values in saved_settings.load_tables(folder, apples=True).items():
             for name, value in values.items():
                 setting = self._setting(domain, name)
                 typed = _typed(value, setting.type) if setting else value
                 if typed is None or isinstance(typed, dict):
                     raise KitrollError(
-                        f"{path}: {toml_file.quote_key(name)} in [{toml_file.quote_key(domain)}] has a value of "
-                        "another type than the setting"
+                        f"{folder / FILE}: {toml_file.quote_key(name)} in [{toml_file.quote_key(domain)}] has a value "
+                        "of another type than the setting"
                     )
                 items += _items(domain, name, typed, step="" if setting else NOT_KNOWN)
         for path in _data_files(folder):
@@ -201,12 +197,9 @@ class MacosSettings:
                 data.setdefault(path, {})[item.value.key] = item.value.value
             else:
                 tables.setdefault(domain, {})[name] = item.value
-        for path in set(_data_files(folder)) - data.keys():
-            path.unlink()
-        for path, entries in data.items():
-            files.replace(path, preferences.to_xml(self._runner, entries), 0o644)
+        saved_settings.store_data(self._runner, _data_files(folder), data)
         notes = {domain: {name: s.about for name, s in settings.items()} for domain, settings in self._known.items()}
-        files.replace_or_remove(folder / FILE, toml_file.dump(tables, notes))
+        saved_settings.store_tables(folder, tables, notes, apples=True)
 
     def gaps(self) -> Mapping[str, str]:
         return self._unsure
@@ -236,7 +229,7 @@ def _shown(key: str) -> str:
 
 
 def _data_files(folder: Path) -> list[Path]:
-    return sorted((folder / DATA).glob("*/*.plist"))
+    return sorted(path for path in (folder / DATA).glob("*/*.plist") if is_apples(path.parent.name))
 
 
 def _split(item: Item) -> tuple[str, str]:

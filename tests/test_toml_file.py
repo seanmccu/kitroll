@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from kitroll.errors import KitrollError
-from kitroll.toml_file import dump, quote_key, with_table
+from kitroll.toml_file import fits, quote_key, with_table, with_tables
 
 type Tables = dict[str, dict[str, object]]
 
@@ -33,6 +33,11 @@ TEXTS = [
     "👩‍💻",
     *map(chr, [*range(0x20), 0x7F]),
 ]
+
+
+def dump(tables: Tables, notes: dict[str, dict[str, str]] | None = None) -> str:
+    """The text of a new file."""
+    return with_tables("", lambda name: True, tables, notes)
 
 
 def test_the_form_is_sorted_with_one_item_on_a_line() -> None:
@@ -90,6 +95,7 @@ def test_any_value_reads_back_as_it_was(value: object) -> None:
     back = tomllib.loads(dump({"table": {"key": value}}))["table"]["key"]
     # As text, since 1 == 1.0 == True, and nan isn't equal to itself
     assert repr(back) == repr(value)
+    assert fits(value)
 
 
 @pytest.mark.parametrize("value", [None, b"5ecret", date(2026, 12, 23), {"a": "5ecret"}, [["5ecret"]], "5ecret\udcff"])
@@ -98,6 +104,7 @@ def test_a_value_it_cant_write_is_an_error_that_names_the_item_and_not_the_value
         dump({"com.apple.dock": {"fine": 1, "tile size": value}})
     assert str(error.value).startswith("""can't write "tile size" in ["com.apple.dock"] as TOML: """)
     assert "5ecret" not in str(error.value)
+    assert not fits(value)
 
 
 @pytest.mark.parametrize("note", ["one\ntwo", "one\r\ntwo", "one\x00\x7ftwo"])
@@ -111,6 +118,12 @@ def test_replacing_a_table_leaves_the_others_as_they_were() -> None:
     assert with_table(before, "c", {"new": 2}) == before.replace("[d]", "[c]\nnew = 2\n\n[d]")
     assert with_table(before, "b.c", {}) == before.replace('["b.c"]\nold = 1  # gone\n\n', "")
     assert with_table(before, "c", {}) == before
+
+
+def test_replacing_some_tables_leaves_the_others_as_they_were() -> None:
+    before = "[a1]\nkey = 1  # a comment\n\n[b1]\nold = 1\n\n[b2]\nold = 1\n\n[c1]\nkey = 1  # another\n"
+    after = with_tables(before, lambda name: name.startswith("b"), {"b3": {"new": 1}, "b2": {"new": 2}, "b4": {}})
+    assert after == "[a1]\nkey = 1  # a comment\n\n[b2]\nnew = 2\n\n[b3]\nnew = 1\n\n[c1]\nkey = 1  # another\n"
 
 
 def test_replacing_a_table_in_a_file_without_any() -> None:
