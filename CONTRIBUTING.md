@@ -30,12 +30,23 @@ The tests fail if they cover less than 95% of the lines and branches. To run onl
 `uv run --locked pytest tests/test_cli.py --no-cov`. One test runs the real
 [gitleaks](https://github.com/gitleaks/gitleaks), and is skipped where that isn't installed.
 
-CI (`.github/workflows/ci.yml`) runs the same checks on Linux and macOS, runs kitroll from its built wheel, and scans the
-whole history for secrets. It runs on every pull request into any branch, and on every push to `main` and to
-`feature/**` branches. While this repo is private, its jobs run on the maintainer's machines through
-[runshed](https://github.com/seanmccu/runshed). One job, `kitroll: all checks`, passes only when all the others passed or
-were skipped; it's the check `main` requires. Renovate (`renovate.json`) opens weekly update PRs, grouped, for versions
-at least 14 days old.
+**The live test** (`tests/live`) runs kitroll with the real programs, as a set of scenarios:
+
+```
+uv run --locked python tests/live list   # what each scenario checks
+uv run --locked python tests/live run    # run them, on a Mac in a VM
+```
+
+It changes the settings and apps of the Mac it runs on, so on one that isn't a VM, `run` stops with an error and changes
+nothing. CI runs it. How to use it and how to add a scenario is in [live-test](.agents/skills/live-test/SKILL.md).
+
+CI (`.github/workflows/ci.yml`) runs the same checks on Linux and macOS, runs kitroll from its built wheel, and scans
+the whole history for secrets. It runs on every pull request into any branch, on every push to `main` and to
+`feature/**` branches, and weekly on `main`. The live test runs only on pull requests into `main`, weekly, and when
+somebody starts the workflow by hand. While this repo is private, its jobs run on the maintainer's machines through
+[runshed](https://github.com/seanmccu/runshed). One job, `kitroll: all checks`, passes only when all the others passed
+or were skipped; it's the check `main` requires. Renovate (`renovate.json`) opens weekly update PRs, grouped, for
+versions at least 14 days old.
 
 ## Docs
 
@@ -54,6 +65,8 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 |---|---|
 | `src/kitroll/` | the package; `cli.py` is the `kitroll` command, and `defaults.toml` lists the settings |
 | `tests/` | its tests (pytest); `check_skills.py` checks the skills for coding agents |
+| `tests/live/` | the live test, on a Mac in a VM; `test_live.py` tests its own parts |
+| `.agents/skills/`, `.claude/skills/` | skills for coding agents working here: `live-test` |
 | `README.md` | what kitroll is; PyPI shows it too |
 | `docs/cli.md` | the command-line interface |
 | `docs/settings-repo.md` | the files in a user's settings repo |

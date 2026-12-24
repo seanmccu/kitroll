@@ -17,6 +17,11 @@ uv run --locked pytest
 
 A change isn't done until all of these pass. CI runs them on every pull request; run them before you push.
 
+**The live test** (`tests/live`) runs kitroll for real, on one of CI's Macs. A feature, or a change to what kitroll does
+on a real Mac, adds or changes a scenario in the same pull request, and shows it failing with the code it tests turned
+off. If a CI Mac can't show it, the pull request says why, and how it was checked by hand. The skill `live-test` has the
+steps.
+
 ## Tests never change the Mac they run on
 
 kitroll changes a Mac's settings and installs apps. Its tests run on the maintainer's own Mac too, so they never write a
@@ -26,6 +31,7 @@ real setting, and never install, update or remove an app.
   says.
 - **Tests give the code a fake** in place of `defaults`, `brew`, `mas` and any other program that reads or changes the
   Mac. They do use real files and real git repos, in temporary folders.
+- **The live test runs only in a VM.** It uses the real programs, so it refuses any other Mac. Don't work around that.
 - **Don't try a change out on the Mac you work on** with a command that writes a setting or installs something. Ask the
   maintainer first.
 
@@ -74,6 +80,6 @@ real setting, and never install, update or remove an app.
 ## Agent skills
 
 - A skill for agents that work on this repo (the steps for one kind of task) goes in `.agents/skills/<name>/SKILL.md`,
-  and links to the docs instead of repeating them. There are none yet.
+  and links to the docs instead of repeating them. `live-test` is one.
 - Claude Code reads only `.claude/skills/`, which holds a pointer to each. Write the pointers with
   `uv run --locked python tests/check_skills.py --fix`. `pytest` fails if one is missing or doesn't match.

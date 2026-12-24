@@ -1,0 +1,74 @@
+---
+name: live-test
+description: Test kitroll for real, with the real git, gitleaks and Homebrew, on a Mac that is thrown away, and add scenarios to that test. Use with a new feature or a change to what kitroll does on a real Mac, when the live test failed in CI, or when asked for a live or end-to-end test. Not for the unit tests, which are pytest.
+---
+
+# Test kitroll live
+
+`pytest` gives kitroll fakes. [tests/live](../../../tests/live) runs it for real, as a set of scenarios, each in a file
+of its own in [tests/live/scenarios](../../../tests/live/scenarios). `list` works on any computer and shows what each
+one checks:
+
+```
+uv run --locked python tests/live list
+```
+
+**`run` works only on a Mac in a VM,** which is thrown away afterwards. Settings and apps belong to the whole Mac,
+whatever the home folder is, so on any other computer it stops with an error before it does anything. Never work around
+that, also not by calling a scenario another way.
+
+## Run it
+
+CI's job `live` runs every scenario against the wheel it builds: on each pull request into `main`, and weekly on `main`.
+Pushes and pull requests into other branches skip it. For any other branch, push it and start the workflow by hand:
+
+```
+gh workflow run ci.yml --ref <branch>
+```
+
+In a VM of your own, `uv run --locked python tests/live run` tests this checkout's kitroll:
+
+| Option | What it does |
+|---|---|
+| `--only <scenario>` | runs only this one. Can be repeated |
+| `--kitroll <wheel>` | tests the kitroll in a wheel, such as one that `uv build --wheel` makes, in place of this checkout's |
+| `--keep` | keeps each scenario's folder, also if it passed |
+
+The run installs what the scenarios need with Homebrew.
+
+- **`FAIL`** is a bug, in kitroll or in the test. The other scenarios still run. The scenario's folder stays, and CI
+  keeps it as the artifact `failed-scenarios`: `home` is the home folder, with kitroll's logs in `.kitroll/logs`,
+  `server` has the settings repo, and `kitroll.txt` is what kitroll showed.
+- **`SKIP`** says why this Mac can't show what the scenario checks.
+- **If the weekly run fails and `main` didn't change,** something new in Homebrew, an app or macOS broke kitroll or the
+  test. The report at the end of the run has the versions.
+
+## What a scenario gets
+
+A new home folder, and a new settings repo, `world.url`, which git is signed in to. The repo is on the disk, behind a
+small HTTPS server that asks for a sign-in: kitroll takes no repo that is only a folder, and checks that this one is
+private as it does for a user.
+
+After each scenario the test checks that the kitroll under test is what ran, that no planted secret is in the settings
+repo or a log, that no log has a line of a file that `world.write` wrote, and that no app was removed.
+
+## Add a scenario
+
+1. **Write a module in `tests/live/scenarios`,** with a docstring that says what it checks and a function
+   `run(world, results)`. `config_files.py` is an example. Nothing else has to name it.
+2. **Set up its own start,** and rely on nothing that another scenario left. They run one after the other on one Mac and
+   share its settings and apps.
+3. **Check what kitroll did, not what it printed:** the Mac, the settings repo and `status --json`. The text on the
+   screen can change in any version.
+4. **Check that a second `save` and `apply` find nothing to do.**
+5. **Put what it needs from Homebrew in `NEEDS`** in `machines.py`. Raise `Skip` for what no VM has, such as a sign-in
+   to the App Store.
+6. **Use only made-up values,** and `TOKEN` in `machines.py` for a secret.
+7. **See it fail.** On a temporary branch, turn off the code that it tests, push it and start the workflow by hand. It
+   has to fail on the checks of that code. Delete the branch, and link the run in the pull request.
+
+## Report it
+
+The run ends with a report, which is also on the page of the CI run: the versions, what passed, what was skipped and
+why, what wasn't run, and the time of each scenario. Put it in the pull request. Add which code was turned off to see
+the scenario fail, and what was checked by hand because a VM can't show it.
