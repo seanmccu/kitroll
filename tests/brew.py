@@ -1,6 +1,7 @@
 """A stand-in for Homebrew, for the tests: it says what a Mac has, and installs by writing it down. The home folder
 has the list, so that it stays from one command to the next."""
 
+import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -12,7 +13,9 @@ INSTALL = ["bundle", "check", "--install", "--no-upgrade", "--file=-"]
 
 class Brew:
     def __init__(self, home: Path) -> None:
-        self._list, self._installs = home / ".brew", home / ".brew-installs"
+        self.home = home
+        self._list, self._installs, self._cache = home / ".brew", home / ".brew-installs", home / ".brew-cache"
+        self.taps: dict[str, list[object]] = {}  # the artifacts of casks from other people's taps, by token
         self.installed = True  # Homebrew itself
         self.prints = ""  # what an install says about what it can't install
 
@@ -30,6 +33,16 @@ class Brew:
         """Every line that it was asked to install."""
         return self._installs.read_text(encoding="utf-8").splitlines() if self._installs.exists() else []
 
+    def knows(self, **casks: tuple[str, str]) -> None:
+        """Write Homebrew's file of all casks, with these: a token, and the name and identifier of its app."""
+        data = {
+            token: {"raw_artifacts": [[":app", [f"{name}.app"]], [":uninstall", {":quit": identifier}]]}
+            for token, (name, identifier) in casks.items()
+        }
+        path = self._cache / "api/internal/packages.made_up.jws.json.payload"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n" + json.dumps({"casks": data}), encoding="utf-8")
+
     def run(
         self,
         args: Sequence[str],
@@ -45,6 +58,11 @@ class Brew:
         if args[1:] == DUMP:
             assert env == {"HOMEBREW_NO_AUTO_UPDATE": "1"}, "or status uses the network"
             return Completed(0, "\n".join([*self.here, ""]).encode(), "")
+        if args[1:] == ["--cache"]:
+            return Completed(0, f"{self._cache}\n".encode(), "")
+        if args[1:4] == ["info", "--json=v2", "--cask"]:
+            casks = [{"full_token": token, "artifacts": self.taps[token]} for token in args[4:]]
+            return Completed(0, json.dumps({"casks": casks}).encode(), "")
         # Nothing else, and above all not an install that Homebrew can be set to clean up after
         assert args[1:] == INSTALL, f"kitroll may not run {args}"
         lines = input.decode().splitlines()

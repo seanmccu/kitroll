@@ -8,6 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from bundles import install
 from macs import SECRET, URL, GitHub, Machine
 from shelf import Shelf
 
@@ -509,6 +510,32 @@ def test_an_app_that_was_removed_leaves_the_repo_with_the_next_save(
     saved.brew.here = []
     assert saved.run("save", "--yes") == 0
     assert "Brewfile" not in github.files("desktop") and saved.brew.asked == []
+
+
+def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    for name in ("Viewer", "Player"):
+        install(saved.applications, name, f"com.example.{name.lower()}")
+    saved.brew.knows(viewer=("Viewer", "com.example.viewer"))
+    assert saved.run("save", "--yes") == 0
+    assert "    app com.example.player: new: Player\n    cask viewer: new\n" in capsys.readouterr().out
+    assert saved.run("status") == 0
+    assert "    !! app com.example.player: Homebrew doesn't have Player" in capsys.readouterr().out
+
+    new = take_over(github, "new")
+    assert new.run("apply", "--yes") == 0
+    out = capsys.readouterr().out
+    assert "==> Left to you\n    app com.example.player: download Player. " in out
+    assert new.brew.here == ['cask "viewer"']
+    # It waits until somebody has done it, and a save leaves it in the repo until then
+    assert new.run("save", "--yes") == 0
+    assert github.files("desktop")["checklist.toml"] == '[download]\n"com.example.player" = "Player"\n'
+    assert json.loads(new.home.waiting.read_text()).keys() == {"app com.example.player"}
+    new.brew.knows(viewer=("Viewer", "com.example.viewer"))
+    install(new.applications, "Player", "com.example.player")
+    assert new.run("save", "--yes") == 0
+    assert json.loads(new.home.waiting.read_text()) == {}
 
 
 # status

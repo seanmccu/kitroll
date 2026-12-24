@@ -113,6 +113,8 @@ Each thing that kitroll saves has a name, which is the same in every command. It
 |---|---|
 | a config file | `file .zprofile` |
 | an app or tool, as in the `Brewfile` | `cask docker-desktop`, `brew gh`, `mas CotEditor`, `uv ruff`. [apps.md](apps.md) has all kinds |
+| an app that Homebrew doesn't have, by its identifier | `app com.example.viewer` |
+| a tool in `~/.local/bin`, which is named and not saved | `tool claude` |
 
 More come with the issues for settings ([#6](https://github.com/seanmccu/kitroll/issues/6),
 [#15](https://github.com/seanmccu/kitroll/issues/15)).

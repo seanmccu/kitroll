@@ -3,13 +3,13 @@ Homebrew."""
 
 import json
 import os
-import plistlib
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 import pytest
+from bundles import install
 
-from kitroll.casks import App, Cask, apps_in, find_cask, read_casks
+from kitroll.casks import App, Cask, apps_in, find_cask, read_casks, read_tap_casks
 from kitroll.errors import KitrollError
 from kitroll.runner import Completed
 
@@ -17,10 +17,10 @@ EDITOR = [[":app", ["Editor.app"]], [":zap", {":trash": ["~/Library/Caches/com.e
 
 
 class Homebrew:
-    """Knows only where its cache is."""
+    """Knows where its cache is, and about casks from taps what the test says."""
 
     def __init__(self, cache: Path) -> None:
-        self.cache = cache
+        self.cache, self.info, self.asked = cache, "", list[str]()
 
     def run(
         self,
@@ -32,6 +32,9 @@ class Homebrew:
         timeout: float | None = None,
         check: bool = True,
     ) -> Completed:
+        if args[1:4] == ["info", "--json=v2", "--cask"]:
+            self.asked = [*args[4:]]
+            return Completed(0, self.info.encode(), "")
         assert args == ["brew", "--cache"], f"no test may run {args}"
         return Completed(0, f"{self.cache}\n".encode(), "")
 
@@ -52,22 +55,6 @@ class Homebrew:
 @pytest.fixture
 def homebrew(tmp_path: Path) -> Homebrew:
     return Homebrew(tmp_path / "cache")
-
-
-@pytest.fixture
-def applications(tmp_path: Path) -> Path:
-    folder = tmp_path / "Applications"
-    folder.mkdir()
-    return folder
-
-
-def install(folder: Path, name: str, identifier: object, *, from_app_store: bool = False) -> Path:
-    contents = folder / f"{name}.app/Contents"
-    contents.mkdir(parents=True)
-    (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": identifier}))
-    if from_app_store:
-        (contents / "_MASReceipt").mkdir()
-    return contents.parent
 
 
 def app(name: str, identifier: str | None) -> App:
@@ -257,3 +244,43 @@ def test_of_several_casks_the_plain_one_is_taken_and_then_the_first_by_name() ->
     for casks in (both, both[::-1]):
         assert find_cask(editor, casks) == "editor"
         assert find_cask(editor, [cask for cask in casks if "@" in cask.token]) == "a@beta"
+
+
+def test_of_several_casks_that_fit_as_well_the_installed_one_is_taken() -> None:
+    """Or an app that Homebrew installed from editor@beta would be saved as editor too."""
+    casks = [cask(token, "Editor", removes='"com.example.editor"') for token in ("editor", "editor@beta")]
+    manager = cask("manager", removes='"com.example.editor"')
+    editor = app("Editor", "com.example.editor")
+    assert find_cask(editor, [*casks, manager], ["editor@beta", "manager"]) == "editor@beta"
+    # manager names the identifier too, but isn't the app
+    assert find_cask(editor, [*casks, manager], ["manager"]) == "editor"
+
+
+def test_casks_from_taps_come_from_brew_info(homebrew: Homebrew) -> None:
+    artifacts = [
+        {"app": ["Old.app", {"target": "New.app"}], "target": "/Applications/New.app"},
+        {"binary": ["tool"], "target": "/opt/homebrew/bin/tool"},
+        {"postflight": None},
+        {"uninstall": [{"quit": "com.example.new"}]},
+        {"zap": [{"trash": "~/Library/com.example.other"}]},
+    ]
+    homebrew.info = json.dumps({"formulae": [], "casks": [{"full_token": "you/tap/new", "artifacts": artifacts}]})
+    casks = read_tap_casks(homebrew, ["you/tap/new"])
+    assert homebrew.asked == ["you/tap/new"]
+    assert [(found.token, set(found.apps)) for found in casks] == [("you/tap/new", {"New"})]
+    for name, identifier in (("New", None), ("Else", "com.example.new"), ("Else", "com.example.other")):
+        assert find_cask(app(name, identifier), casks) == "you/tap/new"
+    assert find_cask(app("tool", "com.example.tool"), casks) is None
+
+
+def test_without_casks_from_taps_homebrew_isnt_asked(homebrew: Homebrew) -> None:
+    assert read_tap_casks(homebrew, []) == [] and homebrew.asked == []
+
+
+@pytest.mark.parametrize(
+    "info", ["", "[]", '{"casks": [{"token": "new"}]}', '{"casks": [{"artifacts": [{"app": 1}]}]}']
+)
+def test_brew_info_in_another_format_is_an_error(info: str, homebrew: Homebrew) -> None:
+    homebrew.info = info
+    with pytest.raises(KitrollError, match="brew info printed about casks isn't in the format"):
+        read_tap_casks(homebrew, ["you/tap/new"])

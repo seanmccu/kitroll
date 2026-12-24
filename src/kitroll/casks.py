@@ -1,13 +1,13 @@
-"""The Homebrew cask of an app that was installed by hand. The casks come from Homebrew's own copy on the disk, so
-nothing here uses the network. The format of that file isn't documented, so one that looks different is an error: if
-kitroll found no casks in it, it would take every app for one that has none."""
+"""The Homebrew cask of an app: whether Homebrew installed it, or could have. The casks come from Homebrew's own copy on
+the disk, so nothing here uses the network. The format of that file isn't documented, so one that looks different is an
+error: if kitroll found no casks in it, it would take every app for one that has none."""
 
 import json
 import logging
 import os
 import plistlib
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -63,14 +63,26 @@ def read_casks(runner: Runner) -> list[Cask]:
     return casks
 
 
-def find_cask(app: App, casks: Sequence[Cask]) -> str | None:
+def read_tap_casks(runner: Runner, tokens: Sequence[str]) -> list[Cask]:
+    """The casks with these tokens, such as you/tap/viewer. Homebrew's file has none from other people's taps."""
+    if not tokens:
+        return []
+    info = ["brew", "info", "--json=v2", "--cask", *tokens]
+    try:
+        found = json.loads(runner.run(info, env={"HOMEBREW_NO_AUTO_UPDATE": "1"}).stdout)["casks"]
+        return [_tap_cask(cask) for cask in found]
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise KitrollError("what brew info printed about casks isn't in the format that kitroll knows") from e
+
+
+def find_cask(app: App, casks: Sequence[Cask], installed: Collection[str] = ()) -> str | None:
     """The token of the app's cask, or None if it has none. The identifier says more than the name, but can also be in
-    the cask of another app."""
+    the cask of another app. Of several that fit as well, it is the one that is installed."""
     by_name = {cask.token for cask in casks if app.name in cask.apps}
     by_identifier = {cask.token for cask in casks if app.identifier and _has(cask.removes, app.identifier)}
     found = by_name & by_identifier or by_identifier or by_name
     # The plain one before its variants, such as editor before editor@beta
-    return min(found, key=lambda token: ("@" in token, token), default=None)
+    return min(found, key=lambda token: (token not in installed, "@" in token, token), default=None)
 
 
 def _bundles(folder: Path) -> Iterator[Path]:
@@ -118,6 +130,13 @@ def _cask(token: str, data: Any) -> Cask:
             case [":uninstall" | ":zap", steps]:
                 removes.append(json.dumps(steps, ensure_ascii=False))
     return Cask(token, frozenset(apps), "\n".join(removes))
+
+
+def _tap_cask(data: Any) -> Cask:
+    artifacts = data["artifacts"]
+    apps = frozenset(PurePosixPath(artifact["target"]).stem for artifact in artifacts if "app" in artifact)
+    removes = [artifact[key] for artifact in artifacts for key in ("uninstall", "zap") if key in artifact]
+    return Cask(data["full_token"], apps, json.dumps(removes, ensure_ascii=False))
 
 
 def _has(text: str, identifier: str) -> bool:
