@@ -14,6 +14,8 @@ each one on it that was changed on this Mac. macOS doesn't note who set a value,
 - **It has "Apple's own",** which is for a setting that holds several things, such as Terminal's profiles. macOS puts
   things in it by itself, and [what isn't from Apple](#settings-that-hold-several-things) is saved.
 
+What you chose while setting up the Mac counts as well. So the region is saved on every Mac.
+
 If you choose the value that is a default, kitroll can't tell that from a Mac that nobody changed, and doesn't save it.
 What macOS may set by itself in a way that looks like your choice is [not on the list](#left-off-the-list).
 
@@ -103,12 +105,33 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
   keys for them are saved.
 - **Other profiles of Apple's in Terminal that you changed.** Only the default one is saved. To keep another one, make a
   copy of it in Terminal: that has a name of its own.
+- **Text Input in the menu bar** (`com.apple.TextInputMenu`, `visible`). macOS writes it by itself, by the number of
+  input sources.
+- **The language that macOS checks spelling in** (`NSPreferredSpellServerLanguage`). macOS changes it when your
+  languages change.
+- **Live Activities from an iPhone** (`com.apple.controlcenter`, `RemoteLiveActivitiesEnabled`). The menu bar's own
+  program writes it, and nothing shows its default.
+- **Captions for videos** (`com.apple.mediaaccessibility`, `MACaptionDisplayType`). An app that plays a video can set it
+  too, when you turn on its subtitles.
+- **The warning before removing something from iCloud Drive** (`com.apple.finder`,
+  `FXEnableRemoveFromICloudDriveWarning`). Finder took it out again when it started, on a Mac without iCloud Drive. An
+  apply would set it each time.
 - **The columns of Finder's list view.** Finder stores which ones show together with the widths that the window happened
   to have, for every column.
 - **The options of Finder's column view.** Finder writes them all at once, and nothing shows what it starts with.
 - **The background of Finder's icon view.** A picture is stored as a place on this Mac's disk.
 - **How the windows for opening and saving a file look,** and the size of Finder's windows. macOS writes those by
   itself.
+
+These are left off for another reason:
+
+- **Siri and Dictation** need a consent or an account on each Mac.
+- **Text replacements and the names of Finder's tags** come from iCloud.
+- **Who can use AirPlay to this Mac** is partly in a file that needs an administrator. Whether AirPlay Receiver is on is
+  saved.
+- **The wallpaper,** and what hardly anybody changes or only an old Mac has: the actions for CDs and DVDs, the Touch
+  Bar, Sidecar's sidebar, announcing the time, the style of a photo screen saver, the Script menu, Services, Finder's
+  toolbar, and Terminal's window groups and encodings.
 
 ## The list
 
@@ -170,6 +193,24 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 | `com.apple.keyboard.fnState` | F1, F2 and so on are standard function keys | `false` | after signing out |
 | `com.apple.sound.beep.volume` | alert volume: 1 is the loudest | `1` | after signing out |
 | `NSUserKeyEquivalents` | keyboard shortcuts for menu items, in all apps | not set | when an app is opened again |
+| `userMenuExtraStyle` | the user menu shows: 0 the name, 1 the account name, 2 an icon | `2` | ControlCenter restarts |
+| `SLSMenuBarUseBlurredAppearance` | show the menu bar background | `false` | after signing out |
+| `CGDisableCursorLocationMagnification` | shaking the pointer doesn't make it larger | `false` | after signing out |
+| `AppleIconAppearanceTheme` | icon and widget style, such as RegularDark or TintedAutomatic | not set | after signing out |
+| `AppleIconAppearanceTintColor` | color of tinted icons | not set | after signing out |
+| `AppleIconAppearanceCustomTintColor` | own color of tinted icons, as four numbers | not set | after signing out |
+| `com.apple.sound.beep.sound` | alert sound, the file that it is in | not set | after signing out |
+| `com.apple.sound.beep.feedback` | play feedback when the volume changes: 1 is on | `0` | after signing out |
+| `com.apple.sound.beep.flash` | flash the screen when an alert sounds: 1 is on | `0` | after signing out |
+| `com.apple.sound.uiaudio.enabled` | sound effects of the user interface: 0 is off | `1` | after signing out |
+| `NSSmartReplyEnabled` | show suggested replies | `true` | when an app is opened again |
+| `AppleLiveTextEnabled` | Live Text: select text in images | not set | when an app is opened again |
+| `AppleMeasurementUnits` | measurement: Centimeters or Inches | not set | when an app is opened again |
+| `AppleMetricUnits` | metric units | not set | when an app is opened again |
+| `AppleTemperatureUnit` | temperature: Celsius or Fahrenheit | not set | when an app is opened again |
+| `AppleCollationOrder` | sort order of lists | not set | when an app is opened again |
+| `AppleLocale` | region | not set | after signing out |
+| `TISRomanSwitchState` | Caps Lock switches to and from the last Latin input source: 0 off, 1 on | not set | after signing out |
 
 ### `com.apple.symbolichotkeys`
 
@@ -209,6 +250,12 @@ is saved there.
 | `wvous-tr-corner` | hot corner, top right: 1 is none | `1` | Dock restarts |
 | `wvous-bl-corner` | hot corner, bottom left: 1 is none | `1` | Dock restarts |
 | `wvous-br-corner` | hot corner, bottom right: 1 is none, 14 Quick Note | `1` or `14` | Dock restarts |
+| `enterMissionControlByTopWindowDrag` | drag a window to the top of the screen for Mission Control | `true` | Dock restarts |
+| `workspaces-auto-swoosh` | switch to a Space with the app's windows | `true` | Dock restarts |
+| `wvous-tl-modifier` | keys held for the hot corner, top left: 0 is none | `0` | Dock restarts |
+| `wvous-tr-modifier` | keys held for the hot corner, top right: 0 is none | `0` | Dock restarts |
+| `wvous-bl-modifier` | keys held for the hot corner, bottom left: 0 is none | `0` | Dock restarts |
+| `wvous-br-modifier` | keys held for the hot corner, bottom right: 0 is none | `0` | Dock restarts |
 
 ### `com.apple.spaces`
 
@@ -230,6 +277,16 @@ The desktop, Stage Manager and tiled windows.
 | `EnableTopTilingByEdgeDrag` | drag a window to the menu bar to fill the screen | `true` | WindowManager restarts |
 | `EnableTilingOptionAccelerator` | hold Option while dragging a window to tile it | `true` | WindowManager restarts |
 | `EnableTiledWindowMargins` | tiled windows have margins | `true` | WindowManager restarts |
+| `HideDesktop` | hide items on the desktop in Stage Manager | `true` | WindowManager restarts |
+| `AutoHide` | hide recent apps in Stage Manager | `false` | WindowManager restarts |
+| `StageManagerHideWidgets` | hide widgets in Stage Manager | `false` | WindowManager restarts |
+| `AppWindowGroupingBehavior` | Stage Manager shows an app's windows: 0 one at a time, 1 all at once | `1` | WindowManager restarts |
+
+### `com.apple.widgets`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `widgetAppearance` | widgets on the desktop are: 0 monochrome, 1 in full color, 2 automatic | not set | after signing out |
 
 ### `com.apple.finder`
 
@@ -286,6 +343,13 @@ desktop has groups, an order by name isn't saved, since Finder sets that by itse
 | `StandardViewSettings/GalleryViewSettings/arrangeBy` | sort gallery view by: name, kind, size, label or a date, such as dateAdded | `name` | Finder restarts |
 | `StandardViewSettings/GalleryViewSettings/iconSize` | thumbnail size in gallery view | `48` | Finder restarts |
 | `StandardViewSettings/GalleryViewSettings/showIconPreview` | thumbnails in gallery view show a preview | `true` | Finder restarts |
+| `ShowPreviewPane` | show the preview | `false` | Finder restarts |
+| `FXArrangeGroupViewBy` | sort inside groups by | `Name` | Finder restarts |
+| `RecentsArrangeGroupViewBy` | group Recents by | `Date Last Opened` | Finder restarts |
+| `FontSizeCategory` | text size in Finder | `DEFAULT` | Finder restarts |
+| `_FXEnableColumnAutoSizing` | columns are as wide as their names | `false` | Finder restarts |
+| `FinderSounds` | Finder plays sounds | `true` | Finder restarts |
+| `WarnOpeningItemsLimit` | warn before opening more items than this | `25` | Finder restarts |
 
 ### `com.apple.desktopservices`
 
@@ -306,6 +370,16 @@ Screenshots.
 | `disable-shadow` | no shadow around the screenshot of a window | `false` | SystemUIServer restarts |
 | `show-thumbnail` | show a thumbnail after a screenshot | `true` | SystemUIServer restarts |
 | `include-date` | put the date in the name of a screenshot | `true` | SystemUIServer restarts |
+| `save-selections` | remember the last selection | `true` | SystemUIServer restarts |
+| `showsCursor` | show the pointer in screenshots | `false` | SystemUIServer restarts |
+| `showsClicks` | show clicks in screen recordings | `false` | SystemUIServer restarts |
+| `captureHDR` | capture in HDR | `false` | SystemUIServer restarts |
+| `captureDelay` | seconds until a screenshot is taken | `0` | SystemUIServer restarts |
+| `target` | screenshots and screen recordings go to: file, clipboard, preview, mail or messages | `file` | SystemUIServer restarts |
+| `target-screenshot` | the same for screenshots alone | `file` | SystemUIServer restarts |
+| `target-screenrecording` | the same for screen recordings alone | `file` | SystemUIServer restarts |
+| `location-screenshot` | the folder for screenshots alone | not set | SystemUIServer restarts |
+| `location-screenrecording` | the folder for screen recordings alone | not set | SystemUIServer restarts |
 
 ### `com.apple.menuextra.clock`
 
@@ -316,12 +390,21 @@ Screenshots.
 | `ShowDate` | the clock shows the date: 0 when there is room, 1 always, 2 never | `0` | ControlCenter restarts |
 | `IsAnalog` | analog clock | `false` | ControlCenter restarts |
 | `FlashDateSeparators` | flash the clock's separators | `false` | ControlCenter restarts |
+| `ShowAMPM` | the clock shows AM and PM | `true` | ControlCenter restarts |
 
 ### `currentHost com.apple.controlcenter`
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
 | `BatteryShowPercentage` | battery percentage in the menu bar | `false` | ControlCenter restarts |
+| `BatteryShowEnergyMode` | when the battery menu shows the energy mode: 0 or 1 | `1` | ControlCenter restarts |
+| `AirplayReceiverEnabled` | AirPlay Receiver | `true` | ControlCenter restarts |
+
+### `com.apple.controlcenter`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `ShowLiveActivitiesAtLockScreen` | show Live Activities when locked | `true` | after signing out |
 
 ### `com.apple.AppleMultitouchTrackpad`
 
@@ -402,6 +485,7 @@ The same gestures once more. System Settings shows what is here.
 | `com.apple.trackpad.fiveFingerPinchSwipeGesture` | pinch or spread five fingers: 0 off, 2 apps and desktop | `2` | after signing out |
 | `com.apple.trackpad.momentumScroll` | scrolling with inertia | `true` | after signing out |
 | `com.apple.trackpad.scrollBehavior` | use the trackpad for scrolling: 0 off, 2 on | `2` | after signing out |
+| `AppleFontSmoothing` | font smoothing: 0 off, 1 light, 2 medium, 3 strong | not set | after signing out |
 
 ### `com.apple.AppleMultitouchMouse`
 
@@ -427,11 +511,23 @@ A wireless Magic Mouse.
 | `MouseTwoFingerDoubleTapGesture` | Mission Control, double-tap with two fingers: 0 off, 3 on | `3` | after signing out |
 | `MouseMomentumScroll` | scrolling with inertia | `true` | after signing out |
 
+### `currentHost com.apple.soundpref`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `AlertsUseMainDevice` | alerts use the selected output device: 0 is off | `1` | after signing out |
+
 ### `currentHost com.apple.screensaver`
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
 | `idleTime` | seconds until the screen saver starts: 0 is never | `1200` | after signing out |
+
+### `com.apple.screensaver`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `tokenRemovalAction` | start the screen saver when a smart card is removed: 1 is on | `0` | after signing out |
 
 ### `com.apple.Terminal`
 
@@ -443,6 +539,71 @@ A wireless Magic Mouse.
 | `Startup Window Settings` | the profile of Terminal's first window | `Clear Dark` or `Basic` | when an app is opened again |
 | `SecureKeyboardEntry` | secure keyboard entry in Terminal | `false` | when an app is opened again |
 | `Window Settings` | Terminal's profiles | Apple's own | when an app is opened again |
+| `NewWindowSettingsBehavior` | new Terminal windows open with: 1 the default profile, 2 the same profile | `1` | when an app is opened again |
+| `NewTabSettingsBehavior` | new Terminal tabs open with: 1 the default profile, 2 the same profile | `2` | when an app is opened again |
+| `FocusFollowsMouse` | focus follows the pointer in Terminal | `false` | when an app is opened again |
+| `NewWindowWorkingDirectoryBehavior` | the folder that new Terminal windows open in | not set | when an app is opened again |
+| `NewTabWorkingDirectoryBehavior` | the folder that new Terminal tabs open in | not set | when an app is opened again |
+| `Command1Through9SwitchesTabs` | Command-1 to Command-9 switch tabs in Terminal | not set | when an app is opened again |
+
+### `com.apple.sharingd`
+
+AirDrop. Everyone ends after ten minutes, and macOS then goes back to Contacts Only by itself. So only Off is saved.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `DiscoverableMode` | AirDrop: Off | `Contacts Only` or `Everyone` | after signing out |
+
+### `currentHost com.apple.coreservices.useractivityd`
+
+Handoff.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `ActivityAdvertisingAllowed` | Handoff to other devices | `true` | after signing out |
+| `ActivityReceivingAllowed` | Handoff from other devices | `true` | after signing out |
+
+### `currentHost com.apple.universalcontrol`
+
+One keyboard and pointer for several devices.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `Disable` | no pointer and keyboard shared with nearby devices | `false` | after signing out |
+| `DisableMagicEdges` | pushing the pointer through a screen edge doesn't connect a nearby device | `false` | after signing out |
+
+### `currentHost com.apple.Bluetooth`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `PrefKeyServicesEnabled` | Bluetooth Sharing | `false` | after signing out |
+
+### `com.apple.onetimepasscodes`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `DeleteVerificationCodes` | delete verification codes after use | not set | when an app is opened again |
+
+### `com.apple.AdLib`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `allowApplePersonalizedAdvertising` | Apple's personalized ads | `false` | when an app is opened again |
+
+### `com.apple.EmojiPreferences`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `GenmojiSuggestions` | suggest Genmoji and mixed emoji | not set | when an app is opened again |
+
+### `com.apple.speech.synthesis.general.prefs`
+
+Spoken Content, in the settings for accessibility.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `SpokenUIUseSpeakingHotKeyFlag` | speak the selection | `false` | after signing out |
+| `TalkingAlertsSpeakTextFlag` | speak announcements | `false` | after signing out |
 
 ### `com.apple.TextEdit`
 

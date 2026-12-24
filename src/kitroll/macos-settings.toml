@@ -65,6 +65,24 @@ AppleEnableMouseSwipeNavigateWithScrolls = { type = "bool", default = false, abo
 "com.apple.keyboard.fnState" = { type = "bool", default = false, sign_out = true, about = "F1, F2 and so on are standard function keys" }
 "com.apple.sound.beep.volume" = { type = "float", default = 1.0, sign_out = true, about = "alert volume: 1 is the loudest" }
 NSUserKeyEquivalents = { type = "menu items", default = [], about = "keyboard shortcuts for menu items, in all apps" }
+userMenuExtraStyle = { type = "int", default = 2, restart = "ControlCenter", about = "the user menu shows: 0 the name, 1 the account name, 2 an icon" }
+SLSMenuBarUseBlurredAppearance = { type = "bool", default = false, sign_out = true, about = "show the menu bar background" }
+CGDisableCursorLocationMagnification = { type = "bool", default = false, sign_out = true, about = "shaking the pointer doesn't make it larger" }
+AppleIconAppearanceTheme = { type = "string", default = [], sign_out = true, about = "icon and widget style, such as RegularDark or TintedAutomatic" }
+AppleIconAppearanceTintColor = { type = "string", default = [], sign_out = true, about = "color of tinted icons" }
+AppleIconAppearanceCustomTintColor = { type = "string", default = [], sign_out = true, about = "own color of tinted icons, as four numbers" }
+"com.apple.sound.beep.sound" = { type = "path", default = [], sign_out = true, about = "alert sound, the file that it is in" }
+"com.apple.sound.beep.feedback" = { type = "int", default = 0, sign_out = true, about = "play feedback when the volume changes: 1 is on" }
+"com.apple.sound.beep.flash" = { type = "int", default = 0, sign_out = true, about = "flash the screen when an alert sounds: 1 is on" }
+"com.apple.sound.uiaudio.enabled" = { type = "int", default = 1, sign_out = true, about = "sound effects of the user interface: 0 is off" }
+NSSmartReplyEnabled = { type = "bool", default = true, about = "show suggested replies" }
+AppleLiveTextEnabled = { type = "bool", default = [], about = "Live Text: select text in images" }
+AppleMeasurementUnits = { type = "string", default = [], about = "measurement: Centimeters or Inches" }
+AppleMetricUnits = { type = "bool", default = [], about = "metric units" }
+AppleTemperatureUnit = { type = "string", default = [], about = "temperature: Celsius or Fahrenheit" }
+AppleCollationOrder = { type = "string", default = [], about = "sort order of lists" }
+AppleLocale = { type = "string", default = [], sign_out = true, about = "region" }
+TISRomanSwitchState = { type = "int", default = [], sign_out = true, about = "Caps Lock switches to and from the last Latin input source: 0 off, 1 on" }
 
 ["com.apple.symbolichotkeys"]
 AppleSymbolicHotKeys = { type = "shortcuts", default = "Apple's own", sign_out = true, about = "macOS's keyboard shortcuts, by Apple's number for each" }
@@ -96,6 +114,12 @@ wvous-tr-corner = { type = "int", default = 1, restart = "Dock", about = "hot co
 wvous-bl-corner = { type = "int", default = 1, restart = "Dock", about = "hot corner, bottom left: 1 is none" }
 # Setup makes it 14 on some versions
 wvous-br-corner = { type = "int", default = [1, 14], restart = "Dock", about = "hot corner, bottom right: 1 is none, 14 Quick Note" }
+enterMissionControlByTopWindowDrag = { type = "bool", default = true, restart = "Dock", about = "drag a window to the top of the screen for Mission Control" }
+workspaces-auto-swoosh = { type = "bool", default = true, restart = "Dock", about = "switch to a Space with the app's windows" }
+wvous-tl-modifier = { type = "int", default = 0, restart = "Dock", about = "keys held for the hot corner, top left: 0 is none" }
+wvous-tr-modifier = { type = "int", default = 0, restart = "Dock", about = "keys held for the hot corner, top right: 0 is none" }
+wvous-bl-modifier = { type = "int", default = 0, restart = "Dock", about = "keys held for the hot corner, bottom left: 0 is none" }
+wvous-br-modifier = { type = "int", default = 0, restart = "Dock", about = "keys held for the hot corner, bottom right: 0 is none" }
 
 ["com.apple.spaces"]
 spans-displays = { type = "bool", default = false, sign_out = true, about = "one Space spans all displays" }
@@ -109,6 +133,13 @@ EnableTilingByEdgeDrag = { type = "bool", default = true, restart = "WindowManag
 EnableTopTilingByEdgeDrag = { type = "bool", default = true, restart = "WindowManager", about = "drag a window to the menu bar to fill the screen" }
 EnableTilingOptionAccelerator = { type = "bool", default = true, restart = "WindowManager", about = "hold Option while dragging a window to tile it" }
 EnableTiledWindowMargins = { type = "bool", default = true, restart = "WindowManager", about = "tiled windows have margins" }
+HideDesktop = { type = "bool", default = true, restart = "WindowManager", about = "hide items on the desktop in Stage Manager" }
+AutoHide = { type = "bool", default = false, restart = "WindowManager", about = "hide recent apps in Stage Manager" }
+StageManagerHideWidgets = { type = "bool", default = false, restart = "WindowManager", about = "hide widgets in Stage Manager" }
+AppWindowGroupingBehavior = { type = "int", default = 1, restart = "WindowManager", about = "Stage Manager shows an app's windows: 0 one at a time, 1 all at once" }
+
+["com.apple.widgets"]
+widgetAppearance = { type = "int", default = [], sign_out = true, about = "widgets on the desktop are: 0 monochrome, 1 in full color, 2 automatic" }
 
 ["com.apple.finder"]
 AppleShowAllFiles = { type = "bool", default = false, restart = "Finder", about = "show hidden files" }
@@ -159,6 +190,13 @@ FXPreferredGroupBy = { type = "string", default = "None", restart = "Finder", ab
 "StandardViewSettings/GalleryViewSettings/arrangeBy" = { type = "string", default = "name", restart = "Finder", about = "sort gallery view by: name, kind, size, label or a date, such as dateAdded" }
 "StandardViewSettings/GalleryViewSettings/iconSize" = { type = "float", default = 48.0, restart = "Finder", about = "thumbnail size in gallery view" }
 "StandardViewSettings/GalleryViewSettings/showIconPreview" = { type = "bool", default = true, restart = "Finder", about = "thumbnails in gallery view show a preview" }
+ShowPreviewPane = { type = "bool", default = false, restart = "Finder", about = "show the preview" }
+FXArrangeGroupViewBy = { type = "string", default = "Name", restart = "Finder", about = "sort inside groups by" }
+RecentsArrangeGroupViewBy = { type = "string", default = "Date Last Opened", restart = "Finder", about = "group Recents by" }
+FontSizeCategory = { type = "string", default = "DEFAULT", restart = "Finder", about = "text size in Finder" }
+_FXEnableColumnAutoSizing = { type = "bool", default = false, restart = "Finder", about = "columns are as wide as their names" }
+FinderSounds = { type = "bool", default = true, restart = "Finder", about = "Finder plays sounds" }
+WarnOpeningItemsLimit = { type = "int", default = 25, restart = "Finder", about = "warn before opening more items than this" }
 
 ["com.apple.desktopservices"]
 DSDontWriteNetworkStores = { type = "bool", default = false, sign_out = true, about = "no .DS_Store files on network drives" }
@@ -171,6 +209,16 @@ type = { type = "string", default = "png", restart = "SystemUIServer", about = "
 disable-shadow = { type = "bool", default = false, restart = "SystemUIServer", about = "no shadow around the screenshot of a window" }
 show-thumbnail = { type = "bool", default = true, restart = "SystemUIServer", about = "show a thumbnail after a screenshot" }
 include-date = { type = "bool", default = true, restart = "SystemUIServer", about = "put the date in the name of a screenshot" }
+save-selections = { type = "bool", default = true, restart = "SystemUIServer", about = "remember the last selection" }
+showsCursor = { type = "bool", default = false, restart = "SystemUIServer", about = "show the pointer in screenshots" }
+showsClicks = { type = "bool", default = false, restart = "SystemUIServer", about = "show clicks in screen recordings" }
+captureHDR = { type = "bool", default = false, restart = "SystemUIServer", about = "capture in HDR" }
+captureDelay = { type = "int", default = 0, restart = "SystemUIServer", about = "seconds until a screenshot is taken" }
+target = { type = "string", default = "file", restart = "SystemUIServer", about = "screenshots and screen recordings go to: file, clipboard, preview, mail or messages" }
+target-screenshot = { type = "string", default = "file", restart = "SystemUIServer", about = "the same for screenshots alone" }
+target-screenrecording = { type = "string", default = "file", restart = "SystemUIServer", about = "the same for screen recordings alone" }
+location-screenshot = { type = "path", default = [], restart = "SystemUIServer", about = "the folder for screenshots alone" }
+location-screenrecording = { type = "path", default = [], restart = "SystemUIServer", about = "the folder for screen recordings alone" }
 
 ["com.apple.menuextra.clock"]
 ShowSeconds = { type = "bool", default = false, restart = "ControlCenter", about = "the clock shows seconds" }
@@ -178,9 +226,15 @@ ShowDayOfWeek = { type = "bool", default = true, restart = "ControlCenter", abou
 ShowDate = { type = "int", default = 0, restart = "ControlCenter", about = "the clock shows the date: 0 when there is room, 1 always, 2 never" }
 IsAnalog = { type = "bool", default = false, restart = "ControlCenter", about = "analog clock" }
 FlashDateSeparators = { type = "bool", default = false, restart = "ControlCenter", about = "flash the clock's separators" }
+ShowAMPM = { type = "bool", default = true, restart = "ControlCenter", about = "the clock shows AM and PM" }
 
 ["currentHost com.apple.controlcenter"]
 BatteryShowPercentage = { type = "bool", default = false, restart = "ControlCenter", about = "battery percentage in the menu bar" }
+BatteryShowEnergyMode = { type = "int", default = 1, restart = "ControlCenter", about = "when the battery menu shows the energy mode: 0 or 1" }
+AirplayReceiverEnabled = { type = "bool", default = true, restart = "ControlCenter", about = "AirPlay Receiver" }
+
+["com.apple.controlcenter"]
+ShowLiveActivitiesAtLockScreen = { type = "bool", default = true, sign_out = true, about = "show Live Activities when locked" }
 
 # macOS keeps a gesture of the trackpad in three places: here for the one that is built in, in the next table for a wireless
 # one, and in currentHost NSGlobalDomain, where System Settings reads its switches. It writes all three, so an apply has to
@@ -246,6 +300,7 @@ TrackpadScroll = { type = "bool", default = true, sign_out = true, about = "use 
 "com.apple.trackpad.fiveFingerPinchSwipeGesture" = { type = "int", default = 2, sign_out = true, about = "pinch or spread five fingers: 0 off, 2 apps and desktop" }
 "com.apple.trackpad.momentumScroll" = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
 "com.apple.trackpad.scrollBehavior" = { type = "int", default = 2, sign_out = true, about = "use the trackpad for scrolling: 0 off, 2 on" }
+AppleFontSmoothing = { type = "int", default = [], sign_out = true, about = "font smoothing: 0 off, 1 light, 2 medium, 3 strong" }
 
 # A Magic Mouse has two places, and System Settings writes both: with a cable, and wireless in the next table
 ["com.apple.AppleMultitouchMouse"]
@@ -262,8 +317,14 @@ MouseTwoFingerHorizSwipeGesture = { type = "int", default = 2, sign_out = true, 
 MouseTwoFingerDoubleTapGesture = { type = "int", default = 3, sign_out = true, about = "Mission Control, double-tap with two fingers: 0 off, 3 on" }
 MouseMomentumScroll = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
 
+["currentHost com.apple.soundpref"]
+AlertsUseMainDevice = { type = "int", default = 1, sign_out = true, about = "alerts use the selected output device: 0 is off" }
+
 ["currentHost com.apple.screensaver"]
 idleTime = { type = "int", default = 1200, sign_out = true, about = "seconds until the screen saver starts: 0 is never" }
+
+["com.apple.screensaver"]
+tokenRemovalAction = { type = "int", default = 0, sign_out = true, about = "start the screen saver when a smart card is removed: 1 is on" }
 
 ["com.apple.Terminal"]
 # Basic is the older default. An update to a newer macOS keeps it if that profile was changed
@@ -271,6 +332,40 @@ idleTime = { type = "int", default = 1200, sign_out = true, about = "seconds unt
 "Startup Window Settings" = { type = "string", default = ["Clear Dark", "Basic"], about = "the profile of Terminal's first window" }
 SecureKeyboardEntry = { type = "bool", default = false, about = "secure keyboard entry in Terminal" }
 "Window Settings" = { type = "profiles", default = "Apple's own", about = "Terminal's profiles" }
+NewWindowSettingsBehavior = { type = "int", default = 1, about = "new Terminal windows open with: 1 the default profile, 2 the same profile" }
+NewTabSettingsBehavior = { type = "int", default = 2, about = "new Terminal tabs open with: 1 the default profile, 2 the same profile" }
+FocusFollowsMouse = { type = "bool", default = false, about = "focus follows the pointer in Terminal" }
+NewWindowWorkingDirectoryBehavior = { type = "int", default = [], about = "the folder that new Terminal windows open in" }
+NewTabWorkingDirectoryBehavior = { type = "int", default = [], about = "the folder that new Terminal tabs open in" }
+Command1Through9SwitchesTabs = { type = "bool", default = [], about = "Command-1 to Command-9 switch tabs in Terminal" }
+
+["com.apple.sharingd"]
+# Everyone ends after ten minutes, and macOS then writes Contacts Only by itself
+DiscoverableMode = { type = "string", default = ["Contacts Only", "Everyone"], sign_out = true, about = "AirDrop: Off" }
+
+["currentHost com.apple.coreservices.useractivityd"]
+ActivityAdvertisingAllowed = { type = "bool", default = true, sign_out = true, about = "Handoff to other devices" }
+ActivityReceivingAllowed = { type = "bool", default = true, sign_out = true, about = "Handoff from other devices" }
+
+["currentHost com.apple.universalcontrol"]
+Disable = { type = "bool", default = false, sign_out = true, about = "no pointer and keyboard shared with nearby devices" }
+DisableMagicEdges = { type = "bool", default = false, sign_out = true, about = "pushing the pointer through a screen edge doesn't connect a nearby device" }
+
+["currentHost com.apple.Bluetooth"]
+PrefKeyServicesEnabled = { type = "bool", default = false, sign_out = true, about = "Bluetooth Sharing" }
+
+["com.apple.onetimepasscodes"]
+DeleteVerificationCodes = { type = "bool", default = [], about = "delete verification codes after use" }
+
+["com.apple.AdLib"]
+allowApplePersonalizedAdvertising = { type = "bool", default = false, about = "Apple's personalized ads" }
+
+["com.apple.EmojiPreferences"]
+GenmojiSuggestions = { type = "bool", default = [], about = "suggest Genmoji and mixed emoji" }
+
+["com.apple.speech.synthesis.general.prefs"]
+SpokenUIUseSpeakingHotKeyFlag = { type = "bool", default = false, sign_out = true, about = "speak the selection" }
+TalkingAlertsSpeakTextFlag = { type = "bool", default = false, sign_out = true, about = "speak announcements" }
 
 ["com.apple.TextEdit"]
 RichText = { type = "bool", default = true, about = "new documents are rich text" }
