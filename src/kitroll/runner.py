@@ -4,9 +4,11 @@ line, and tests pass a fake instead, so that they never change the Mac they run 
 import logging
 import os
 import shlex
+import signal
 import subprocess
 import time
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -15,6 +17,7 @@ from kitroll.errors import KitrollError
 
 SHOWN = 1000  # how many characters of a command the log and an error show
 LAST_LINES = 10  # how much of what a failed program printed goes on the screen
+STOP_SECONDS = 2  # how long a program that is told to stop may take to clean up
 
 _log = logging.getLogger(__name__)
 
@@ -58,6 +61,9 @@ class Runner(Protocol):
         """Run a program and return what it printed. env adds to kitroll's own environment. With check, an exit code
         other than 0 raises CommandFailed.
 
+        A program that takes longer than timeout seconds is stopped, with every program it started, and raises
+        CommandFailed. One with a timeout also has no terminal, so it can't wait there for a password.
+
         An argument that is private has to be Hidden. input, env and the output are never logged."""
         ...
 
@@ -80,9 +86,7 @@ class SubprocessRunner:
         try:
             # Always with an input, if an empty one: a program that reads kitroll's own would wait for an answer to a
             # question nobody sees
-            done = subprocess.run(
-                args, input=input, capture_output=True, env={**os.environ, **(env or {})}, cwd=cwd, timeout=timeout
-            )
+            done = _run(args, input, {**os.environ, **(env or {})}, cwd, timeout)
         except subprocess.TimeoutExpired:
             _ran(shown, "timed out", started)
             # from None: the text of TimeoutExpired has the arguments as they are
@@ -100,6 +104,35 @@ class SubprocessRunner:
                 shown, f"exit {done.returncode}", stderr.strip() or done.stdout.decode("utf-8", "replace")
             )
         return Completed(done.returncode, done.stdout, stderr)
+
+
+def _run(
+    args: Sequence[str], input: bytes, env: Mapping[str, str], cwd: Path | None, timeout: float | None
+) -> "subprocess.CompletedProcess[bytes]":
+    """What subprocess.run does. But that stops only the program itself after the timeout, and git leaves the network
+    to another one, which would keep running."""
+    if timeout is None:
+        return subprocess.run(args, input=input, capture_output=True, env=env, cwd=cwd)
+    pipe = subprocess.PIPE
+    # A session of its own has no terminal, and is a group of programs that can be stopped together
+    with subprocess.Popen(
+        args, stdin=pipe, stdout=pipe, stderr=pipe, env=env, cwd=cwd, start_new_session=True
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(input, timeout)
+        except BaseException:  # Ctrl+C too, which a program outside the terminal's session doesn't get
+            _stop(process)
+            raise
+    return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+
+
+def _stop(process: "subprocess.Popen[bytes]") -> None:
+    """Stop a program and what it started. It is asked first: git then takes away its lock files and a half clone."""
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        with suppress(ProcessLookupError, PermissionError):  # they are all gone. A Mac says so with the second one
+            os.killpg(process.pid, how)
+        with suppress(subprocess.TimeoutExpired):
+            process.wait(STOP_SECONDS)
 
 
 def _shown(args: Sequence[str]) -> str:
