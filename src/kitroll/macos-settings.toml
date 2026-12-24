@@ -358,5 +358,55 @@ allowApplePersonalizedAdvertising = { type = "bool", default = false, about = "A
 SpokenUIUseSpeakingHotKeyFlag = { type = "bool", default = false, sign_out = true, about = "speak the selection" }
 TalkingAlertsSpeakTextFlag = { type = "bool", default = false, sign_out = true, about = "speak announcements" }
 
+["com.apple.universalaccess"]
+reduceMotion = { type = "bool", default = false, sign_out = true, about = "reduce motion" }
+reduceTransparency = { type = "bool", default = false, sign_out = true, about = "reduce transparency" }
+increaseContrast = { type = "bool", default = false, sign_out = true, about = "increase contrast" }
+differentiateWithoutColor = { type = "bool", default = false, sign_out = true, about = "differentiate without color" }
+showWindowTitlebarIcons = { type = "bool", default = false, sign_out = true, about = "show window title icons" }
+showToolbarButtonShapes = { type = "bool", default = false, sign_out = true, about = "show toolbar button shapes" }
+mouseDriverCursorSize = { type = "float", default = 1.0, sign_out = true, about = "pointer size: 1 is normal, 4 the largest" }
+closeViewHotkeysEnabled = { type = "bool", default = false, sign_out = true, about = "zoom with keyboard shortcuts" }
+closeViewScrollWheelToggle = { type = "bool", default = false, sign_out = true, about = "zoom by scrolling with a modifier key" }
+closeViewScrollWheelModifiersInt = { type = "int", default = 262144, sign_out = true, about = "the modifier key for zooming by scrolling: 262144 is Control" }
+closeViewTrackpadGestureZoomEnabled = { type = "bool", default = false, sign_out = true, about = "zoom with a trackpad gesture" }
+closeViewZoomMode = { type = "int", default = 0, sign_out = true, about = "zoom style: 0 is full screen" }
+closeViewPanningMode = { type = "int", default = 1, sign_out = true, about = "when the zoomed image moves" }
+closeViewZoomFollowsFocus = { type = "bool", default = false, sign_out = true, about = "zoom follows the keyboard focus" }
+closeViewSmoothImages = { type = "bool", default = true, sign_out = true, about = "smooth zoomed images" }
+hoverTextEnabled = { type = "bool", default = false, sign_out = true, about = "Hover Text" }
+hoverTextFontSize = { type = "float", default = 60.0, sign_out = true, about = "Hover Text: text size" }
+hoverTextModifier = { type = "int", default = 2, sign_out = true, about = "Hover Text: the key to hold" }
+hoverTextActivationLockMode = { type = "int", default = 0, sign_out = true, about = "Hover Text: what pressing the key three times does" }
+hoverTypingEnabled = { type = "bool", default = false, sign_out = true, about = "Hover Typing" }
+hoverTypingFontSize = { type = "float", default = 60.0, sign_out = true, about = "Hover Typing: text size" }
+hoverColorEnabled = { type = "bool", default = false, sign_out = true, about = "Hover Color" }
+stickyKey = { type = "bool", default = false, sign_out = true, about = "Sticky Keys" }
+useStickyKeysShortcutKeys = { type = "bool", default = false, sign_out = true, about = "pressing Shift five times turns Sticky Keys on or off" }
+stickyKeyBeepOnModifier = { type = "bool", default = true, sign_out = true, about = "Sticky Keys: beep when a modifier key is set" }
+stickyKeyShowWindow = { type = "bool", default = true, sign_out = true, about = "Sticky Keys: show the pressed keys" }
+stickyKeysLocation = { type = "int", default = 0, sign_out = true, about = "Sticky Keys: the corner for the pressed keys" }
+slowKey = { type = "bool", default = false, sign_out = true, about = "Slow Keys" }
+slowKeyBeepOn = { type = "bool", default = false, sign_out = true, about = "Slow Keys: click sounds" }
+slowKeyDelay = { type = "int", default = 250, sign_out = true, about = "Slow Keys: delay in milliseconds" }
+keyboardAccessEnabled = { type = "bool", default = false, sign_out = true, about = "Full Keyboard Access" }
+virtualKeyboardOnOff = { type = "bool", default = false, sign_out = true, about = "Accessibility Keyboard" }
+typingEchoEnabled = { type = "bool", default = false, sign_out = true, about = "speak typing feedback" }
+typingEchoOptions = { type = "int", default = 5, sign_out = true, about = "what typing feedback speaks" }
+useMouseKeysShortcutKeys = { type = "bool", default = false, sign_out = true, about = "pressing Option five times turns Mouse Keys on or off" }
+mouseDriverInitialDelay = { type = "float", default = 1.0, sign_out = true, about = "Mouse Keys: initial delay" }
+mouseDriverMaxSpeed = { type = "int", default = 11, sign_out = true, about = "Mouse Keys: maximum speed" }
+mouseDriverIgnoreTrackpad = { type = "bool", default = false, sign_out = true, about = "ignore the built-in trackpad when a mouse is connected" }
+alternateMouseButtonsEnabled = { type = "bool", default = false, sign_out = true, about = "alternate pointer actions" }
+liveSpeechEnabled = { type = "bool", default = false, sign_out = true, about = "Live Speech" }
+"cursorOutline/red" = { type = "float", default = [], sign_out = true, about = "pointer outline color: red, from 0 to 1" }
+"cursorOutline/green" = { type = "float", default = [], sign_out = true, about = "pointer outline color: green, from 0 to 1" }
+"cursorOutline/blue" = { type = "float", default = [], sign_out = true, about = "pointer outline color: blue, from 0 to 1" }
+"cursorOutline/alpha" = { type = "float", default = [], sign_out = true, about = "pointer outline color: alpha, from 0 to 1" }
+"cursorFill/red" = { type = "float", default = [], sign_out = true, about = "pointer fill color: red, from 0 to 1" }
+"cursorFill/green" = { type = "float", default = [], sign_out = true, about = "pointer fill color: green, from 0 to 1" }
+"cursorFill/blue" = { type = "float", default = [], sign_out = true, about = "pointer fill color: blue, from 0 to 1" }
+"cursorFill/alpha" = { type = "float", default = [], sign_out = true, about = "pointer fill color: alpha, from 0 to 1" }
+
 ["com.apple.TextEdit"]
 RichText = { type = "bool", default = true, about = "new documents are rich text" }

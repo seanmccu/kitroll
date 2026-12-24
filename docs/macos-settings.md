@@ -33,7 +33,8 @@ They are in `settings.toml` and `data/`, in this Mac's folder in the
 - **Dark is saved only if you chose it.** On Auto, macOS turns it on and off by itself, so only Auto is saved. With
   Dark, `settings.toml` also says that Auto is off.
 - **macOS protects some domains,** such as TextEdit's. To read those, the app that kitroll runs in needs Full Disk
-  Access. Without it, `kitroll status` names the domain, and what is saved of it already stays and waits.
+  Access. Without it, `kitroll status` names the domain, and what is saved of it already stays and waits. The settings
+  for accessibility can be read without it, but not changed: an apply says so and goes on with the others.
 
 ## Settings that hold several things
 
@@ -121,6 +122,8 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
   can turn it on.
 - **Suggesting Genmoji** (`com.apple.EmojiPreferences`, `GenmojiSuggestions`). It comes with Apple Intelligence, and
   macOS's setup may set it too.
+- **Text size for each app** (`com.apple.universalaccess`, `FontSizeCategory`). macOS fills it when it looks for apps.
+- **Background sounds.** The setting says whether they play now.
 - **The columns of Finder's list view.** Finder stores which ones show together with the widths that the window happened
   to have, for every column.
 - **The options of Finder's column view.** Finder writes them all at once, and nothing shows what it starts with.
@@ -132,6 +135,13 @@ These are left off for another reason:
 
 - **Siri and Dictation** need a consent or an account on each Mac.
 - **Text replacements, the names of Finder's tags and deleting verification codes after use** come from iCloud.
+- **Color filters, inverted colors, display contrast, mono audio and Mouse Keys itself** have a value in
+  `com.apple.universalaccess` that is only a copy. The real one is in the display, the sound device or the driver of the
+  keyboard, and nothing was found that sets it from the copy.
+- **VoiceOver, Switch Control, Dwell, head pointer, Live Captions, name recognition, Accessibility Reader,** and how the
+  Accessibility Keyboard, Full Keyboard Access, Hover Text and captions look. Each is many settings that hang together,
+  and some hold data that only macOS can read. Whether the Accessibility Keyboard, Full Keyboard Access and Hover Text
+  are on is saved.
 - **Who can use AirPlay to this Mac** is partly in a file that needs an administrator. Whether AirPlay Receiver is on is
   saved.
 - **The wallpaper,** and what hardly anybody changes or only an old Mac has: the actions for CDs and DVDs, the Touch
@@ -591,6 +601,61 @@ Spoken Content, in the settings for accessibility.
 |---|---|---|---|
 | `SpokenUIUseSpeakingHotKeyFlag` | speak the selection | `false` | after signing out |
 | `TalkingAlertsSpeakTextFlag` | speak announcements | `false` | after signing out |
+
+### `com.apple.universalaccess`
+
+Accessibility. To apply these, the app that kitroll runs in needs Full Disk Access.
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `reduceMotion` | reduce motion | `false` | after signing out |
+| `reduceTransparency` | reduce transparency | `false` | after signing out |
+| `increaseContrast` | increase contrast | `false` | after signing out |
+| `differentiateWithoutColor` | differentiate without color | `false` | after signing out |
+| `showWindowTitlebarIcons` | show window title icons | `false` | after signing out |
+| `showToolbarButtonShapes` | show toolbar button shapes | `false` | after signing out |
+| `mouseDriverCursorSize` | pointer size: 1 is normal, 4 the largest | `1` | after signing out |
+| `closeViewHotkeysEnabled` | zoom with keyboard shortcuts | `false` | after signing out |
+| `closeViewScrollWheelToggle` | zoom by scrolling with a modifier key | `false` | after signing out |
+| `closeViewScrollWheelModifiersInt` | the modifier key for zooming by scrolling: 262144 is Control | `262144` | after signing out |
+| `closeViewTrackpadGestureZoomEnabled` | zoom with a trackpad gesture | `false` | after signing out |
+| `closeViewZoomMode` | zoom style: 0 is full screen | `0` | after signing out |
+| `closeViewPanningMode` | when the zoomed image moves | `1` | after signing out |
+| `closeViewZoomFollowsFocus` | zoom follows the keyboard focus | `false` | after signing out |
+| `closeViewSmoothImages` | smooth zoomed images | `true` | after signing out |
+| `hoverTextEnabled` | Hover Text | `false` | after signing out |
+| `hoverTextFontSize` | Hover Text: text size | `60` | after signing out |
+| `hoverTextModifier` | Hover Text: the key to hold | `2` | after signing out |
+| `hoverTextActivationLockMode` | Hover Text: what pressing the key three times does | `0` | after signing out |
+| `hoverTypingEnabled` | Hover Typing | `false` | after signing out |
+| `hoverTypingFontSize` | Hover Typing: text size | `60` | after signing out |
+| `hoverColorEnabled` | Hover Color | `false` | after signing out |
+| `stickyKey` | Sticky Keys | `false` | after signing out |
+| `useStickyKeysShortcutKeys` | pressing Shift five times turns Sticky Keys on or off | `false` | after signing out |
+| `stickyKeyBeepOnModifier` | Sticky Keys: beep when a modifier key is set | `true` | after signing out |
+| `stickyKeyShowWindow` | Sticky Keys: show the pressed keys | `true` | after signing out |
+| `stickyKeysLocation` | Sticky Keys: the corner for the pressed keys | `0` | after signing out |
+| `slowKey` | Slow Keys | `false` | after signing out |
+| `slowKeyBeepOn` | Slow Keys: click sounds | `false` | after signing out |
+| `slowKeyDelay` | Slow Keys: delay in milliseconds | `250` | after signing out |
+| `keyboardAccessEnabled` | Full Keyboard Access | `false` | after signing out |
+| `virtualKeyboardOnOff` | Accessibility Keyboard | `false` | after signing out |
+| `typingEchoEnabled` | speak typing feedback | `false` | after signing out |
+| `typingEchoOptions` | what typing feedback speaks | `5` | after signing out |
+| `useMouseKeysShortcutKeys` | pressing Option five times turns Mouse Keys on or off | `false` | after signing out |
+| `mouseDriverInitialDelay` | Mouse Keys: initial delay | `1` | after signing out |
+| `mouseDriverMaxSpeed` | Mouse Keys: maximum speed | `11` | after signing out |
+| `mouseDriverIgnoreTrackpad` | ignore the built-in trackpad when a mouse is connected | `false` | after signing out |
+| `alternateMouseButtonsEnabled` | alternate pointer actions | `false` | after signing out |
+| `liveSpeechEnabled` | Live Speech | `false` | after signing out |
+| `cursorOutline/red` | pointer outline color: red, from 0 to 1 | not set | after signing out |
+| `cursorOutline/green` | pointer outline color: green, from 0 to 1 | not set | after signing out |
+| `cursorOutline/blue` | pointer outline color: blue, from 0 to 1 | not set | after signing out |
+| `cursorOutline/alpha` | pointer outline color: alpha, from 0 to 1 | not set | after signing out |
+| `cursorFill/red` | pointer fill color: red, from 0 to 1 | not set | after signing out |
+| `cursorFill/green` | pointer fill color: green, from 0 to 1 | not set | after signing out |
+| `cursorFill/blue` | pointer fill color: blue, from 0 to 1 | not set | after signing out |
+| `cursorFill/alpha` | pointer fill color: alpha, from 0 to 1 | not set | after signing out |
 
 ### `com.apple.TextEdit`
 

@@ -77,6 +77,8 @@ ROUNDS = (
             "currentHost com.apple.controlcenter": {"AirplayReceiverEnabled": False},
             "com.apple.WindowManager": {"EnableTiledWindowMargins": False, "HideDesktop": False},
             "com.apple.Terminal": {"NewTabSettingsBehavior": 1, "FocusFollowsMouse": True},
+            # CI's Mac lets this test write it. Another Mac needs Full Disk Access for that
+            "com.apple.universalaccess": {"reduceMotion": True, "hoverTextFontSize": 40.0, "slowKeyDelay": 500},
         },
         {"Finder", "ControlCenter", "WindowManager"},
     ),

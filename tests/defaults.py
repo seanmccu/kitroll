@@ -55,6 +55,10 @@ class Defaults:
         path.mkdir() if this_mac_only else path.touch()
         path.chmod(0)
 
+    def protect_from_changes(self, domain: str) -> None:
+        """Let kitroll only read the settings that a domain has."""
+        self._path(domain, False).chmod(0o444)
+
     def unprotect(self, domain: str) -> None:
         """Take away what protect made for a domain that isn't sandboxed."""
         self._path(domain, False).unlink()

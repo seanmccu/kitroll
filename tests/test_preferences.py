@@ -68,6 +68,14 @@ def test_a_protected_domain_isnt_one_without_settings(defaults: Defaults, this_m
     assert read(defaults, EDITOR, this_mac_only=not this_mac_only) == {}
 
 
+def test_what_macos_lets_only_be_read_isnt_changed(defaults: Defaults) -> None:
+    defaults.set(EDITOR, {"size": 12})
+    defaults.protect_from_changes(EDITOR)
+    assert read(defaults, EDITOR) == {"size": 12}
+    with pytest.raises(Protected, match=f"^macOS doesn't let kitroll change the settings of {EDITOR}. .* Full Disk Ac"):
+        write(defaults, EDITOR, {"size": 14})
+
+
 def test_a_write_that_fails_without_an_error_is_one(defaults: Defaults) -> None:
     defaults.set("com.example.broken", {"size": 14, "theme": "light"})
     with pytest.raises(KitrollError, match=r"what kitroll set in com\.example\.broken, .*: theme, wrap$"):
