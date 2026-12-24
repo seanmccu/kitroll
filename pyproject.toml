@@ -1,0 +1,71 @@
+[project]
+name = "kitroll"
+# The maintainer picks each version. 0.0.0 until the first release, 0.1.0
+version = "0.0.0"
+description = "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: System :: Archiving :: Backup",
+    "Topic :: System :: Installation/Setup",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/seanmccu/kitroll"
+Issues = "https://github.com/seanmccu/kitroll/issues"
+Changelog = "https://github.com/seanmccu/kitroll/blob/main/CHANGELOG.md"
+Design = "https://github.com/seanmccu/kitroll/blob/main/docs/design.md"
+
+[project.scripts]
+kitroll = "kitroll.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=9", "pytest-cov>=7", "pytest-xdist>=3", "ruff>=0.17", "mypy>=2"]
+
+[build-system]
+requires = ["uv_build==0.13.10"]
+build-backend = "uv_build"
+
+[tool.uv]
+# Only versions at least 14 days old. uv.lock pins the exact ones; uv lock --upgrade moves them.
+exclude-newer = "14 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# In parallel, one worker per CPU, with no cap
+addopts = "-q -n auto --cov=kitroll"
+
+[tool.coverage.run]
+branch = true
+
+[tool.coverage.report]
+# Of lines and branches
+fail_under = 95
+skip_covered = true
+show_missing = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "T20"]
+
+# T20: no print. Only cli.py prints; the tests' own scripts print for whoever runs them
+[tool.ruff.lint.per-file-ignores]
+"src/kitroll/cli.py" = ["T20"]
+"tests/**" = ["T20"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
