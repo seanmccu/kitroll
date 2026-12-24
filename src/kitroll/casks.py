@@ -1,0 +1,126 @@
+"""The Homebrew cask of an app that was installed by hand. The casks come from Homebrew's own copy on the disk, so
+nothing here uses the network. The format of that file isn't documented, so one that looks different is an error: if
+kitroll found no casks in it, it would take every app for one that has none."""
+
+import json
+import logging
+import os
+import plistlib
+import re
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from kitroll.errors import KitrollError
+from kitroll.runner import Runner
+
+APPLES_OWN = "com.apple."
+# In Homebrew's cache. The * is the processor and the macOS version
+DATA = "api/internal/packages.*.jws.json.payload"
+# Any search for a cask makes Homebrew write the file if it is missing, out of date or damaged. brew update doesn't: it
+# stops early when there is nothing new
+FETCH = "brew search --cask brew"
+
+_log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class App:
+    path: Path
+    name: str  # without .app
+    identifier: str | None  # None if its Info.plist is missing, can't be read or has none
+    from_app_store: bool
+
+
+@dataclass(frozen=True)
+class Cask:
+    token: str  # what brew install takes
+    apps: frozenset[str]  # what its apps are called once they are installed, without .app
+    removes: str = field(repr=False)  # its uninstall and zap steps as text, which has the identifiers of its apps
+
+
+def apps_in(folder: Path) -> list[App]:
+    """The apps in a folder and in the folders in it, without Apple's own."""
+    apps = [_app(path) for path in _bundles(folder)]
+    return [app for app in apps if not (app.identifier or "").startswith(APPLES_OWN)]
+
+
+def read_casks(runner: Runner) -> list[Cask]:
+    """All of Homebrew's casks. Raises a KitrollError if its file isn't there, or isn't in the format known here."""
+    path = _newest(Path(runner.run(["brew", "--cache"]).stdout.decode().strip()))
+    try:
+        # The first line is a header, with a signature. The rest is the data
+        data = json.loads(path.read_bytes().partition(b"\n")[2])
+        casks = [_cask(token, cask) for token, cask in data["casks"].items()]
+        if not any(cask.apps for cask in casks) or not any(cask.removes for cask in casks):
+            raise ValueError("no cask has an app, or none has steps to remove it")
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise KitrollError(
+            f"Homebrew's list of casks isn't in the format that kitroll knows: {path}. If the file is damaged, "
+            f"{FETCH} makes Homebrew write it again. If that doesn't help, kitroll needs an update"
+        ) from e
+    return casks
+
+
+def find_cask(app: App, casks: Sequence[Cask]) -> str | None:
+    """The token of the app's cask, or None if it has none. The identifier says more than the name, but can also be in
+    the cask of another app."""
+    by_name = {cask.token for cask in casks if app.name in cask.apps}
+    by_identifier = {cask.token for cask in casks if app.identifier and _has(cask.removes, app.identifier)}
+    found = by_name & by_identifier or by_identifier or by_name
+    # The plain one before its variants, such as editor before editor@beta
+    return min(found, key=lambda token: ("@" in token, token), default=None)
+
+
+def _bundles(folder: Path) -> Iterator[Path]:
+    # iterdir and not glob, which leaves out a folder that can't be read without an error
+    for path in sorted(folder.iterdir()):
+        if path.suffix == ".app":
+            yield path
+        elif path.is_dir():
+            yield from sorted(inner for inner in path.iterdir() if inner.suffix == ".app")
+
+
+def _app(path: Path) -> App:
+    contents = path / "Contents"
+    # os.path.isdir, since Path.is_dir can raise an error for an app that can't be read
+    return App(path, path.stem, _identifier(contents / "Info.plist"), os.path.isdir(contents / "_MASReceipt"))
+
+
+def _identifier(plist: Path) -> str | None:
+    try:
+        identifier = plistlib.loads(plist.read_bytes())["CFBundleIdentifier"]
+    except Exception as e:  # plistlib raises many kinds for a damaged file
+        _log.debug(f"no identifier in {plist}: {type(e).__name__}")
+        return None
+    return identifier if isinstance(identifier, str) and identifier else None
+
+
+def _newest(cache: Path) -> Path:
+    """The file that Homebrew uses now. After an upgrade of macOS it starts a new one, and the old one can stay."""
+    files = sorted(cache.glob(DATA), key=lambda path: path.stat().st_mtime)
+    if not files:
+        raise KitrollError(f"Homebrew has no list of its casks in {cache} yet. To make it fetch one, run {FETCH}")
+    return files[-1]
+
+
+def _cask(token: str, data: Any) -> Cask:
+    apps, removes = set[str](), list[str]()
+    for artifact in data.get("raw_artifacts", []):  # Homebrew leaves out what is empty
+        match artifact:
+            case [":app", [*_], {":target": target}]:
+                apps.add(PurePosixPath(target).stem)
+            case [":app", [*names], *_]:
+                apps.update(PurePosixPath(name).stem for name in names)
+            case [":app", *_]:
+                raise ValueError("an app without a list of names")
+            case [":uninstall" | ":zap", steps]:
+                removes.append(json.dumps(steps, ensure_ascii=False))
+    return Cask(token, frozenset(apps), "\n".join(removes))
+
+
+def _has(text: str, identifier: str) -> bool:
+    """Whether the text has the whole identifier: com.example.app isn't in com.example.app-helper."""
+    # The plain search first, since it is much faster
+    return identifier in text and bool(re.search(rf"(?<![\w.-]){re.escape(identifier)}(?![\w-])", text))
