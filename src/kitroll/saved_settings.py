@@ -3,7 +3,7 @@ of the apps that aren't Apple's. Each loads and stores only its own, and leaves 
 
 In settings.toml, a table has the settings of one domain. What doesn't fit there is in a property list under data/."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,34 @@ def is_apples(domain: str) -> bool:
     the app's identifier."""
     domain = domain.removeprefix(ONE_MAC)
     return domain == "NSGlobalDomain" or domain.startswith("com.apple.")
+
+
+def without_home(value: object) -> Any:
+    """A value with ~ in the place of the home folder, since the account can have another name on another Mac. Only
+    where a text is a path in it, also in a list or in a dictionary."""
+    return _swapped(value, _homes())
+
+
+def with_home(value: object) -> Any:
+    """The opposite of without_home."""
+    return _swapped(value, [(short, home) for home, short in _homes()])
+
+
+def _homes() -> list[tuple[str, str]]:
+    """The home folder as a path and as a URL, which Finder and many apps use, each with what is saved for it."""
+    return [(str(preferences.HOME), "~"), (preferences.HOME.as_uri(), "file://~")]
+
+
+def _swapped(value: object, starts: Sequence[tuple[str, str]]) -> object:
+    if isinstance(value, dict):
+        return {key: _swapped(part, starts) for key, part in value.items()}
+    if isinstance(value, list):
+        return [_swapped(part, starts) for part in value]
+    if isinstance(value, str):
+        for old, new in starts:
+            if value == old or value.startswith(f"{old}/"):
+                return new + value.removeprefix(old)
+    return value
 
 
 def load_tables(folder: Path, *, apples: bool) -> dict[str, dict[str, Any]]:
