@@ -174,6 +174,10 @@ class SettingsRepo:
         mac_file = f"{_inside(mac)}/{MAC_FILE}"
         return self._hash(mac_file) != self._id(f"HEAD:{mac_file}")
 
+    def last_commit(self) -> str | None:
+        """The ID of the last commit here, pushed or not. None if there is none. Doesn't use the network."""
+        return self._id("HEAD")
+
     def push(self, mac: str) -> None:
         """Push what is committed, also by an earlier save, after checking that the repo is private. If there is nothing
         to push, it doesn't use the network. If another Mac pushed in between, it pulls, and tries again."""

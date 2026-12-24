@@ -109,6 +109,7 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
         ["capture"],
         ["--no"],
         ["join", "https://example.com/m.git", "--copy", "desktop", "--as-is"],
+        ["compare", "--take", "cask viewer"],  # from which Mac?
     ],
 )
 def test_what_kitroll_doesnt_know_is_wrong_usage(argv: list[str], capsys: Capture) -> None:

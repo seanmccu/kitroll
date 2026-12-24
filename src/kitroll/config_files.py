@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
-from kitroll import files
+from kitroll import files, toml_file
 from kitroll.errors import KitrollError, SettingsError
 from kitroll.parts import Item, Result
 
@@ -169,6 +169,10 @@ class ConfigFiles:
 
     def why_unsure(self, item: Item) -> None:
         return None  # a file is there or it isn't
+
+    def needs_first(self, item: Item) -> str | None:
+        name = _name(item)
+        return None if name in self._names else f"add {toml_file.quote(name)} to files"
 
 
 def _problem(home: Path, name: str) -> str | None:

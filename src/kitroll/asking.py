@@ -23,6 +23,11 @@ class Asker:
         self._show = show
         self._progress = progress
 
+    @property
+    def can_ask(self) -> bool:
+        """Whether somebody is there to answer, for a command that has something to say without an answer too."""
+        return self._terminal is not None
+
     def yes(self, question: str, option: str) -> bool:
         """Only a clear yes is one. Return means no."""
         while True:

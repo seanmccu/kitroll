@@ -77,3 +77,9 @@ class Part(Protocol):
         """Why the part can't tell whether this Mac has an item, for one that its folder has and read didn't find: such
         as that the program that lists it is missing. None if it isn't here."""
         ...
+
+    def needs_first(self, item: Item) -> str | None:
+        """What the user has to change in this Mac's kitroll.toml before the part can take an item from another Mac's
+        folder, such as: add ".zprofile" to files. None if there is nothing. kitroll never writes that file. It is
+        logged, so it never has a value in it."""
+        ...
