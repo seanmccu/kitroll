@@ -60,6 +60,8 @@ def run(world: World, results: Results) -> None:
     by_itself = {(domain, name) for domain, settings in saved.items() for name in settings} - IMAGE
     # If this fails after an update, macOS sets one more by itself: that is another default for the list, or it goes off
     results.check("a save has nothing that macOS set by itself", not by_itself, str(sorted(by_itself)))
+    data = world.git("ls-tree", "-r", "--name-only", "main", f"machines/{MAC}/data/").decode()
+    results.check("a save has no shortcut or Terminal profile that macOS made", not data, data)
     try:
         for round_ in ROUNDS:
             for domain, settings in round_.wanted.items():

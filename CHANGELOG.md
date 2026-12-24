@@ -8,7 +8,7 @@
   - `kitroll apply` brings them back, and keeps what it replaces in `~/.kitroll/backup` ([#28](https://github.com/seanmccu/kitroll/pull/28))
   - Apps and command-line tools are saved in a `Brewfile`, and `kitroll apply` installs what is missing with Homebrew ([#33](https://github.com/seanmccu/kitroll/pull/33))
   - Apps you installed by hand are saved as their Homebrew cask, or as a download that is left to you ([#32](https://github.com/seanmccu/kitroll/pull/32), [#34](https://github.com/seanmccu/kitroll/pull/34))
-  - macOS settings that you changed, such as the Dock's and Finder's, are saved without picking them, and `kitroll apply` sets them on another Mac ([#38](https://github.com/seanmccu/kitroll/pull/38))
+  - macOS settings that you changed, such as the Dock and its apps, Finder, keyboard shortcuts and Terminal's profiles, are saved without picking them, and `kitroll apply` sets them on another Mac ([#38](https://github.com/seanmccu/kitroll/pull/38), [#40](https://github.com/seanmccu/kitroll/pull/40))
   - Settings that need an administrator, such as Remote Login and power, are saved if you changed them, and `kitroll apply` says what to do where a Mac differs ([#36](https://github.com/seanmccu/kitroll/pull/36), [#39](https://github.com/seanmccu/kitroll/pull/39))
   - `kitroll status` shows what differs, what waits for an apply and what isn't saved ([#28](https://github.com/seanmccu/kitroll/pull/28))
   - `kitroll config` shows the settings and where each came from ([#20](https://github.com/seanmccu/kitroll/pull/20))

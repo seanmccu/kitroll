@@ -2,44 +2,22 @@
 With a stand-in for defaults and killall, so that nothing of this Mac's is read or changed."""
 
 import re
-from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
-from defaults import Defaults
+from accounts import Account, apply, save, to_do
 
 from kitroll import preferences
-from kitroll.compare import compare, gaps, still_waiting, store
+from kitroll.compare import compare, gaps
 from kitroll.errors import KitrollError
 from kitroll.macos_settings import MacosSettings, known
-from kitroll.parts import NOT_KNOWN, Item, Result
-from kitroll.runner import Completed
+from kitroll.nested import KINDS
+from kitroll.parts import NOT_KNOWN
 
 DOCK, GLOBAL, SAVER = "com.apple.dock", "NSGlobalDomain", "com.apple.screensaver"
 DARK, AUTO = "AppleInterfaceStyle", "AppleInterfaceStyleSwitchesAutomatically"
-
-
-class Account(Defaults):
-    """The settings of an account, and every command that kitroll ran."""
-
-    def __init__(self, home: Path) -> None:
-        super().__init__(home)
-        self.home, self.ran = home, list[list[str]]()
-
-    def run(
-        self,
-        args: Sequence[str],
-        *,
-        input: bytes = b"",
-        env: Mapping[str, str] | None = None,
-        cwd: Path | None = None,
-        timeout: float | None = None,
-        check: bool = True,
-    ) -> Completed:
-        self.ran.append(list(args))
-        return super().run(args, input=input, check=check)
 
 
 @pytest.fixture
@@ -52,24 +30,6 @@ def folder(tmp_path: Path) -> Path:
     path = tmp_path / "desktop"
     path.mkdir()
     return path
-
-
-def save(mac: Account, folder: Path, waiting: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Save this Mac to its folder, and return what waits."""
-    found = compare([MacosSettings(mac)], folder, [], waiting if waiting is not None else {})
-    store(found, folder)
-    return still_waiting(found)
-
-
-def to_do(mac: Account, folder: Path) -> list[Item]:
-    (comparison,) = compare([MacosSettings(mac)], folder, [], None)
-    return [change.saved for change in comparison.differences if change.saved]
-
-
-def apply(mac: Account, folder: Path) -> dict[str, Result]:
-    results = list(MacosSettings(mac).apply(to_do(mac, folder)))
-    assert len({result.name for result in results}) == len(results)
-    return {result.name: result for result in results}
 
 
 def test_a_save_has_what_was_changed_and_a_second_one_finds_nothing(mac: Account, folder: Path) -> None:
@@ -225,12 +185,13 @@ def test_an_apply_turns_dark_or_auto_on_whatever_was_there(
         ("location", "/Volumes/Work", "/Volumes/Work", "/Volumes/Work"),
         ("NewWindowTargetPath", "file:///Users/a%20b/Code/", "file://~/Code/", "file:///Users/other/Code/"),
         ("NewWindowTargetPath", "file:///Volumes/Work/", "file:///Volumes/Work/", "file:///Volumes/Work/"),
+        ("name", "~", "~", "~"),  # what screenshots are called, and no path
     ],
 )
 def test_a_path_in_the_home_folder_works_for_another_account(
     name: str, here: str, saved: str, there: str, mac: Account, folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    domain = "com.apple.screencapture" if name == "location" else "com.apple.finder"
+    domain = "com.apple.finder" if name == "NewWindowTargetPath" else "com.apple.screencapture"
     # Only what the account is called. The stand-in keeps its settings in the temporary folder all the same
     monkeypatch.setattr(preferences, "HOME", Path("/Users/a b"))
     mac.set(domain, {name: here})
@@ -350,7 +311,10 @@ def test_a_file_that_was_changed_by_hand_is_an_error(text: str, error: str, mac:
 def test_the_list_is_right_by_its_own_rules() -> None:
     settings = [(f"{domain} {name}", setting) for domain, names in known().items() for name, setting in names.items()]
     for name, setting in settings:
-        assert all(type(default) is setting.type for default in setting.defaults), name
+        if setting.type in (list, dict):
+            assert setting.defaults in ((), ("Apple's own",)) and setting.kind in KINDS, name
+        else:
+            assert all(type(default) is setting.type for default in setting.defaults), name
         assert not (setting.restart and setting.sign_out), name
         assert setting.about and "#" not in setting.about and not setting.about.endswith("."), name
 
@@ -373,7 +337,7 @@ def test_the_docs_have_the_list_as_it_is() -> None:
         for name, setting in settings.items():
             shown = [str(default) for default in setting.defaults]
             shown = [text.lower() if setting.type is bool else text.removesuffix(".0") for text in shown]
-            default = " or ".join(f"`{text}`" for text in shown) or "not set"
+            default = " or ".join(f"`{text}`" for text in shown).replace("`Apple's own`", "Apple's own") or "not set"
             effect = "after signing out" if setting.sign_out else "when an app is opened again"
             effect = f"{setting.restart} restarts" if setting.restart else effect
             wanted.add((domain, f"| `{name}` | {setting.about} | {default} | {effect} |"))

@@ -158,6 +158,7 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
   |---|---|---|
   | `default = 5`, or several, as in `[64.0, 52.0]` | what macOS has if nobody chose a value | any other value |
   | `default = []` | macOS leaves it unset until somebody chooses one | any value |
+  | `default = "Apple's own"` | it holds several things, some of them from macOS | what isn't from Apple's files |
   | not there | macOS may set it by itself, and nothing shows who did | nothing, and the page says why |
 
   Which of these holds comes from Apple's own code and files, or from its documentation, never from a guess. The live
@@ -169,6 +170,18 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
   Mac changed. It lists it, as for every item that only this Mac has.
 - **A value counts and not its type.** macOS takes 1, 1.0, true and the text YES for each other, and different programs
   write different ones. What is saved has the type that the list says.
+- **Each shortcut and each profile is an item of its own.** macOS only replaces such a setting as a whole. With one item
+  for all of it, a Mac with one more of its own would differ forever, or lose it. So an apply puts the items in what the
+  Mac has. The Dock's apps are one item, since their order counts.
+- **What Apple starts with comes from Apple's files on the same Mac,** and not from a copy in kitroll, which would be
+  wrong with the next macOS (`nested.py`). If the files aren't as kitroll knows them, the setting waits.
+- **An applied Dock never looks untouched.** An untouched one is told by its numbers, which follow each other. So
+  kitroll numbers the apps it sets in steps of two, or the next save could take them out of the folder.
+- **`~` stands for the home folder only where a setting holds a path,** which the list says with the type `path`. In any
+  other text it can be part of a name, or what a key types, and an apply would put a folder there without a word.
+- **`data/` has one file for each setting, and not one for each profile.** So no file is named after a profile, where a
+  slash, or two names that differ only in case, would need rules. It is written with `plutil`, which sorts it and keeps
+  the control characters in Terminal's keys. Python can't read or write those in XML.
 - **What kitroll can't read waits,** as for every part: a domain that macOS protects, or a value that makes no sense.
   The other settings go on, and `status` names it.
 - **An apply never restarts an app that somebody works in,** also if a setting shows only after that. The list names the

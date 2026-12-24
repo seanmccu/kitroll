@@ -25,12 +25,7 @@ def read(runner: Runner, domain: str, *, this_mac_only: bool = False) -> dict[st
     """All settings of a domain, by name. Empty if it has none. With this_mac_only, the ones that macOS keeps apart for
     this one Mac. Raises Protected if macOS doesn't let kitroll read them."""
     _refuse_protected(domain, this_mac_only)
-    xml = runner.run(_defaults("export", domain, this_mac_only)).stdout
-    # Apple's XML can have control characters, such as the escape in a key of a Terminal profile. Python can't read
-    # those, and makes \n of \r\n. plutil keeps them
-    binary = runner.run(["plutil", "-convert", "binary1", "-o", "-", "-"], input=xml).stdout
-    settings: dict[str, Any] = plistlib.loads(binary)
-    return settings
+    return _parsed(runner, runner.run(_defaults("export", domain, this_mac_only)).stdout)
 
 
 def write(runner: Runner, domain: str, settings: Mapping[str, object], *, this_mac_only: bool = False) -> None:
@@ -43,6 +38,33 @@ def write(runner: Runner, domain: str, settings: Mapping[str, object], *, this_m
     here = read(runner, domain, this_mac_only=this_mac_only)
     if missing := [name for name, value in settings.items() if name not in here or here[name] != value]:
         raise KitrollError(f"macOS didn't keep what kitroll set in {domain}, and gave no reason: {', '.join(missing)}")
+
+
+def to_xml(runner: Runner, settings: Mapping[str, object]) -> bytes:
+    """A property list as text, sorted by its keys, for a file that git shows the changes of."""
+    return _converted(runner, "xml1", plistlib.dumps(dict(settings), fmt=plistlib.FMT_BINARY))
+
+
+def from_xml(runner: Runner, path: Path) -> dict[str, Any]:
+    """The settings in a file that to_xml made."""
+    try:
+        settings = _parsed(runner, path.read_bytes())
+    except KitrollError as e:
+        raise KitrollError(f"{path} isn't a property list", unlogged=e.unlogged) from e
+    if not isinstance(settings, dict):
+        raise KitrollError(f"{path} must have a dictionary in it")
+    return settings
+
+
+def _parsed(runner: Runner, xml: bytes) -> dict[str, Any]:
+    settings: dict[str, Any] = plistlib.loads(_converted(runner, "binary1", xml))
+    return settings
+
+
+def _converted(runner: Runner, to: str, data: bytes) -> bytes:
+    """A property list in another format. The XML can have control characters, such as the escape in a key of a Terminal
+    profile. Python can't read or write those, and makes \\n of \\r\\n. plutil keeps them."""
+    return runner.run(["plutil", "-convert", to, "-o", "-", "-"], input=data).stdout
 
 
 def _defaults(what: str, domain: str, this_mac_only: bool) -> list[str]:
