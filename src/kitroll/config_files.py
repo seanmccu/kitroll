@@ -124,6 +124,9 @@ class ConfigFiles:
                 continue  # it isn't there. Any other error means that it is, and can't be read
         return items
 
+    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()
+
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         for item in items:
             try:

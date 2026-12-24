@@ -107,6 +107,9 @@ class Apps:
         step = f"download {name} from {page}" if page else f"download {name}. kitroll.toml doesn't say from where"
         return Item(f"app {identifier}", shown=name, step=step)
 
+    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()
+
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         """Homebrew gets a list of only these: what else is here isn't its business now.
 

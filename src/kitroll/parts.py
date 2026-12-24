@@ -57,6 +57,14 @@ class Part(Protocol):
         is gone, and a save takes it out of the folder."""
         ...
 
+    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+        """What an apply of these items does to what runs on this Mac, such as an app that it quits and starts again:
+        a line for each, for the user to see before the question. It is logged, so it never has a value in it.
+
+        The apply of the same part that comes after it interrupts nothing else. So one that was never asked for this
+        interrupts nothing at all."""
+        ...
+
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         """Get these items on this Mac, and say what came of each as soon as it's known. They come from load, all in one
         call, since some programs do them all at once. One that fails doesn't stop the others. Items with a step aren't

@@ -23,6 +23,13 @@ class Difference:
     skipped: bool = False
 
     @property
+    def item(self) -> Item:
+        """The item as the folder has it, or else as this Mac does. Its name and its group are the same in both."""
+        item = self.saved or self.here
+        assert item
+        return item
+
+    @property
     def for_save(self) -> bool:
         """Whether a save changes the folder: it gets what this Mac has, or loses the item."""
         return self.skipped or not self.waiting
