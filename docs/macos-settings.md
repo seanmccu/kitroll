@@ -72,7 +72,8 @@ already stays.
 - **Open Terminal again after an apply.** It reads its profiles only when it opens, and kitroll never restarts it. Don't
   change a profile in Terminal's settings before that: Terminal then writes all of them as it had them, and what the
   apply set is gone. `kitroll status` shows that, and another apply sets it again.
-- **A path in the home folder is saved with `~`** if a text in the profile starts with it, such as a command to run.
+- **The command that a profile runs is saved with `~`** if it starts with a path in the home folder. Everything else in
+  a profile is saved as it is, such as a key that types `~` or a path.
 - **A background picture isn't saved.** Terminal only keeps where it is on this Mac's disk. An apply leaves the picture
   that a profile has.
 

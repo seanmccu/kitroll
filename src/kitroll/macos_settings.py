@@ -24,7 +24,7 @@ from kitroll.runner import Runner
 FILE, DATA = "settings.toml", "data"
 KIND = "setting"
 ONE_MAC = "currentHost "
-PLAIN: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": str}
+PLAIN: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": str, "path": str}
 TYPES = PLAIN | {"apps": list, "shortcuts": dict, "menu items": dict, "profiles": dict}
 # Two settings for one choice in System Settings: light, dark or auto
 DARK, AUTO = "AppleInterfaceStyle", "AppleInterfaceStyleSwitchesAutomatically"
@@ -104,7 +104,7 @@ class MacosSettings:
                 self._unsure[f"{KIND} {domain} {name}"] = str(e)
                 continue
             if value is not None:
-                changed[name] = _without_home(value)
+                changed[name] = _without_home(setting.kind, value)
         if changed.get(AUTO):
             changed.pop(DARK, None)  # macOS turns it on and off itself then, twice a day
         elif DARK in changed:
@@ -125,7 +125,7 @@ class MacosSettings:
             one_mac = domain.startswith(ONE_MAC)
             try:
                 here = preferences.read(self._runner, _bare(domain), this_mac_only=one_mac)
-                new, missing = _with_items(here, wanted)
+                new, missing = _with_items(self._known[domain], here, wanted)
                 values = {name: value for name, value in new.items() if name not in here or here[name] != value}
                 if values:
                     preferences.write(self._runner, _bare(domain), values, this_mac_only=one_mac)
@@ -228,14 +228,15 @@ def _at(here: Mapping[str, Any], name: str) -> Any:
     return value
 
 
-def _with_items(here: Mapping[str, Any], items: Sequence[Item]) -> tuple[Mapping[str, Any], dict[str, KitrollError]]:
+def _with_items(
+    settings: Mapping[str, Setting], here: Mapping[str, Any], items: Sequence[Item]
+) -> tuple[Mapping[str, Any], dict[str, KitrollError]]:
     """The settings of a domain with these items set, and what couldn't be, by the name of the item."""
     problems = {}
     for item in items:
-        value = item.value.value if isinstance(item.value, Entry) else item.value
-        if not (isinstance(item.value, Entry) and isinstance(value, str)):  # for a menu item, ~/ is Option and a slash
-            value = _with_home(value)
-        if isinstance(value, list):
+        kind = settings[_split(item)[1]].kind
+        value = _with_home(kind, item.value.value if isinstance(item.value, Entry) else item.value)
+        if kind == "apps":
             value, missing = nested.with_dock_apps(here, value)
             if missing:
                 problems[item.name] = KitrollError(
@@ -291,13 +292,13 @@ def _typed(value: object, wanted: type) -> object | None:
     return None if wanted is int and not number.is_integer() else wanted(number)
 
 
-def _without_home(value: object) -> object:
+def _without_home(kind: str, value: object) -> Any:
     """A path in the home folder with ~ in its place, since the account can have another name on another Mac."""
-    return _swapped(value, _homes())
+    return _swapped(kind, value, _homes())
 
 
-def _with_home(value: object) -> object:
-    return _swapped(value, [(short, home) for home, short in _homes()])
+def _with_home(kind: str, value: object) -> Any:
+    return _swapped(kind, value, [(short, home) for home, short in _homes()])
 
 
 def _homes() -> list[tuple[str, str]]:
@@ -305,12 +306,14 @@ def _homes() -> list[tuple[str, str]]:
     return [(str(preferences.HOME), "~"), (preferences.HOME.as_uri(), "file://~")]
 
 
-def _swapped(value: object, starts: Sequence[tuple[str, str]]) -> object:
+def _swapped(kind: str, value: object, starts: Sequence[tuple[str, str]]) -> object:
+    """Only for what is a path. In any other text, a ~ can be part of a name, or what a key types."""
     if isinstance(value, dict):
-        return {key: _swapped(part, starts) for key, part in value.items()}
+        return {key: _swapped("path" if key == nested.COMMAND else kind, v, starts) for key, v in value.items()}
     if isinstance(value, list):
-        return [_swapped(part, starts) for part in value]
-    for old, new in starts:
-        if isinstance(value, str) and (value == old or value.startswith(f"{old}/")):
-            return new + value.removeprefix(old)
+        return [_swapped(kind, part, starts) for part in value]
+    if isinstance(value, str) and kind in ("path", "apps"):
+        for old, new in starts:
+            if value == old or value.startswith(f"{old}/"):
+                return new + value.removeprefix(old)
     return value

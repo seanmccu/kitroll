@@ -5,7 +5,8 @@
 # only (defaults -currentHost). A / in the name of a setting goes into a dictionary: "A/B" is B in the dictionary A, of
 # which the rest stays as it is. Each setting has:
 #
-#   type      bool, int, float or string: the one that macOS writes. Or, for one that holds several things, what they
+#   type      bool, int, float or string: the one that macOS writes. path for a string that says where a file or folder
+#             is: only there, ~ is saved in place of the home folder. Or, for one that holds several things, what they
 #             are: apps, shortcuts, menu items or profiles. nested.py tells which of them somebody chose
 #   default   what it is if nobody chose a value, which isn't saved: the value, or a list if macOS has more than one, such
 #             as an old and a new default. [] if macOS leaves it unset until somebody chooses a value, so each one is
@@ -117,7 +118,7 @@ ShowSidebar = { type = "bool", default = true, restart = "Finder", about = "show
 FXPreferredViewStyle = { type = "string", default = "icnv", restart = "Finder", about = "default view: icnv icons, Nlsv list, clmv columns, glyv gallery" }
 FXDefaultSearchScope = { type = "string", default = "SCev", restart = "Finder", about = "search in: SCev this Mac, SCcf the current folder, SCsp the last place" }
 NewWindowTarget = { type = "string", default = "PfAF", restart = "Finder", about = "new windows show: PfAF Recents, PfHm home, PfDe Desktop, PfDo Documents, PfLo another folder" }
-NewWindowTargetPath = { type = "string", default = [], restart = "Finder", about = "the folder that new windows show" }
+NewWindowTargetPath = { type = "path", default = [], restart = "Finder", about = "the folder that new windows show" }
 FinderSpawnTab = { type = "bool", default = true, restart = "Finder", about = "open folders in tabs instead of new windows" }
 _FXSortFoldersFirst = { type = "bool", default = false, restart = "Finder", about = "keep folders on top in windows" }
 _FXSortFoldersFirstOnDesktop = { type = "bool", default = false, restart = "Finder", about = "keep folders on top on the desktop" }
@@ -164,7 +165,7 @@ DSDontWriteNetworkStores = { type = "bool", default = false, sign_out = true, ab
 DSDontWriteUSBStores = { type = "bool", default = false, sign_out = true, about = "no .DS_Store files on USB drives" }
 
 ["com.apple.screencapture"]
-location = { type = "string", default = [], restart = "SystemUIServer", about = "the folder for screenshots. Without it, they go to the desktop" }
+location = { type = "path", default = [], restart = "SystemUIServer", about = "the folder for screenshots. Without it, they go to the desktop" }
 name = { type = "string", default = [], restart = "SystemUIServer", about = "how the name of a screenshot starts" }
 type = { type = "string", default = "png", restart = "SystemUIServer", about = "screenshot format: png, jpg, heic, tiff or pdf" }
 disable-shadow = { type = "bool", default = false, restart = "SystemUIServer", about = "no shadow around the screenshot of a window" }

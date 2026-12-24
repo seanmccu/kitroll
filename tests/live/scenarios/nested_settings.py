@@ -95,7 +95,8 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     mine = plistlib.loads((APPLES_PROFILES / "Pro.terminal").read_bytes()) | {
         "name": PROFILE,
         "CommandString": f"{Path.home()}/{COMMAND}",
-        "keyMapBoundKeys": {"F704": "\x1bOP", "$F705": "\x01\r\n\x7f"},
+        # A key that types ~, or the start of a path, isn't the home folder
+        "keyMapBoundKeys": {"F704": "\x1bOP", "$F705": "\x01\r\n\x7f", "~006E": "~", "F706": "~/"},
         "BackgroundImageBookmark": b"where a picture is on this disk",
     }
     dark = profiles["Clear Dark"] | {"columnCount": 101}
@@ -115,7 +116,7 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     results.check("a save has the own profile and the changed default", found.keys() == {PROFILE, "Clear Dark"})
     own = found.get(PROFILE, {})
     right = own.get("CommandString") == f"~/{COMMAND}" and own.get("keyMapBoundKeys") == mine["keyMapBoundKeys"]
-    results.check("a profile has its keys, and ~ for the home folder", right)
+    results.check("a profile has its keys, and ~ for the home folder in its command", right)
     results.check("a profile has no place on this disk", "BackgroundImageBookmark" not in own)
 
     # The second Mac: as it was, with a few things of its own, without the app, and with Terminal open
