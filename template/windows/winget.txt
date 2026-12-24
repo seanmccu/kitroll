@@ -1,9 +1,0 @@
-# Apps for every Windows PC, as source/id (winget/Git.Git, msstore/9NBLGGH4NNS1).
-# kitroll apply installs these, then the machine's own winget.txt. Capture never edits
-# this file: a new app lands in machines/<name>/winget.txt, and you move it here when every PC
-# should have it.
-
-# kitroll's own tools
-winget/Git.Git
-winget/GitHub.cli
-winget/Gitleaks.Gitleaks
