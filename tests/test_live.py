@@ -79,6 +79,7 @@ def test_list_says_what_each_scenario_checks_on_any_computer(
     assert live.main(["list"]) == 0
     listed = capsys.readouterr().out
     assert all(scenario.about and f"{scenario.name}\n  {scenario.about}\n" in listed for scenario in every())
+    assert "config-files" in listed
 
 
 def test_a_run_goes_on_after_a_failure_and_reports_every_scenario(
