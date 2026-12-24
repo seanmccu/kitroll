@@ -17,6 +17,7 @@ from kitroll.nested import KINDS
 from kitroll.parts import NOT_KNOWN
 
 DOCK, GLOBAL, SAVER = "com.apple.dock", "NSGlobalDomain", "com.apple.screensaver"
+BLUETOOTH = "com.apple.driver.AppleBluetoothMultitouch"
 DARK, AUTO = "AppleInterfaceStyle", "AppleInterfaceStyleSwitchesAutomatically"
 
 
@@ -317,6 +318,30 @@ def test_the_list_is_right_by_its_own_rules() -> None:
             assert all(type(default) is setting.type for default in setting.defaults), name
         assert not (setting.restart and setting.sign_out), name
         assert setting.about and "#" not in setting.about and not setting.about.endswith("."), name
+
+
+def test_a_gesture_is_on_the_list_in_every_place_that_system_settings_writes() -> None:
+    """With only one of them, a wireless trackpad doesn't get it, and System Settings shows what was there before."""
+    built_in, wireless = known()["com.apple.AppleMultitouchTrackpad"], known()[f"{BLUETOOTH}.trackpad"]
+    clicks = {"FirstClickThreshold", "SecondClickThreshold", "ActuationStrength", "ActuateDetents", "ForceSuppressed"}
+    assert {name: setting for name, setting in built_in.items() if name not in clicks} == wireless
+    assert known()["com.apple.AppleMultitouchMouse"] == known()[f"{BLUETOOTH}.mouse"]
+    # The third place has other names, and one for the three of tapping
+    third = {
+        "TrackpadRightClick": "enableSecondaryClick",
+        "TrackpadCornerSecondaryClick": "trackpadCornerClickBehavior",
+        "TrackpadThreeFingerDrag": "threeFingerDragGesture",
+        "TrackpadFourFingerPinchGesture": "fourFingerPinchSwipeGesture",
+        "TrackpadFiveFingerPinchGesture": "fiveFingerPinchSwipeGesture",
+        "TrackpadPinch": "pinchGesture",
+        "TrackpadRotate": "rotateGesture",
+        "TrackpadScroll": "scrollBehavior",
+    }
+    taps = {"Clicking", "Dragging", "DragLock"}
+    names = {third.get(name, name[8].lower() + name[9:]) for name in wireless.keys() - taps}
+    assert known()["currentHost NSGlobalDomain"].keys() == {f"com.apple.trackpad.{name}" for name in names} | {
+        "com.apple.mouse.tapBehavior"
+    }
 
 
 def test_nothing_is_restarted_that_somebody_works_in() -> None:

@@ -35,8 +35,14 @@ ROUNDS = (
         {
             "com.apple.dock": {"autohide": True, "largesize": 71.5, "orientation": "left"},
             "com.apple.screencapture": {"location": str(Path.home() / SHOTS)},
-            "NSGlobalDomain": {"KeyRepeat": 12},
+            "NSGlobalDomain": {"KeyRepeat": 12, "com.apple.mouse.linear": True},
             "currentHost com.apple.screensaver": {"idleTime": 540},
+            # Tap to click and no zoom, in the three places where System Settings writes a gesture
+            "com.apple.AppleMultitouchTrackpad": {"Clicking": 1, "TrackpadPinch": 0},
+            "com.apple.driver.AppleBluetoothMultitouch.trackpad": {"Clicking": 1, "TrackpadPinch": 0},
+            "currentHost NSGlobalDomain": {"com.apple.mouse.tapBehavior": 1, "com.apple.trackpad.pinchGesture": False},
+            "com.apple.AppleMultitouchMouse": {"MouseButtonMode": "TwoButton"},
+            "com.apple.driver.AppleBluetoothMultitouch.mouse": {"MouseButtonMode": "TwoButton"},
         },
         {"Dock", "SystemUIServer"},
     ),
