@@ -41,6 +41,8 @@ exclude-newer = "14 days"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The modules of the live test, which test_live.py tests. pytest doesn't run the scenarios
+pythonpath = ["tests/live"]
 # In parallel, one worker per CPU, with no cap
 addopts = "-q -n auto --cov=kitroll"
 

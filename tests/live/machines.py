@@ -1,0 +1,238 @@
+"""What every scenario needs: the check that this is a throwaway Mac, the kitroll under test, a home folder with a
+settings repo of its own, and the checks at the end of each scenario."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from typing import Any
+
+from git_server import PASSWORD, GitServer
+
+ROOT = Path(__file__).resolve().parents[2]
+MAC = "desktop"  # what the Mac is called in the settings repo
+# What a scenario needs on the Mac, by its name in Homebrew. The run installs what isn't there
+NEEDS = ("gitleaks",)
+APPS = (Path("/Applications"), Path.home() / "Applications")
+KITROLL_SECONDS = 300  # how long one command of kitroll's may take
+# Made here, so that this file has nothing that a scan of kitroll's own repo finds
+TOKEN = "_".join(["ghp", sha256(b"made up").hexdigest()[:36]])
+
+# Not passed on to kitroll: settings of the one who runs this, of git and Python, and what signs in to GitHub
+LEFT_OUT = re.compile(r"(KITROLL|GIT|GH_|XDG|PYTHON).*|VIRTUAL_ENV")
+
+
+def vm_flag() -> str:
+    """What this computer answers to whether it is a VM: 1 if it is, and 0 on a real Mac. Nothing if it is no Mac."""
+    try:
+        asked = subprocess.run(["/usr/sbin/sysctl", "-n", "kern.hv_vmm_present"], capture_output=True, text=True)
+    except OSError:
+        return ""
+    return asked.stdout.strip()
+
+
+def refuse_a_real_mac() -> None:
+    """Stop, unless this is a Mac in a VM. There is no way around it: settings and apps belong to the whole Mac, so a
+    throwaway home folder doesn't keep them apart."""
+    if vm_flag() != "1":
+        raise SystemExit(
+            "live test: error: nothing was run, since this isn't a Mac in a VM. The live test changes the settings and "
+            "apps of the Mac it runs on, so it only runs on one that is thrown away, such as a CI job's"
+        )
+
+
+def prepare() -> None:
+    """Install what the scenarios need and this Mac doesn't have."""
+    for name in NEEDS:
+        if shutil.which(name) is None:
+            print(f"Installing {name} with Homebrew", flush=True)
+            subprocess.run(["brew", "install", "--quiet", name], check=True)
+
+
+@dataclass(frozen=True)
+class Kitroll:
+    """The kitroll under test."""
+
+    command: Path
+    package: Path  # the folder that its code has to come from
+    about: str  # what it is, for the report
+
+    @property
+    def version(self) -> str:
+        said = subprocess.run([self.command, "--version"], capture_output=True, text=True, check=True).stdout
+        return said.removeprefix("kitroll ").strip()
+
+    def imported_from(self, env: dict[str, str]) -> Path:
+        """Where its code comes from when it runs in this environment."""
+        # -P: not from the folder this runs in, as for the command
+        ask = [str(self.command.with_name("python")), "-P", "-c", "import kitroll; print(kitroll.__file__)"]
+        return Path(subprocess.run(ask, capture_output=True, text=True, check=True, env=env).stdout.strip())
+
+
+def this_checkout() -> Kitroll:
+    return Kitroll(Path(sys.executable).with_name("kitroll"), ROOT / "src/kitroll", "this checkout")
+
+
+def install(wheel: Path, folder: Path) -> Kitroll:
+    """Install a wheel in a venv of its own, in folder."""
+    if wheel.suffix != ".whl" or not wheel.is_file():
+        raise SystemExit(f"live test: error: --kitroll {wheel}: there is no such wheel")
+    uv = os.environ.get("UV", "uv")
+    venv = folder / "venv"
+    python = venv / "bin/python"
+    # Without the settings of the project this runs in
+    subprocess.run([uv, "--no-config", "venv", "--quiet", "--python", sys.executable, str(venv)], check=True)
+    subprocess.run([uv, "--no-config", "pip", "install", "--quiet", "--python", str(python), str(wheel)], check=True)
+    return Kitroll(python.with_name("kitroll"), venv, f"the wheel {wheel.name}")
+
+
+class Stopped(Exception):
+    """A command of kitroll's ended in another way than the scenario needs, so the scenario can't go on."""
+
+
+class Results:
+    """What a scenario checked."""
+
+    def __init__(self) -> None:
+        self.failed = 0
+
+    def check(self, what: str, passed: bool, why: str = "") -> None:
+        """why is what to show if it failed."""
+        self.failed += not passed
+        print(f"PASS {what}" if passed else f"FAIL {what}{f': {why}' if why else ''}", flush=True)
+
+
+class World:
+    """A new home folder on this Mac, with a new settings repo that git is signed in to. Settings and apps belong to the
+    Mac, so the scenarios share those."""
+
+    def __init__(self, kitroll: Kitroll) -> None:
+        self._kitroll = kitroll
+        self.folder = Path(tempfile.mkdtemp(prefix="kitroll-live-", dir=os.environ.get("RUNNER_TEMP")))
+        self.home = self.folder / "home"
+        self.home.mkdir()
+        self.server = GitServer(self.folder / "server")
+        self.url = self.server.url
+        # No helper, not even the one that comes with Apple's git: with this home folder, that one asks on the screen
+        # for a keychain, and waits
+        (self.home / ".gitconfig").write_text(
+            f'[http]\n\tsslCAInfo = {self.server.certificate}\n[http "{self.url}"]\n'
+            f'\textraHeader = "Authorization: {self.server.sign_in}"\n[credential]\n\thelper =\n',
+            encoding="utf-8",
+        )
+        self.env = {name: value for name, value in os.environ.items() if not LEFT_OUT.fullmatch(name)} | {
+            "HOME": str(self.home),
+            "SSL_CERT_FILE": str(self.server.certificate),
+            "MADE_UP_TOKEN": TOKEN,
+        }
+        # What may be nowhere but on this Mac, and what may be in the settings repo and not in a log
+        self.secrets = {TOKEN, PASSWORD, self.server.sign_in}
+        self.values: set[str] = set()
+        self.apps = apps()
+
+    def write(self, name: str, text: str) -> Path:
+        """Write a file in the home folder."""
+        path = self.home / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        # Not a short line: it can be in a log for another reason
+        self.values |= {line.strip() for line in text.splitlines() if len(line.strip()) > 10}
+        return path
+
+    def keep(self, *names: str) -> None:
+        """List these config files in this Mac's kitroll.toml, as its user does."""
+        path = self.home / ".kitroll/repo/machines" / MAC / "kitroll.toml"
+        text = path.read_text(encoding="utf-8")
+        listed = re.sub(r"^files = .*$", lambda _: f"files = {json.dumps(names)}", text, flags=re.MULTILINE)
+        path.write_text(listed, encoding="utf-8")
+
+    def kitroll(self, *arguments: str, fails: bool = False) -> str:
+        """Run kitroll, and return what it printed on standard output. It has to work, or with fails to end with an
+        error. What it showed is also in kitroll.txt, in the scenario's folder."""
+        done = subprocess.run(
+            [self._kitroll.command, *arguments],
+            env=self.env,
+            cwd=self.home,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=KITROLL_SECONDS,
+        )
+        shown = f"$ kitroll {' '.join(arguments)}\n{done.stdout}{done.stderr}exit {done.returncode}\n"
+        with (self.folder / "kitroll.txt").open("a", encoding="utf-8") as screen:
+            screen.write(shown)
+        if done.returncode != (1 if fails else 0):
+            raise Stopped(f"kitroll {arguments[0]} had to {'fail' if fails else 'work'}\n{shown}")
+        return done.stdout
+
+    def status(self) -> dict[str, Any]:
+        found: dict[str, Any] = json.loads(self.kitroll("status", "--json"))
+        return found
+
+    def git(self, *arguments: str) -> bytes:
+        """What a git command prints in the settings repo, on the server's side."""
+        return subprocess.run(["git", "-C", str(self.server.repo), *arguments], capture_output=True, check=True).stdout
+
+    def saved(self, name: str) -> str:
+        """The text of a file in this Mac's folder of the settings repo, or nothing if it isn't there."""
+        try:
+            return self.git("show", f"main:machines/{MAC}/{name}").decode()
+        except subprocess.CalledProcessError:
+            return ""
+
+    def commits(self) -> int:
+        return int(self.git("rev-list", "--count", "--all"))
+
+    def logs(self) -> str:
+        return "".join(path.read_text(encoding="utf-8") for path in (self.home / ".kitroll/logs").glob("*.log"))
+
+    def after(self, results: Results) -> None:
+        """What has to be so after every scenario, whatever it did."""
+        logs = self.logs()
+        ran = set(re.findall(r"^\S+ \S+ INFO kitroll (\S+), Python ", logs, flags=re.MULTILINE))
+        code = self._kitroll.imported_from(self.env)
+        ours = ran == {self._kitroll.version} and code.resolve().is_relative_to(self._kitroll.package.resolve())
+        results.check("the kitroll under test is what ran", ours, f"{', '.join(ran) or 'no log'}, from {code}")
+        # All that is in it, also what no branch has any more
+        repo = self.git("cat-file", "--batch-all-objects", "--batch").decode(errors="replace")
+        results.check("no planted secret is in the settings repo", not _any_in(repo, self.secrets))
+        results.check("no log has a planted secret or a line of a file", not _any_in(logs, self.secrets | self.values))
+        gone = self.apps - apps()
+        results.check("no app was removed", not gone, ", ".join(sorted(gone)))
+
+    def close(self, *, keep: bool) -> None:
+        self.server.close()
+        if keep:
+            print(f"     its folder: {self.folder}", flush=True)
+        else:
+            shutil.rmtree(self.folder)
+
+
+def apps() -> set[str]:
+    """The apps on this Mac, by their paths."""
+    return {str(path) for folder in APPS for pattern in ("*.app", "*/*.app") for path in folder.glob(pattern)}
+
+
+def _any_in(text: str, parts: set[str]) -> bool:
+    return any(part in text for part in parts)
+
+
+def versions() -> list[str]:
+    """What the scenarios ran on, for the report."""
+
+    def said(*command: str) -> str:
+        lines = subprocess.run(command, capture_output=True, text=True).stdout.splitlines()
+        return lines[0].strip() if lines else "?"
+
+    return [
+        f"macOS {said('sw_vers', '-productVersion')} ({said('sw_vers', '-buildVersion')}), in a VM",
+        said("brew", "--version"),
+        said("git", "--version"),
+        f"gitleaks {said('gitleaks', 'version')}",
+    ]

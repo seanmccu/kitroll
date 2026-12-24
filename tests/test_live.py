@@ -1,0 +1,230 @@
+"""The live test's own parts (tests/live). No scenario runs here: those need a Mac that is thrown away. kitroll itself
+does run in some of these tests, with a home folder in tmp_path."""
+
+import importlib.util
+import os
+import subprocess
+from collections.abc import Iterator
+from pathlib import Path
+from types import ModuleType
+from zipfile import ZipFile
+
+import machines
+import pytest
+from git_server import PASSWORD
+from machines import TOKEN, Kitroll, Results, Stopped, World
+from scenarios import Scenario, Skip, every
+
+from kitroll.remote import why_not_private
+
+
+@pytest.fixture
+def live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """The live test's command line. Its folders are in tmp_path, and it takes this computer for a VM that has all it
+    needs."""
+    spec = importlib.util.spec_from_file_location("live_main", machines.ROOT / "tests/live/__main__.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(machines, "vm_flag", lambda: "1")
+    monkeypatch.setattr(module, "prepare", lambda: None)
+    monkeypatch.setattr(module, "versions", lambda: ["macOS 0"])
+    return module
+
+
+@pytest.fixture
+def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    monkeypatch.setattr(machines, "APPS", (tmp_path / "Applications",))
+    (tmp_path / "Applications/Viewer.app").mkdir(parents=True)
+    made = World(machines.this_checkout())
+    yield made
+    made.close(keep=True)
+
+
+def folders(tmp_path: Path) -> list[Path]:
+    """The scenarios' folders that are still there."""
+    return list(tmp_path.glob("kitroll-live-*"))
+
+
+@pytest.mark.parametrize("flag", ["0", ""])
+def test_it_refuses_a_mac_that_is_no_vm_before_it_changes_anything(
+    flag: str, live: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def too_late(*_: object) -> None:
+        raise AssertionError("this may only be reached in a VM")
+
+    monkeypatch.setattr(machines, "vm_flag", lambda: flag)
+    for name in ("install", "prepare", "World"):
+        monkeypatch.setattr(live, name, too_late)
+    with pytest.raises(SystemExit, match="nothing was run, since this isn't a Mac in a VM"):
+        live.main(["run", "--keep", "--only", "config-files", "--kitroll", "kitroll.whl"])
+    assert not folders(tmp_path)
+
+
+def test_a_computer_that_cant_be_asked_is_no_vm(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(*_: object, **__: object) -> None:
+        raise FileNotFoundError
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert machines.vm_flag() == ""
+
+
+def test_list_says_what_each_scenario_checks_on_any_computer(
+    live: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(machines, "vm_flag", lambda: "0")
+    assert live.main(["list"]) == 0
+    listed = capsys.readouterr().out
+    assert all(scenario.about and f"{scenario.name}\n  {scenario.about}\n" in listed for scenario in every())
+    assert "config-files" in listed
+
+
+def test_a_run_goes_on_after_a_failure_and_reports_every_scenario(
+    live: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fails(_: World, results: Results) -> None:
+        results.check("a thing", False, "because")
+
+    def breaks(_: World, __: Results) -> None:
+        raise ValueError("a bug in the scenario")
+
+    def stops(world: World, _: Results) -> None:
+        world.kitroll("save", "--yes")  # this Mac isn't set up
+
+    def skips(_: World, __: Results) -> None:
+        raise Skip("nobody is signed in to the App Store")
+
+    def passes(world: World, _: Results) -> None:
+        world.kitroll("config")
+
+    runs = {"fails": fails, "breaks": breaks, "stops": stops, "skips": skips, "passes": passes}
+    monkeypatch.setattr(live, "every", lambda: [Scenario(name, "", run) for name, run in runs.items()])
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert live.main(["run"]) == 1
+    shown = capsys.readouterr().out
+    assert "FAIL a thing: because" in shown and "ValueError: a bug in the scenario" in shown
+    assert "kitroll save had to work" in shown and "this Mac isn't set up yet" in shown
+    rows = [line.split(" | ")[:2] for line in summary.read_text().splitlines() if line.startswith("| ")][1:]
+    assert rows == [
+        ["| fails", "failed"],
+        ["| breaks", "failed"],
+        ["| stops", "failed"],
+        ["| skips", "skipped: nobody is signed in to the App Store"],
+        ["| passes", "passed"],
+    ]
+    assert summary.read_text() in shown
+    assert len(folders(tmp_path)) == 3  # of those that failed
+
+    assert live.main(["run", "--only", "passes", "--only", "skips"]) == 0
+    assert "Not run: fails, breaks, stops" in capsys.readouterr().out
+    assert len(folders(tmp_path)) == 3
+    assert live.main(["run", "--only", "passes", "--keep"]) == 0
+    assert len(folders(tmp_path)) == 4
+    with pytest.raises(SystemExit):
+        live.main(["run", "--only", "passing"])
+    assert "there is no scenario passing" in capsys.readouterr().err
+
+
+def test_the_settings_repo_is_private_and_git_is_signed_in_to_it(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SSL_CERT_FILE", str(world.server.certificate))
+    assert why_not_private(world.url) is None
+
+    def git(*arguments: str, home: Path = world.home) -> int:
+        env = world.env | {"HOME": str(home), "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "false"}
+        return subprocess.run(["git", *arguments], cwd=tmp_path, env=env, capture_output=True).returncode
+
+    assert git("clone", world.url, "clone") == 0
+    (tmp_path / "clone/a").write_text("text\n")
+    # More than git sends in one piece
+    (tmp_path / "clone/b").write_bytes(os.urandom(3_000_000))
+    assert git("-C", "clone", "add", ".") == 0
+    who = ("-c", "user.name=somebody", "-c", "user.email=somebody@example.com")
+    assert git("-C", "clone", *who, "commit", "--message=by hand") == 0
+    assert git("-C", "clone", "push", "origin", "HEAD:main") == 0
+    assert world.git("show", "main:a") == b"text\n" and world.commits() == 1
+
+    stranger = tmp_path / "stranger"
+    stranger.mkdir()
+    trusting = f"[http]\n\tsslCAInfo = {world.server.certificate}\n[credential]\n\thelper =\n"
+    (stranger / ".gitconfig").write_text(trusting)
+    assert git("ls-remote", world.url, home=stranger) != 0
+
+
+def checked(world: World, capsys: pytest.CaptureFixture[str]) -> list[str]:
+    """What the checks after every scenario find wrong."""
+    capsys.readouterr()
+    world.after(Results())
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 4
+    return [line.removeprefix("FAIL ").partition(":")[0] for line in lines if line.startswith("FAIL ")]
+
+
+def test_every_scenario_ends_with_checks_that_can_fail(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    assert checked(world, capsys) == ["the kitroll under test is what ran"]  # nothing ran yet
+    world.kitroll("config")
+    assert checked(world, capsys) == []
+
+    log = next((world.home / ".kitroll/logs").glob("*.log"))
+    clean = log.read_text()
+    world.write(".zprofile", "short\nexport EDITOR=made-up-editor\n")
+    for leaked in (TOKEN, PASSWORD, "EDITOR=made-up-editor"):
+        log.write_text(f"{clean}ran something with export {leaked}\n")
+        assert checked(world, capsys) == ["no log has a planted secret or a line of a file"]
+    log.write_text(clean.replace("INFO kitroll ", "INFO kitroll 9."))
+    assert checked(world, capsys) == ["the kitroll under test is what ran"]
+    log.write_text(clean)
+
+    # In no commit, but it reached the server
+    store = ["git", "-C", str(world.server.repo), "hash-object", "-w", "--stdin"]
+    subprocess.run(store, input=f"export TOKEN={TOKEN}\n".encode(), check=True, capture_output=True)
+    assert checked(world, capsys) == ["no planted secret is in the settings repo"]
+
+
+def test_an_app_that_is_gone_fails_a_scenario(world: World, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    world.kitroll("config")
+    (tmp_path / "Applications/New.app").mkdir()
+    assert checked(world, capsys) == []
+    (tmp_path / "Applications/Viewer.app").rmdir()
+    assert checked(world, capsys) == ["no app was removed"]
+
+
+def test_kitroll_has_to_end_the_way_the_scenario_says(world: World) -> None:
+    with pytest.raises(Stopped, match="kitroll config had to fail"):
+        world.kitroll("config", fails=True)
+    world.kitroll("status", fails=True)
+    with pytest.raises(Stopped, match="kitroll status had to work"):
+        world.status()
+    screen = (world.folder / "kitroll.txt").read_text()
+    assert screen.count("$ kitroll ") == 3 and "exit 1" in screen
+
+
+def test_a_wheel_is_tested_in_place_of_this_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    wheel = tmp_path / "kitroll-9.9-py3-none-any.whl"
+    files = {
+        "kitroll/__init__.py": "def main():\n    print('kitroll 9.9')\n",
+        "kitroll-9.9.dist-info/METADATA": "Metadata-Version: 2.1\nName: kitroll\nVersion: 9.9\n",
+        "kitroll-9.9.dist-info/WHEEL": "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        "kitroll-9.9.dist-info/entry_points.txt": "[console_scripts]\nkitroll = kitroll:main\n",
+        "kitroll-9.9.dist-info/RECORD": "",
+    }
+    with ZipFile(wheel, "w") as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+    monkeypatch.setenv("UV_OFFLINE", "1")
+    kitroll = machines.install(wheel, tmp_path)
+    assert kitroll.version == "9.9" and kitroll.about == f"the wheel {wheel.name}"
+    env = dict(os.environ)
+    assert kitroll.imported_from(env).resolve().is_relative_to(kitroll.package.resolve())
+    # An environment that leads to other code is found out
+    other = Kitroll(kitroll.command, kitroll.package, "").imported_from(
+        env | {"PYTHONPATH": str(machines.ROOT / "src")}
+    )
+    assert not other.resolve().is_relative_to(kitroll.package.resolve())
+    with pytest.raises(SystemExit, match="there is no such wheel"):
+        machines.install(tmp_path / "missing.whl", tmp_path)
