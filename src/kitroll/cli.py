@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TextIO
 
 from kitroll import __version__
+from kitroll.asking import Asker
 from kitroll.errors import KitrollError, SettingsError
 from kitroll.home import Home, find
 from kitroll.log import RunLog
@@ -115,6 +116,12 @@ def _progress(args: argparse.Namespace) -> Progress:
     return Progress(None if silent else sys.stderr)
 
 
+def _asker(args: argparse.Namespace, progress: Progress) -> Asker:
+    """What asks the user a question: nobody is there to answer one in a script, and --quiet asks none."""
+    can_ask = not args.quiet and _is_terminal(sys.stdin) and _is_terminal(sys.stderr)
+    return Asker(sys.stdin if can_ask else None, _question, progress)
+
+
 def _is_terminal(stream: TextIO | None) -> bool:
     """A stream that was closed before kitroll started is None."""
     return stream is not None and stream.isatty()
@@ -124,7 +131,7 @@ def _run_command(args: argparse.Namespace, home: Home, progress: Progress) -> in
     """Run a command, and say why if it can't do what was asked. Returns the exit code."""
     try:
         report = Report(lambda line: _line(progress, line, quiet=args.quiet))
-        run(args, home, load(home, os.environ, args.config), report, progress)
+        run(args, home, load(home, os.environ, args.config), report, progress, _asker(args, progress))
         return 1 if report.failed else 0
     except SettingsError as e:
         for problem in e.problems:
@@ -136,7 +143,9 @@ def _run_command(args: argparse.Namespace, home: Home, progress: Progress) -> in
     return 1
 
 
-def run(args: argparse.Namespace, home: Home, settings: Settings, report: Report, progress: Progress) -> None:
+def run(
+    args: argparse.Namespace, home: Home, settings: Settings, report: Report, progress: Progress, asker: Asker
+) -> None:
     """Do what a command is for. A line in the report that says FAIL makes it exit with 1, and so does an error."""
     # config is the only command so far
     if args.json:
@@ -168,6 +177,11 @@ def _message(progress: Progress, text: str, kind: str = "", *, unlogged: str = "
     with progress.hidden():
         print(f"{line}{unlogged}", file=sys.stderr, flush=True)
     _printed(line)
+
+
+def _question(text: str) -> None:
+    """Print a question, with room for the answer after it. The Asker hides the progress and logs what it asks."""
+    print(text, end="", file=sys.stderr, flush=True)
 
 
 def _printed(text: str) -> None:

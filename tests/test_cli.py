@@ -14,6 +14,7 @@ import pytest
 from terminal import Terminal
 
 from kitroll import __version__, cli, progress
+from kitroll.asking import Asker
 from kitroll.cli import main
 from kitroll.errors import KitrollError
 from kitroll.home import Home
@@ -43,7 +44,7 @@ def log_text(home: Home) -> str:
 
 def doing(monkeypatch: pytest.MonkeyPatch, work: Callable[[Report], object]) -> None:
     """kitroll config does work instead."""
-    monkeypatch.setattr(cli, "run", lambda args, home, settings, report, progress: work(report))
+    monkeypatch.setattr(cli, "run", lambda args, home, settings, report, progress, asker: work(report))
 
 
 def at_a_terminal(monkeypatch: pytest.MonkeyPatch, typed: str = "") -> Terminal:
@@ -354,7 +355,7 @@ def test_no_secret_is_in_the_log(code: str, home: Home, monkeypatch: pytest.Monk
 def working(monkeypatch: pytest.MonkeyPatch, work: Callable[[Report, Progress], object]) -> None:
     """kitroll config does work instead, and shows what it does from the start."""
     monkeypatch.setattr(progress, "DELAY_SECONDS", 0)
-    monkeypatch.setattr(cli, "run", lambda args, home, settings, report, progress: work(report, progress))
+    monkeypatch.setattr(cli, "run", lambda args, home, settings, report, progress, asker: work(report, progress))
 
 
 def test_what_is_printed_never_mixes_with_the_progress(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -400,3 +401,59 @@ def test_the_progress_is_only_for_a_terminal(monkeypatch: pytest.MonkeyPatch, ca
     monkeypatch.setattr(sys, "stderr", None)  # closed before kitroll started
     assert main(["config"]) == 0
     assert capsys.readouterr() == ("", "")
+
+
+def asking(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    """kitroll config asks two questions instead. Returns the list that gets the answers."""
+    answers: list[object] = []
+
+    def ask(asker: Asker) -> None:
+        answers.append(asker.text("What is this Mac called?", "desktop", "--name"))
+        answers.append(asker.yes("Save this?", "--yes"))
+
+    monkeypatch.setattr(cli, "run", lambda args, home, settings, report, progress, asker: ask(asker))
+    return answers
+
+
+def test_a_question_goes_to_standard_error_and_only_the_question_is_logged(
+    home: Home, monkeypatch: pytest.MonkeyPatch, capsys: Capture
+) -> None:
+    answers = asking(monkeypatch)
+    screen = at_a_terminal(monkeypatch, f"{SECRET}\ny\n")
+    assert main(["config"]) == 0
+    assert answers == [SECRET, True]
+    assert screen.getvalue() == "What is this Mac called? [desktop] Save this? [y/N] "
+    assert capsys.readouterr().out == ""
+    text = log_text(home)
+    assert " INFO asked: What is this Mac called?\n" in text and " INFO asked: Save this?\n" in text
+    assert SECRET not in text
+
+
+def test_verbose_asks_too_and_shows_a_question_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    answers = asking(monkeypatch)
+    screen = at_a_terminal(monkeypatch, "\n\n")
+    assert main(["config", "--verbose"]) == 0
+    assert answers == ["desktop", False]
+    assert screen.getvalue().count("What is this Mac called?") == 1
+
+
+@pytest.mark.parametrize("why", ["--quiet", "stdin", "stderr", "Ctrl+D"])
+def test_a_question_without_an_answer_fails(
+    why: str, home: Home, monkeypatch: pytest.MonkeyPatch, capsys: Capture
+) -> None:
+    """Because of --quiet, because standard input or standard error isn't a terminal, or because the user ends it."""
+    answers = asking(monkeypatch)
+    screen: io.StringIO = at_a_terminal(monkeypatch, "" if why == "Ctrl+D" else "laptop\ny\n")
+    if why == "stdin":
+        monkeypatch.setattr(sys, "stdin", io.StringIO("laptop\ny\n"))
+    elif why == "stderr":
+        screen = io.StringIO()
+        monkeypatch.setattr(sys, "stderr", screen)
+    assert main(["config", *(["--quiet"] if why == "--quiet" else [])]) == 1
+    assert answers == [] and capsys.readouterr().out == ""
+    assert screen.getvalue() == (
+        ("What is this Mac called? [desktop] \n" if why == "Ctrl+D" else "")
+        + 'kitroll: error: nothing was changed: "What is this Mac called?" needs an answer. '
+        "Give it at a terminal and without --quiet, or with --name\n"
+        f"kitroll: the log is {logs(home)[0]}\n"
+    )

@@ -31,7 +31,7 @@ can't be shortened: `--quie` is an error.
 | Code | Meaning |
 |---|---|
 | 0 | done |
-| 1 | something failed: a `FAIL` line or `kitroll: error: ...` says what |
+| 1 | something failed, or [a question](#questions) got no answer: a `FAIL` line or `kitroll: error: ...` says what |
 | 2 | wrong usage, such as an unknown command or option |
 | 130 | stopped with Ctrl+C |
 
@@ -55,6 +55,24 @@ The text is for people and can change in any version. Scripts use `--json` or th
 `--json` prints one JSON object, in UTF-8, and nothing else on standard output, and `--quiet` doesn't hide it. On an
 error, standard output is empty. A script should ignore fields it doesn't know.
 
+### Questions
+
+A command that needs an answer asks on standard error, and reads the answer from standard input. It only asks when both
+are a terminal, and without `--quiet`, so it never waits for an answer in a script. Every question has an option that
+answers it.
+
+| Question | Answers |
+|---|---|
+| `<question> [y/N]` | `y` or `yes`. `n`, `no` or only Return is a no |
+| `<question> [<default>]` | a text. Only Return takes the default |
+
+Without an answer, nothing is changed. The error names the option that answers the question, and the command exits
+with 1:
+
+```
+kitroll: error: nothing was changed: "Save this?" needs an answer. Give it at a terminal and without --quiet, or with --yes
+```
+
 ### Progress
 
 In a terminal, work that takes longer than a second shows what is being done and for how long, such as
@@ -69,11 +87,12 @@ its log is: `kitroll: the log is ...`. If the log can't be written, the command 
 version and wrong usage leave none.
 
 - **What is in it:** the command and kitroll's version, each program kitroll ran, with its arguments, its exit code and
-  how long it took, what was printed, and where in the code an error nobody expected came from. So it names apps,
-  settings and folders.
-- **What never is:** the value of a setting, what a program was given on standard input or in its environment, what it
-  printed, and the text of a config file or of an app's export. `***` stands in the place of a value, and of what signs
-  in to a host in a URL. The screen does show values, and the end of what a failed program printed.
+  how long it took, what was printed and asked, and where in the code an error nobody expected came from. So it names
+  apps, settings and folders.
+- **What never is:** the value of a setting, the answer to a question, what a program was given on standard input or in
+  its environment, what it printed, and the text of a config file or of an app's export. `***` stands in the place of a
+  value, and of what signs in to a host in a URL. The screen does show values, and the end of what a failed program
+  printed.
 
 `--verbose` shows the log's lines on standard error as they happen, and so does the environment variable
 `KITROLL_DEBUG=1`. The format of the log can change in any version.
