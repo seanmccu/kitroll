@@ -20,14 +20,15 @@ machines/
 ```
 
 Each Mac has a folder of its own, by the name it has in kitroll's settings (`machine.name`), and shares nothing with
-another. On a Mac, the repo is in `~/.kitroll/repo`.
+another. On a Mac, the repo is in `~/.kitroll/repo`. [several-macs.md](several-macs.md) has an example with two Macs,
+and how to remove one.
 
 **You edit `kitroll.toml` and, if you need it, `.gitleaksignore`. kitroll writes everything else.** To change one of
 those files, change the Mac and save it: a save makes the folder match the Mac.
 
 | In a Mac's folder | What it is | Written by | Comes with |
 |---|---|---|---|
-| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. kitroll makes it, with every key explained and empty | [#13](https://github.com/seanmccu/kitroll/issues/13) |
+| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. `kitroll init` and `kitroll join` make it, with every key explained and empty. For a Mac that starts as a copy, it is the other Mac's | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `files/` | the config files under `files` in `kitroll.toml` | kitroll | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6) |
@@ -55,8 +56,8 @@ Mac's folder in it, and only uses the branch `main`.
 
 ## `kitroll.toml`
 
-It can stay as kitroll made it: every key is optional. Edit it in `~/.kitroll/repo/machines/<name>/`, and the next save
-commits it with the rest.
+It can stay as `kitroll init` or `kitroll join` made it: every key is optional. Edit it in
+`~/.kitroll/repo/machines/<name>/`, and the next save commits it with the rest.
 
 ```toml
 # Config files to keep, as paths in the home folder
@@ -231,3 +232,11 @@ machines/desktop/files/.zprofile:generic-api-key:12
 
 A fingerprint is the file's path from the top of the repo, the name of gitleaks' rule, and the line. If the text moves
 to another line, gitleaks can report it again. Then change the number.
+
+**A line counts for one Mac's folder only,** since the path has the Mac's name in it. If another Mac has the same text,
+or gets it as a [copy](cli.md#as-a-copy-of-another-mac) of this one or with [`compare`](cli.md#compare), add a line for
+its folder too:
+
+```
+machines/laptop/files/.zprofile:generic-api-key:12
+```

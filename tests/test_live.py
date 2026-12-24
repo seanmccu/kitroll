@@ -186,6 +186,46 @@ def test_every_scenario_ends_with_checks_that_can_fail(world: World, capsys: pyt
     assert checked(world, capsys) == ["no planted secret is in the settings repo"]
 
 
+def test_another_mac_has_a_home_folder_of_its_own_and_the_same_settings_repo(world: World) -> None:
+    laptop, wiped = world.another("laptop"), world.another(world.name)
+    assert len({mac.home for mac in (world, laptop, wiped)}) == 3
+    assert laptop.url == world.url and laptop.env["HOME"] == str(laptop.home)
+    laptop.write(".zprofile", "export EDITOR=made-up-editor\n")
+    assert not (world.home / ".zprofile").exists()
+
+    # Each is signed in, and finds its own folder in the repo
+    for mac, text in ((world, "files = []\n"), (laptop, "files = []\n"), (wiped, "files = ['a']\n")):
+        clone = mac.home / ".kitroll/repo"
+        subprocess.run(["git", "clone", "--quiet", mac.url, str(clone)], env=mac.env, check=True, capture_output=True)
+        (clone / "machines" / mac.name).mkdir(parents=True, exist_ok=True)
+        (clone / "machines" / mac.name / "kitroll.toml").write_text(text)
+        who = ("-c", "user.name=somebody", "-c", "user.email=somebody@example.com")
+        for command in (["add", "."], [*who, "commit", "--message=by hand"], ["push", "origin", "HEAD:main"]):
+            subprocess.run(["git", "-C", str(clone), *command], env=mac.env, check=True, capture_output=True)
+        if mac is laptop:
+            assert laptop.tree() == world.tree()
+    assert wiped.tree() == world.tree() != laptop.tree()
+    assert world.saved("kitroll.toml") == "files = ['a']\n" and laptop.saved("kitroll.toml") == "files = []\n"
+    laptop.keep(".zprofile")
+    assert (laptop.home / ".kitroll/repo/machines/laptop/kitroll.toml").read_text() == 'files = [".zprofile"]\n'
+
+
+def test_the_checks_after_a_scenario_cover_every_mac(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    laptop = world.another("laptop")
+    world.kitroll("config")
+    assert checked(world, capsys) == ["the kitroll under test is what ran"]  # nothing ran on the laptop
+    laptop.kitroll("config")
+    assert checked(world, capsys) == []
+    log = next((laptop.home / ".kitroll/logs").glob("*.log"))
+    clean = log.read_text()
+    world.write(".zprofile", "export EDITOR=made-up-editor\n")  # on one Mac, and in the log of the other
+    for leaked in (TOKEN, "EDITOR=made-up-editor"):
+        log.write_text(f"{clean}ran something with export {leaked}\n")
+        assert checked(world, capsys) == ["no log has a planted secret or a line of a file"]
+    log.write_text(clean.replace("INFO kitroll ", "INFO kitroll 9."))
+    assert checked(world, capsys) == ["the kitroll under test is what ran"]
+
+
 def test_an_app_that_is_gone_fails_a_scenario(world: World, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     world.kitroll("config")
     (tmp_path / "Applications/New.app").mkdir()
