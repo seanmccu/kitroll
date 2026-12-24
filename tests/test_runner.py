@@ -1,5 +1,6 @@
 """Running programs, and the log's line for each. The program is always this Python."""
 
+import fcntl
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -83,3 +84,34 @@ def test_what_signs_in_to_a_host_is_hidden_in_a_url(logged: Logged) -> None:
         SubprocessRunner().run(python("pass", url))
     assert "https://***@example.com/m.git: exit 0" in logged() and "ssh://***@example.com/m@2.git" in logged()
     assert SECRET not in logged()
+
+
+def test_a_program_that_takes_too_long_is_stopped_with_what_it_started(tmp_path: Path) -> None:
+    """The one it started holds a lock on a file for as long as it runs."""
+    held = tmp_path / "held"
+    held.touch()
+    child = "import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.flock(f, 2); print('on', flush=True); "
+    code = (
+        "import subprocess; child = subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2]], stdout=-1); "
+        "child.stdout.readline(); time.sleep(30)"
+    )
+    with pytest.raises(CommandFailed, match=r"no answer after 3 s\)$"):
+        SubprocessRunner().run(python(code, f"{child}time.sleep(30)", str(held)), timeout=3)
+    with held.open() as file:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)  # an error if it still runs
+
+
+def test_a_program_that_is_stopped_can_clean_up_first(tmp_path: Path) -> None:
+    code = (
+        "import signal; signal.signal(signal.SIGTERM, lambda *_: (open(sys.argv[1], 'w').close(), sys.exit())); "
+        "time.sleep(30)"
+    )
+    with pytest.raises(CommandFailed):
+        SubprocessRunner().run(python(code, str(tmp_path / "cleaned")), timeout=3)
+    assert (tmp_path / "cleaned").exists()
+
+
+def test_a_program_with_a_time_limit_has_no_terminal_to_ask_on() -> None:
+    session = python("print(os.getsid(0) == os.getpid())")
+    assert SubprocessRunner().run(session, timeout=30).stdout == b"True\n"
+    assert SubprocessRunner().run(session).stdout == b"False\n"
