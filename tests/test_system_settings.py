@@ -220,10 +220,14 @@ def test_every_step_says_where_and_never_the_value() -> None:
     assert len(SETTINGS) == 4 + len(SOURCES) * len(POWER)
 
 
-def test_the_docs_have_every_setting() -> None:
+def test_the_docs_have_every_setting_and_the_defaults() -> None:
     page = (Path(__file__).parents[1] / "docs/settings-repo.md").read_text(encoding="utf-8")
-    fixed = {name for name in SETTINGS if not name.startswith("power_")}
-    assert [name for name in sorted(fixed | set(POWER)) if f"`{name}`" not in page] == []
+    assert [name for name in SETTINGS if not name.startswith("power_") and f"| `{name}` |" not in page] == []
+    wanted = []
+    for name, (about, *defaults) in POWER.items():
+        shown = [" or ".join(f"`{default}`" for default in of_source) for of_source in defaults]
+        wanted.append(f"| `{name}` | {about} | {' | '.join(shown)} |")
+    assert [row for row in wanted if row not in page.splitlines()] == []
 
 
 def test_a_value_is_in_no_repr(mac: System) -> None:

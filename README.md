@@ -59,9 +59,10 @@ By design, and `kitroll status` can't point these out to you:
 - **macOS settings that aren't on kitroll's list.**
   [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is. Those
   of Safari and other apps come later.
+- **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
 
-What needs an administrator is saved and never set: power, Remote Login, Screen Sharing, the firewall, FileVault and the
-Mac's name. Where a Mac differs, `kitroll apply` says what to do.
+What needs an administrator is saved and never set: power, Remote Login, Screen Sharing and the firewall. Where a Mac
+differs, `kitroll apply` says what to do.
 
 ## Docs
 
