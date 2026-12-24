@@ -24,6 +24,9 @@ PREFIX = "KITROLL_"
 CONFIG = f"{PREFIX}CONFIG"
 DEBUG = f"{PREFIX}DEBUG"
 
+# How a settings file starts that kitroll makes
+NEW_TEXT = "# kitroll's settings on this Mac. They are never synced: kitroll config shows them.\n"
+
 
 class Source(StrEnum):
     """Which layer a setting's value came from."""
@@ -89,8 +92,9 @@ def load(home: Home, environ: Mapping[str, str], config: Path | None = None) -> 
 
     url = found["repo.url"]
     if isinstance(url.value, str) and has_credentials(url.value):
-        where = env_name(url.key) if url.source is Source.ENVIRONMENT else f"{path}: {url.key}"
-        problems.append(f"{where} has a user name, password or token in it: take it out, and let git sign in itself")
+        problems.append(
+            f"{_where(url, path)} has a user name, password or token in it: take it out, and let git sign in itself"
+        )
     if problems:
         raise SettingsError(problems)
     return Settings(
@@ -99,6 +103,30 @@ def load(home: Home, environ: Mapping[str, str], config: Path | None = None) -> 
         repo_url=url.value,
         machine_name=found["machine.name"].value,
     )
+
+
+def with_values(settings: Settings, values: Mapping[str, str]) -> str | None:
+    """The text of the settings file with these values in it, for init and join. None if it has them already."""
+    found = {setting.key: setting for setting in settings.all}
+    if problems := [
+        f"{_where(found[key], settings.file)} is set, to something else than this command says. Take one of them out"
+        for key, value in values.items()
+        if found[key].value not in (None, value)
+    ]:
+        raise SettingsError(problems)
+    missing = [key for key, value in values.items() if (found[key].value, found[key].source) != (value, Source.FILE)]
+    if not missing:
+        return None
+    text = settings.file.read_text(encoding="utf-8") if settings.file else NEW_TEXT
+    for key in missing:
+        table, _, name = key.partition(".")
+        text = toml_file.with_table(text, table, {name: values[key]})  # each table has one setting
+    return text
+
+
+def _where(setting: Setting, file: Path | None) -> str:
+    """The place that a setting's value came from."""
+    return env_name(setting.key) if setting.source is Source.ENVIRONMENT else f"{file}: {setting.key}"
 
 
 def has_credentials(url: str) -> bool:

@@ -1,0 +1,58 @@
+"""A made-up part of a Mac's setup, for the tests of the core and the commands."""
+
+import json
+from collections.abc import Iterator, Mapping, Sequence
+from pathlib import Path
+
+from kitroll.errors import KitrollError
+from kitroll.parts import Item, Result
+
+
+class Shelf:
+    """A part that keeps things on a shelf. mac is what this Mac has, by name. Like Homebrew, it does everything it is
+    asked for in one go."""
+
+    def __init__(self, mac: Mapping[str, str], noun: str = "thing", steps: Mapping[str, str] | None = None) -> None:
+        self.noun = noun
+        self.mac = dict(mac)
+        self.steps = steps or {}
+        self.unreadable: Exception | None = None
+        self.failing: dict[str, str] = {}  # what can't be put on the shelf, and why
+        self.stops_at = ""  # where an apply is cut off
+        self.stops_with: BaseException | None = None  # by what. Without it, the rest is just never mentioned
+        self.asked: list[list[str]] = []
+        self.unsaved: dict[str, str] = {}
+
+    def _item(self, name: str, value: str) -> Item:
+        words = name.split()
+        group = " ".join(words[:2]) if len(words) > 2 else ""
+        return Item(name, value, value, group, self.steps.get(name, ""))
+
+    def read(self) -> list[Item]:
+        if self.unreadable:
+            raise self.unreadable
+        return [self._item(name, value) for name, value in self.mac.items()]
+
+    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+        self.asked.append([item.name for item in items])
+        for item in items:
+            if item.name == self.stops_at:
+                if self.stops_with:
+                    raise self.stops_with
+                return
+            if item.name in self.failing:
+                yield Result(item.name, KitrollError(self.failing[item.name]))
+            else:
+                self.mac[item.name] = str(item.value)
+                yield Result(item.name)
+
+    def load(self, folder: Path) -> list[Item]:
+        file = folder / f"{self.noun}.json"
+        return [self._item(*pair) for pair in json.loads(file.read_text()).items()] if file.exists() else []
+
+    def store(self, folder: Path, items: Sequence[Item]) -> None:
+        folder.mkdir(exist_ok=True)
+        (folder / f"{self.noun}.json").write_text(json.dumps({item.name: item.value for item in items}))
+
+    def gaps(self) -> dict[str, str]:
+        return self.unsaved

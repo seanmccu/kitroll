@@ -1,0 +1,137 @@
+"""Macs for the tests of the commands: each has a home folder of its own, and all share one settings repo, a bare git
+repo on the disk. git is the real one. gitleaks, scutil and the check that the repo is private are stand-ins."""
+
+import json
+import shutil
+import subprocess
+import sys
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import pytest
+from terminal import Terminal
+
+from kitroll import cli
+from kitroll.home import Home
+from kitroll.runner import Completed, SubprocessRunner
+from kitroll.settings_repo import SettingsRepo
+
+URL = "https://example.com/you/my-macs.git"
+# What the stand-in for gitleaks takes for a secret
+SECRET = "made-up-5ecret"
+
+
+class Programs(SubprocessRunner):
+    """Runs git, and answers for the other programs."""
+
+    def run(
+        self,
+        args: Sequence[str],
+        *,
+        input: bytes = b"",
+        env: Mapping[str, str] | None = None,
+        cwd: Path | None = None,
+        timeout: float | None = None,
+        check: bool = True,
+    ) -> Completed:
+        if args[0] == "git":
+            return super().run(args, input=input, env=env, cwd=cwd, timeout=timeout, check=check)
+        if args[0] == "scutil":
+            return Completed(0, "Someone’s Mac Pro (2)\n".encode(), "")
+        assert args[0] == "gitleaks", f"no test may run {args[0]}"
+        staged = super().run(["git", "diff", "--cached", "--text"], env=env, cwd=cwd).stdout
+        leaks = [{"Fingerprint": "machines/desktop/files/.zprofile:made-up:1"}] if SECRET.encode() in staged else []
+        return Completed(3 if leaks else 0, json.dumps(leaks).encode(), "")
+
+
+class GitHub:
+    """The settings repo, and the programs on every Mac."""
+
+    def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.tmp_path, self.monkeypatch = tmp_path, monkeypatch
+        self.path = tmp_path / "my-macs.git"
+        self.why_not_private: list[str | None] = []  # the next answers. After them, it is private
+        subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", str(self.path)], check=True)
+        monkeypatch.setattr(cli, "SubprocessRunner", Programs)
+        monkeypatch.setattr(cli, "why_not_private", self.is_private)
+        # Neither this Mac's git settings nor what a git hook sets may matter
+        monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+        monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
+
+    def is_private(self, _: str) -> str | None:
+        return self.why_not_private.pop(0) if self.why_not_private else None
+
+    def git(self, *arguments: str) -> str:
+        return subprocess.run(["git", "-C", str(self.path), *arguments], capture_output=True, text=True).stdout
+
+    def files(self, folder: str = "") -> dict[str, str]:
+        """What is in the repo, or in one Mac's folder: each file with its text."""
+        prefix = f"machines/{folder}/" if folder else ""
+        names = [name for name in self.git("ls-tree", "-r", "-z", "--name-only", "main").split("\0") if name]
+        return {
+            name.removeprefix(prefix): self.git("show", f"main:{name}") for name in names if name.startswith(prefix)
+        }
+
+    def edit(self, name: str, text: str) -> None:
+        """Change a file in the repo by hand, as somebody does on GitHub's page."""
+        clone = self.tmp_path / "by-hand"
+        subprocess.run(["git", "clone", "--quiet", str(self.path), str(clone)], check=True)
+        (clone / name).parent.mkdir(parents=True, exist_ok=True)
+        (clone / name).write_text(text, encoding="utf-8")
+        who = ["-c", "user.name=somebody", "-c", "user.email=somebody@example.com", "-c", "commit.gpgsign=false"]
+        for command in (
+            ["add", "--all"],
+            ["commit", "--quiet", "-m", "by hand"],
+            ["push", "--quiet", "origin", "HEAD:main"],
+        ):
+            subprocess.run(["git", "-C", str(clone), *who, *command], check=True)
+        shutil.rmtree(clone)
+
+    def commits(self) -> list[str]:
+        """The subject of each commit, the newest first."""
+        return self.git("log", "--format=%s", "main").splitlines()
+
+
+class Machine:
+    """One Mac."""
+
+    def __init__(self, github: GitHub, name: str) -> None:
+        self.github, self.name = github, name
+        self.user = github.tmp_path / name
+        self.user.mkdir()
+        # git goes to the repo on the disk when it is given the URL
+        self.write(".gitconfig", f'[url "{github.path}"]\n\tinsteadOf = {URL}\n')
+        self.home = Home(self.user / ".kitroll")
+        self.folder = self.home.repo / "machines" / name
+
+    def write(self, name: str, text: str = "x") -> Path:
+        path = self.user / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def keep(self, *names: str, skip: Sequence[str] = ()) -> None:
+        """List these files in kitroll.toml."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        text = f"files = {json.dumps(names)}\nskip = {json.dumps(list(skip))}\n"
+        (self.folder / "kitroll.toml").write_text(text, encoding="utf-8")
+
+    def run(self, *argv: str, typed: str | None = None) -> int:
+        """Run kitroll here. With typed, the user is at a terminal and types that."""
+        patch = self.github.monkeypatch
+        patch.setenv("HOME", str(self.user))
+        with patch.context() as terminal:
+            self.screen = Terminal()
+            if typed is not None:
+                terminal.setattr(sys, "stdin", Terminal(typed))
+                terminal.setattr(sys, "stderr", self.screen)
+            return cli.main(argv)
+
+    def take_over(self) -> None:
+        """Set this Mac up with the folder of its name, as kitroll join is going to do. Nothing was applied yet."""
+        self.github.monkeypatch.setenv("HOME", str(self.user))
+        SettingsRepo(self.home.repo, Programs(), lambda _: None).clone(URL)
+        self.home.config.write_text(f'[repo]\nurl = "{URL}"\n\n[machine]\nname = "{self.name}"\n', encoding="utf-8")
+
+    def log(self) -> str:
+        return "".join(path.read_text(encoding="utf-8") for path in self.home.logs.glob("*.log"))

@@ -1,5 +1,7 @@
 """The waiting list, ~/.kitroll/waiting.json: what the folder in the settings repo has and this Mac never got, each with
-why. A save leaves those in the folder."""
+why. A save leaves those in the folder.
+
+It belongs to one clone of the settings repo. A Mac that is set up again starts without the old list."""
 
 import json
 from collections.abc import Mapping

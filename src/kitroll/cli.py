@@ -12,13 +12,15 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
 
-from kitroll import __version__
+from kitroll import __version__, commands
 from kitroll.asking import Asker
 from kitroll.errors import KitrollError, SettingsError
 from kitroll.home import Home, find
 from kitroll.log import RunLog
 from kitroll.progress import Progress
+from kitroll.remote import why_not_private
 from kitroll.report import Level, Line, Report
+from kitroll.runner import SubprocessRunner
 from kitroll.settings import Setting, Settings, Source, debug_wanted, env_name, load
 
 # The exit code when the user stops kitroll with Ctrl+C, as shells have it
@@ -26,7 +28,7 @@ STOPPED = 130
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
-    "kitroll is being rebuilt, and can't do either yet."
+    "kitroll is being rebuilt. So far it only saves config files."
 )
 
 _log = logging.getLogger(__name__)
@@ -36,8 +38,14 @@ def parser() -> argparse.ArgumentParser:
     # Without abbreviations: a script that uses --js for --json would break once another option starts with --js
     p = argparse.ArgumentParser(prog="kitroll", description=DESCRIPTION, allow_abbrev=False)
     _add_common_options(p)
-    commands = p.add_subparsers(title="commands", dest="command", metavar="<command>")
-    config = _add_command(commands, "config", "show the settings and where each came from. Changes nothing")
+    names = p.add_subparsers(title="commands", dest="command", metavar="<command>")
+    init = _add_command(names, "init", "save the first Mac to a settings repo that has none yet")
+    init.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
+    init.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
+    save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
+    for p_yes in (init, save):
+        p_yes.add_argument("--yes", action="store_true", help="save what it lists without asking")
+    config = _add_command(names, "config", "show the settings and where each came from. Changes nothing")
     config.add_argument("--json", action="store_true", help="print one JSON object, for scripts")
     return p
 
@@ -147,11 +155,27 @@ def run(
     args: argparse.Namespace, home: Home, settings: Settings, report: Report, progress: Progress, asker: Asker
 ) -> None:
     """Do what a command is for. A line in the report that says FAIL makes it exit with 1, and so does an error."""
-    # config is the only command so far
-    if args.json:
-        _show(progress, config_json(settings))
-    elif not args.quiet:
-        _show(progress, config_text(settings, home))
+    if args.command == "config":
+        if args.json:
+            _show(progress, config_json(settings))
+        elif not args.quiet:
+            _show(progress, config_text(settings, home))
+        return
+    kitroll = commands.Kitroll(
+        home=home,
+        settings=settings,
+        user=Path.home(),
+        runner=SubprocessRunner(),
+        why_not_private=why_not_private,
+        report=report,
+        progress=progress,
+        asker=asker,
+        note=lambda text: None if args.quiet else _message(progress, text),
+    )
+    if args.command == "init":
+        commands.init(kitroll, args.url, args.name, yes=args.yes)
+    else:
+        commands.save(kitroll, yes=args.yes)
 
 
 def _line(progress: Progress, line: Line, *, quiet: bool) -> None:
