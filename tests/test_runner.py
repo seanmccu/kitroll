@@ -2,6 +2,7 @@
 
 import fcntl
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -97,8 +98,16 @@ def test_a_program_that_takes_too_long_is_stopped_with_what_it_started(tmp_path:
     )
     with pytest.raises(CommandFailed, match=r"no answer after 3 s\)$"):
         SubprocessRunner().run(python(code, f"{child}time.sleep(30)", str(held)), timeout=3)
+    # It was killed, but the system can take a moment to end it. Left alone, it would run much longer than this waits
+    late = time.monotonic() + 10
     with held.open() as file:
-        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)  # an error if it still runs
+        while True:
+            try:
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                assert time.monotonic() < late, "it still runs"
+                time.sleep(0.05)
 
 
 def test_a_program_that_is_stopped_can_clean_up_first(tmp_path: Path) -> None:
