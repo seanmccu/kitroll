@@ -100,7 +100,17 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
     assert not home.root.exists()
 
 
-@pytest.mark.parametrize("argv", [["--vers"], ["config", "--js"], ["--conf", "x", "config"], ["capture"], ["--no"]])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--vers"],
+        ["config", "--js"],
+        ["--conf", "x", "config"],
+        ["capture"],
+        ["--no"],
+        ["join", "https://example.com/m.git", "--copy", "desktop", "--as-is"],
+    ],
+)
 def test_what_kitroll_doesnt_know_is_wrong_usage(argv: list[str], capsys: Capture) -> None:
     with pytest.raises(SystemExit) as stop:
         main(argv)

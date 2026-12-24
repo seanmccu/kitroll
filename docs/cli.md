@@ -70,6 +70,10 @@ answers it.
 |---|---|
 | `<question> [y/N]` | `y` or `yes`. `n`, `no` or only Return is a no |
 | `<question> [<default>]` | a text. Only Return takes the default |
+| `<question> [1-<last>]` | one number from the list above it |
+| `<question> [numbers such as 3 5-8, or Return for none]` | any numbers from the list above it, and ranges of them. Only Return picks none |
+
+An answer that doesn't fit is asked again, also if only a part of it is wrong.
 
 Without an answer, nothing is changed. The error names the option that answers the question, and the command exits
 with 1:
@@ -153,7 +157,7 @@ It refuses:
 ### join
 
 ```
-kitroll join <repo-url> [--as-is] [--name NAME] [--yes]
+kitroll join <repo-url> [--copy MAC | --as-is] [--name NAME] [--yes]
 ```
 
 Sets up this Mac with a settings repo that has others. It clones the repo and asks what this Mac is called, as
@@ -162,8 +166,7 @@ Sets up this Mac with a settings repo that has others. It clones the repo and as
 | The name is | What it does |
 |---|---|
 | one that the repo has | asks whether this is that Mac, set up again: one that was wiped, or a new one in place of an old one. A yes takes over its folder, and so does `--yes`. A no asks for another name |
-| a new one, with `--as-is` | gives this Mac a folder of its own and saves what is on it, as `init` does for the first Mac. It lists what it is going to save, and asks. `--yes` answers it |
-| a new one, without `--as-is` | is an error. Starting as a copy of another Mac comes with [#1](https://github.com/seanmccu/kitroll/issues/1) |
+| a new one | gives this Mac a folder of its own, and asks how it starts: [as a copy](#as-a-copy-of-another-mac) of a Mac that the repo has, or [as it is now](#as-it-is-now). `--copy MAC` or `--as-is` answers it. `--yes` doesn't, since it can't say which |
 
 ```
 $ kitroll join https://github.com/you/my-macs.git
@@ -176,13 +179,65 @@ The settings repo has a Mac called desktop. Is this that Mac, set up again? [y/N
 - **Taking over a folder changes nothing in it, and installs and sets nothing on this Mac.** What differs waits for
   [`kitroll apply`](#apply), and a save before that leaves it in the folder.
 - **Never take over the folder of a Mac that is still in use.** Both would save to it, and undo each other's changes.
-- **`--as-is` always makes a new folder,** so a name that the repo has is an error with it, also with `--yes`.
+- **`--copy` and `--as-is` always make a new folder,** so a name that the repo has is an error with them, also with
+  `--yes`. They can't go together.
 - **It writes `repo.url` and `machine.name`** to the settings file, as `init` does.
 
 If it stops before the push, or before it takes over a folder, by an error or by a no, this Mac and the repo are as they
 were.
 
 It refuses the same repos, URLs and Macs as `init`, but for one: here the repo has to have a Mac in it.
+
+#### As a copy of another Mac
+
+It lists what that Mac has in the repo and asks which of it doesn't belong on this one. The rest goes to this Mac's new
+folder, with that Mac's `kitroll.toml` as it is. `--yes` takes all of it.
+
+```
+$ kitroll join https://github.com/you/my-macs.git --name laptop
+==> This Mac can start
+    1  as a copy of desktop, last saved 2 days ago
+    2  as it is now
+The settings repo has no Mac called laptop. How does this one start? [1-2] 1
+==> To copy from desktop, with its kitroll.toml
+==> 1 config file
+    1  file .zprofile
+==> 2 apps
+    2  cask docker-desktop
+    3  cask viewer
+==> 3 settings
+    4  setting com.apple.dock: all 2
+    5    setting com.apple.dock autohide: on
+    6    setting com.apple.dock tilesize: 45.0
+    7  setting com.apple.finder ShowPathbar: on
+==> 1 system setting
+    8  system remote_login: on
+Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for none] 2 4
+==> Saved laptop: a copy of desktop, 1 config file, 1 app, 1 setting, 1 system setting
+    to get what the settings repo has for it, run kitroll apply
+```
+
+- **Items that belong together also have one number for all of them,** such as the settings of one app: here, 4 is 5 and
+  6 together.
+- **Nothing on this Mac changes.** What was copied waits for [`kitroll apply`](#apply), and a save before that leaves it
+  in the folder.
+- **The two Macs are separate from then on.** The other Mac's folder is never changed.
+- **What `skip` in that `kitroll.toml` names isn't listed or copied.** It goes for this Mac too.
+- **What you take out isn't blocked.** If this Mac has it, the next save adds this Mac's own. To never save it, add it
+  to `skip`.
+- **A config file that you take out is still under `files`** in the new `kitroll.toml`, because kitroll never changes
+  what is in that file. If this Mac has the file, the next save adds it. If not, [`kitroll status`](#status) says so
+  until you take the line out.
+- **Harmless text that gitleaks takes for a secret stops the copy,** also if `.gitleaksignore` has it for the other Mac
+  already: a line there counts for one Mac's folder. Add the line from the error, which names the new Mac's folder, and
+  run `join` again. There is no clone on this Mac yet, so do that on GitHub, or on the other Mac with a commit and a
+  push. Or leave the item out of the copy.
+  [settings-repo.md](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret) has more about that file.
+
+#### As it is now
+
+It saves what is on this Mac, as `init` does for the first one. It lists what it is going to save, and asks. `--yes`
+answers it.
 
 ### save
 

@@ -49,8 +49,10 @@ class Programs(SubprocessRunner):
         if args[0] in defaults.PROGRAMS:
             return Defaults(Path(os.environ["HOME"])).run(args, input=input, check=check)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
-        staged = super().run(["git", "diff", "--cached", "--text"], env=env, cwd=cwd).stdout
-        leaks = [{"Fingerprint": "machines/desktop/files/.zprofile:made-up:1"}] if SECRET.encode() in staged else []
+        assert cwd is not None
+        staged = super().run(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=d"], env=env, cwd=cwd)
+        found = [name for name in staged.stdout.decode().split("\0") if name and SECRET in (cwd / name).read_text()]
+        leaks = [{"Fingerprint": f"{name}:made-up:1"} for name in found]
         return Completed(3 if leaks else 0, json.dumps(leaks).encode(), "")
 
 

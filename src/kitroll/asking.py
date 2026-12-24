@@ -1,6 +1,7 @@
 """Asking the user something. It takes a terminal, so every question has an option that answers it for a script."""
 
 import logging
+import re
 from collections.abc import Callable
 from typing import TextIO
 
@@ -35,6 +36,20 @@ class Asker:
         """Return takes the default."""
         return self._ask(question, default, option) or default
 
+    def number(self, question: str, last: int, option: str) -> int:
+        """One number from a list that starts at 1."""
+        while True:
+            numbers = _numbers(self._ask(question, f"1-{last}", option), last)
+            if numbers and len(numbers) == 1:
+                return numbers.pop()
+
+    def numbers(self, question: str, last: int, option: str) -> set[int]:
+        """Any numbers from a list that starts at 1. Return means none."""
+        while True:
+            numbers = _numbers(self._ask(question, "numbers such as 3 5-8, or Return for none", option), last)
+            if numbers is not None:
+                return numbers
+
     def _ask(self, question: str, hint: str, option: str) -> str:
         answer = ""
         if self._terminal is not None:
@@ -52,3 +67,18 @@ class Asker:
                 f"or with {option}"
             )
         return answer.strip()
+
+
+def _numbers(answer: str, last: int) -> set[int] | None:
+    """The numbers and ranges in an answer, such as 3 5-8, with spaces or commas between them. None if it has anything
+    else, or a number that isn't from 1 to last."""
+    numbers: set[int] = set()
+    for part in answer.replace(",", " ").split():
+        found = re.fullmatch(r"([0-9]+)(?:-([0-9]+))?", part)
+        if found is None:
+            return None
+        first, end = int(found[1]), int(found[2] or found[1])
+        if not 1 <= first <= end <= last:
+            return None
+        numbers.update(range(first, end + 1))
+    return numbers

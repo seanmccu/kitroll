@@ -28,7 +28,7 @@ STOPPED = 130
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
-    "kitroll is being rebuilt. So far it knows apps and config files."
+    "kitroll is being rebuilt. So far it knows apps, macOS settings and config files."
 )
 
 _log = logging.getLogger(__name__)
@@ -44,7 +44,9 @@ def parser() -> argparse.ArgumentParser:
     for p_new in (init, join):
         p_new.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
         p_new.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
-    join.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
+    start = join.add_mutually_exclusive_group()
+    start.add_argument("--copy", metavar="MAC", help="give this Mac a new folder, with what this other one has")
+    start.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
     for p_yes, what in ((init, "save"), (save, "save"), (apply, "apply")):
@@ -52,7 +54,8 @@ def parser() -> argparse.ArgumentParser:
     join.add_argument(
         "--yes",
         action="store_true",
-        help="without asking, take over the folder of the Mac by that name, or with --as-is save what it lists",
+        help="without asking, take over the folder of the Mac by that name, or with --copy or --as-is save all that "
+        "it lists",
     )
     status = _add_command(names, "status", "show what differs between this Mac and the settings repo. Changes nothing")
     config = _add_command(names, "config", "show the settings and where each came from. Changes nothing")
@@ -186,7 +189,7 @@ def run(
     if args.command == "init":
         commands.init(kitroll, args.url, args.name, yes=args.yes)
     elif args.command == "join":
-        commands.join(kitroll, args.url, args.name, as_is=args.as_is, yes=args.yes)
+        commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, yes=args.yes)
     elif args.command == "save":
         commands.save(kitroll, yes=args.yes)
     elif args.command == "apply":
