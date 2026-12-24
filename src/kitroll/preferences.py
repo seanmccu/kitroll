@@ -6,6 +6,7 @@ defaults works on the account of whoever runs it, whatever HOME says. So no test
 import os
 import plistlib
 import pwd
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,8 @@ from kitroll.runner import Runner
 
 # The account's own home folder, which defaults uses. Path.home() goes by HOME, and that can name another one
 HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
+# A date that Python has no room for: before the year 1 or after 9999. Apps store the first one for "never"
+NO_DATE = re.compile(rb"<date>(?!(?!0000)\d{4}-)[^<]*</date>")
 
 
 class Protected(KitrollError):
@@ -58,6 +61,8 @@ def from_xml(runner: Runner, path: Path) -> dict[str, Any]:
 
 
 def _parsed(runner: Runner, xml: bytes) -> dict[str, Any]:
+    # A date is never a setting that somebody chose. Without this, one of them would keep all others from being read
+    xml = NO_DATE.sub(b"<date>2001-01-01T00:00:00Z</date>", xml)
     settings: dict[str, Any] = plistlib.loads(_converted(runner, "binary1", xml))
     return settings
 
