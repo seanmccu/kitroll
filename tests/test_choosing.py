@@ -58,6 +58,22 @@ def test_it_goes_by_part_and_by_app_with_a_number_for_each_item_and_each_app() -
     ]
 
 
+def test_a_group_that_is_only_taken_as_a_whole_is_one_line() -> None:
+    names = [f"setting viewer {number}" for number in range(300)]
+    viewer = [Item(name, "x", "x", "setting viewer", whole=True) for name in names]
+    painter = Item("setting painter theme", "dark", "dark", "setting painter", whole=True)
+    listed = choices(FILES, [painter, *viewer], SETTINGS)
+    assert [line.shown for line in lines(listed)[3:8]] == [
+        "==> 301 things",
+        "    3  setting painter theme: dark",  # alone in its group, it is a line of its own as anywhere
+        "    4  setting viewer: 300 things",
+        "==> 3 things",
+        "    5  setting dock: all 2",
+    ]
+    assert pick(listed, "4") == set(names) and pick(listed, "3") == {painter.name}
+    assert pick(listed, "6") == {"setting dock color"}
+
+
 def test_the_heading_counts_all_that_is_listed_also_what_waits() -> None:
     """Such as an App Store app, on a Mac that can't tell whether it has it."""
     found = Comparison(Shelf({}), (), (Difference("file .vimrc", None, FILES[0], waiting=True),))

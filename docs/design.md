@@ -85,6 +85,12 @@ what was chosen.
 - **It only adds and changes.** That another Mac doesn't have something is no reason to remove it here. It is listed, so
   that nobody has to look for it.
 - **Nothing is chosen at first,** other than in a copy. The two Macs differ on purpose, and most of the list is that.
+- **An app that isn't Apple's is one line,** here and in a copy, with one number for all of its settings. It can have
+  hundreds, and nobody goes through those one by one. What doesn't belong on another Mac is mostly a whole app, such as
+  one that is about a Mac's displays. If only one setting differs, the line is that setting with its value: it is as
+  short, and says more. macOS's own settings are listed one by one, since a person knows them and picks from them.
+- **The part says that its groups are only taken as a whole,** with a field of its items (`whole`), since the core knows
+  no part by name. It is only about the list: `--take` and `skip` still take the name of one item.
 - **The answer is the go-ahead.** The list shows the old and the new value, so a second question would ask the same.
 - **The folder comes first, and then the Mac.** So the secret scan, the commit and the push, which can say no, come
   before anything on the Mac changes.

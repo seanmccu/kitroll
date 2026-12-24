@@ -24,11 +24,12 @@ class Shelf:
         self.unsaved: dict[str, str] = {}
         self.unsure: dict[str, str] = {}  # what this Mac can't tell whether it has, and why
         self.first: dict[str, str] = {}  # what needs an edit of kitroll.toml first, and which
+        self.whole = False  # whether its groups are only taken as a whole
 
     def _item(self, name: str, value: str) -> Item:
         words = name.split()
         group = " ".join(words[:2]) if len(words) > 2 else ""
-        return Item(name, value, value, group, self.steps.get(name, ""))
+        return Item(name, value, value, group, self.steps.get(name, ""), self.whole)
 
     def read(self) -> list[Item]:
         if self.unreadable:

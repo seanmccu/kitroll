@@ -1269,6 +1269,27 @@ def test_a_group_can_be_taken_by_its_name(laptop: Machine) -> None:
     assert laptop.brew.asked == [] and laptop.defaults.here("com.apple.Terminal") == {}
 
 
+def test_a_group_that_is_only_taken_as_a_whole_is_one_line_and_one_item_can_be_taken_by_its_name(
+    github: GitHub, laptop: Machine, capsys: Capture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shelf = Shelf({"thing viewer zoom": "1"})
+    shelf.whole = True
+    monkeypatch.setattr(all_parts, "PARTS", (*all_parts.PARTS, lambda _: shelf))
+    things = {"thing viewer color": "red", "thing viewer size": "4", "thing viewer zoom": "2"}
+    github.edit("machines/desktop/thing.json", json.dumps(things))
+    assert laptop.run("compare", "desktop", "--take", "thing viewer size") == 0
+    assert "  thing viewer: 3 things\n" in capsys.readouterr().out
+    assert shelf.mac == {"thing viewer zoom": "1", "thing viewer size": "4"}
+    # What is left of it, by its number
+    assert laptop.run("compare", "desktop", typed="\n") == 0
+    out = capsys.readouterr().out
+    (line,) = (line for line in out.splitlines() if "thing viewer" in line)
+    number, _, text = line.strip().partition("  ")
+    assert text == "thing viewer: 2 things"
+    assert laptop.run("compare", "desktop", typed=f"{number}\n") == 0
+    assert shelf.mac == things and json.loads(github.files("laptop")["thing.json"]) == things
+
+
 def test_without_somebody_to_ask_compare_only_shows_what_differs(laptop: Machine, capsys: Capture) -> None:
     before = state(laptop)
     assert laptop.run("compare", "desktop") == 0

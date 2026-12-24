@@ -27,6 +27,9 @@ class Item:
     # What a person has to do to get this on a Mac, for what kitroll can't do. It is logged, and it is in the output of
     # status --json, so it never has the value in it: the screen shows that after it
     step: str = ""
+    # Whether a list to choose from has only one line for the group, and none for each item in it. For a group that can
+    # have hundreds, which nobody goes through one by one. It is the same for all items of a group
+    whole: bool = False
 
 
 @dataclass(frozen=True)

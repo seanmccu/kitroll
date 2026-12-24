@@ -219,8 +219,11 @@ Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for n
     to get what the settings repo has for it, run kitroll apply
 ```
 
-- **Items that belong together also have one number for all of them,** such as the settings of one app: here, 4 is 5 and
-  6 together.
+- **Items that belong together also have one number for all of them,** such as the settings of the Dock: here, 4 is 5
+  and 6 together.
+- **An app that isn't Apple's is one line,** with one number for all of its settings and how many there are, such as
+  `setting com.example.viewer: 212 app settings`. An app can have hundreds. If there is only one, the line is that
+  setting, with its value. The settings of such apps come with [#15](https://github.com/seanmccu/kitroll/issues/15).
 - **Nothing on this Mac changes.** What was copied waits for [`kitroll apply`](#apply), and a save before that leaves it
   in the folder.
 - **The two Macs are separate from then on.** The other Mac's folder is never changed. [`kitroll compare`](#compare)
@@ -370,13 +373,15 @@ Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 
 ```
 
 A line with two values has this Mac's first, and then the other one's. Items that belong together also have one number
-for all of them, as in [`join`](#as-a-copy-of-another-mac).
+for all of them, and an app that isn't Apple's is one line, as in [`join`](#as-a-copy-of-another-mac). Here, that line
+says how many of its settings differ.
 
 - **`--take ITEM` answers the question,** with [the name](#the-names-of-items) of an item or of a group, as `skip` takes
   it. Repeat it for several: `kitroll compare desktop --take "cask viewer" --take "setting com.apple.dock"`. It is an
   error, before anything changes, if the other folder doesn't have one of them, if this Mac's `skip` names it, if it
   needs a line in `kitroll.toml` first, or if this Mac can't be read there. What this Mac has already is no error, and
-  there is nothing to do for it.
+  there is nothing to do for it. It also takes a single setting of an app that is one line in the list. Its name is in
+  the other Mac's [`settings.toml` or `data/`](settings-repo.md#the-files-kitroll-writes).
 - **Without a terminal and without `--take`** it shows what differs, changes nothing and exits with 0.
 - **It only adds and changes.** What only this Mac has is listed without a number, and stays.
 - **Nothing else is saved or applied.** What you changed on this Mac and didn't save is still not saved, and what waits
