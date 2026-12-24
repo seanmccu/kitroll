@@ -11,7 +11,7 @@ import pytest
 from macs import SECRET, URL, GitHub, Machine
 from shelf import Shelf
 
-from kitroll import all_parts, commands, machine_file, waiting
+from kitroll import all_parts, commands, machine_file, progress, waiting
 from kitroll.errors import KitrollError
 
 Capture = pytest.CaptureFixture[str]
@@ -459,6 +459,56 @@ def test_an_apply_leaves_the_folders_of_other_macs(github: GitHub, saved: Machin
     assert laptop.run("apply", "--yes") == 0
     assert (laptop.user / ".zprofile").read_text() == "the laptop's"
     assert (saved.user / ".zprofile").read_text() == "changed" and github.files() == before
+
+
+def test_apply_shows_no_time_so_that_a_password_question_stays_readable(
+    saved: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(progress, "DELAY_SECONDS", 0)
+    saved.write(".zprofile", "changed")
+    assert saved.run("apply", typed="y\n") == 0
+    assert "\rkitroll: applying, which may ask for your password... \r" in saved.screen.getvalue()
+
+
+# apps
+
+
+def test_apps_saved_on_one_mac_are_installed_on_a_clean_one(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    saved.brew.here = ['brew "tool"', 'cask "viewer"', 'cask "broken-app"']
+    assert saved.run("save", "--yes") == 0
+    assert capsys.readouterr().out == (
+        "==> To save\n    brew tool: new\n    cask broken-app: new\n    cask viewer: new\n==> Saved desktop: 3 apps\n"
+    )
+    assert github.files("desktop")["Brewfile"] == 'brew "tool"\ncask "broken-app"\ncask "viewer"\n'
+
+    new = take_over(github, "new")
+    new.brew.here = ['brew "only-here"', 'brew "tool"']
+    assert new.run("apply", "--yes") == 1
+    out = capsys.readouterr().out
+    assert "==> Only on this Mac, and not saved\n    brew only-here\n" in out
+    assert "    ok cask viewer\n==> Failed, and waiting for the next apply\n    FAIL cask broken-app: " in out
+    assert new.brew.asked == ['cask "broken-app"', 'cask "viewer"']  # not what is there already
+    assert new.brew.here == ['brew "only-here"', 'brew "tool"', 'cask "viewer"']
+    # The one that failed stays in the repo, and nothing else is left to do
+    assert new.run("save", "--yes") == 0
+    assert github.files("desktop")["Brewfile"] == ('brew "only-here"\nbrew "tool"\ncask "broken-app"\ncask "viewer"\n')
+    capsys.readouterr()
+    assert new.run("save") == 0
+    assert capsys.readouterr().out.endswith("==> Nothing to save\n")
+
+
+def test_an_app_that_was_removed_leaves_the_repo_with_the_next_save(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    saved.brew.here = ['cask "viewer"', 'cask "editor"']
+    assert saved.run("save", "--yes") == 0
+    saved.brew.here = ['cask "viewer"']
+    assert saved.run("save", "--yes") == 0
+    assert "    cask editor: gone\n" in capsys.readouterr().out
+    assert github.files("desktop")["Brewfile"] == 'cask "viewer"\n'
+    saved.brew.here = []
+    assert saved.run("save", "--yes") == 0
+    assert "Brewfile" not in github.files("desktop") and saved.brew.asked == []
 
 
 # status

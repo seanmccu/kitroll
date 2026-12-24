@@ -1,7 +1,9 @@
 """Macs for the tests of the commands: each has a home folder of its own, and all share one settings repo, a bare git
-repo on the disk. git is the real one. gitleaks, scutil and the check that the repo is private are stand-ins."""
+repo on the disk. git is the real one. Homebrew, gitleaks, scutil and the check that the repo is private are
+stand-ins."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -9,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
+from brew import Brew
 from terminal import Terminal
 
 from kitroll import cli
@@ -38,6 +41,8 @@ class Programs(SubprocessRunner):
             return super().run(args, input=input, env=env, cwd=cwd, timeout=timeout, check=check)
         if args[0] == "scutil":
             return Completed(0, "Someone’s Mac Pro (2)\n".encode(), "")
+        if args[0] == "brew":
+            return Brew(Path(os.environ["HOME"])).run(args, input=input, env=env, check=check)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
         staged = super().run(["git", "diff", "--cached", "--text"], env=env, cwd=cwd).stdout
         leaks = [{"Fingerprint": "machines/desktop/files/.zprofile:made-up:1"}] if SECRET.encode() in staged else []
@@ -103,6 +108,7 @@ class Machine:
         self.write(".gitconfig", f'[url "{github.path}"]\n\tinsteadOf = {URL}\n')
         self.home = Home(self.user / ".kitroll")
         self.folder = self.home.repo / "machines" / name
+        self.brew = Brew(self.user)
 
     def write(self, name: str, text: str = "x") -> Path:
         path = self.user / name
