@@ -46,7 +46,7 @@ Mac's folder in it, and only uses the branch `main`.
 |---|---|
 | this Mac's `kitroll.toml`, here or on GitHub | keeps it, and the next save commits it if you didn't |
 | it both here and on GitHub | stops. Put what you want to keep in the one here, and undo the change on GitHub |
-| another file in this Mac's folder | puts it back at the next save or apply |
+| another file in this Mac's folder | puts it back at the next save, apply or compare |
 | anything else, such as a README, `.gitleaksignore` or another Mac's folder | stops until you commit and push it, or undo it |
 
 - **Your git settings only count for reaching the repo,** such as how you sign in. Hooks, signing, line endings and

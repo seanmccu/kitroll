@@ -341,7 +341,7 @@ $ kitroll compare
 ```
 
 What you choose is written to this Mac's folder, committed and pushed, and then applied to this Mac. Your answer is the
-go-ahead: there is no second question. Nothing is chosen at first, so only Return takes nothing.
+go-ahead: there is no second question. Nothing is chosen at first: just press Return to take nothing.
 
 ```
 $ kitroll compare desktop
