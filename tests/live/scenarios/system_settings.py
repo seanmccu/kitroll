@@ -15,8 +15,8 @@ from machines import MAC, Results, World
 
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 SCREEN_SHARING = "com.apple.screensharing"
-# What the image of CI's VM sets on purpose: it never sleeps, and it can be reached
-IMAGE = {"power_ac_disksleep", "power_ac_displaysleep", "power_ac_sleep", "remote_login", "screen_sharing"}
+# What the image of CI's VM sets on purpose: nothing of it ever sleeps
+IMAGE = {"power_ac_disksleep", "power_ac_displaysleep", "power_ac_sleep"}
 
 
 @dataclass(frozen=True)
