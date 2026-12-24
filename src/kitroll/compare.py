@@ -2,7 +2,7 @@
 docs/design.md. It works on any Part, prints nothing and knows nothing of git."""
 
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from kitroll import waiting as waiting_list
@@ -72,6 +72,29 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
     )
     still = {difference.name: may_wait[difference.name] for difference in differences if difference.waiting}
     return Comparison(part, tuple(saved.values()), differences, still)
+
+
+def compare_folders(parts: Sequence[Part], other: Path, folder: Path, skip: Collection[str]) -> list[Comparison]:
+    """Compare another Mac's folder with this Mac's, as if this Mac had what is in the other one: here is what that has,
+    and a save writes it to this Mac's folder. It only adds and changes, so what only this Mac's folder has is no
+    difference. Nothing is read from this Mac, and nothing in these comparisons waits."""
+    return [_compare_folders(part, other, folder, skip) for part in parts]
+
+
+def _compare_folders(part: Part, other: Path, folder: Path, skip: Collection[str]) -> Comparison:
+    saved = {item.name: item for item in part.load(folder)}
+    there = {item.name: item for item in part.load(other) if not _is_skipped(item, skip)}
+    differences = tuple(
+        Difference(name, there[name], saved.get(name))
+        for name in sorted(there)
+        if not _same(there[name], saved.get(name))
+    )
+    return Comparison(part, tuple(saved.values()), differences)
+
+
+def only(comparisons: Sequence[Comparison], wanted: Callable[[str], bool]) -> list[Comparison]:
+    """The same comparisons with only the differences that are wanted, by name. A save leaves the others as they are."""
+    return [replace(c, differences=tuple(d for d in c.differences if wanted(d.name))) for c in comparisons]
 
 
 def _is_skipped(item: Item, skip: Collection[str]) -> bool:

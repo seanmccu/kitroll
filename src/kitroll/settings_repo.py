@@ -3,7 +3,7 @@
 import json
 import os
 import shutil
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -46,6 +46,23 @@ INFO = {
     # Finder leaves these where somebody looked, and they are nobody's work
     "exclude": ".DS_Store\n",
 }
+
+
+class SecretFound(KitrollError):
+    """gitleaks found what looks like a secret. where is the place of each, in the form that gitleaks' own ignore file
+    takes. advice is what to do about it, which depends on the Mac that it comes from."""
+
+    def __init__(
+        self,
+        where: Sequence[str],
+        advice: str = f"Take it out on this Mac, or leave it out in {MAC_FILE}. If it is no secret, add that line to "
+        ".gitleaksignore in the settings repo, and commit and push it",
+    ) -> None:
+        super().__init__(
+            "gitleaks found what looks like a secret, so nothing was saved. This is where, as file:rule:line:"
+            f"{_listed(where)}\n{advice}"
+        )
+        self.where = where
 
 
 class SettingsRepo:
@@ -210,8 +227,7 @@ class SettingsRepo:
             )
 
     def _stop_at_secrets(self) -> None:
-        """An error if gitleaks finds a secret in what is staged. It names the file, the rule and the line, in the form
-        that gitleaks' own ignore file takes."""
+        """An error if gitleaks finds a secret in what is staged."""
         scan = ["gitleaks", "git", "--staged", "--redact", "--no-banner", "--log-level=error", f"--exit-code={LEAKS}"]
         try:
             done = self._runner.run(
@@ -226,12 +242,7 @@ class SettingsRepo:
                 "brew install gitleaks"
             ) from None
         if done.returncode == LEAKS:
-            found = sorted({leak["Fingerprint"] for leak in json.loads(done.stdout)})
-            raise KitrollError(
-                "gitleaks found what looks like a secret, so nothing was saved. This is where, as file:rule:line:"
-                f"{_listed(found)}\nTake it out on this Mac, or leave it out in {MAC_FILE}. If it is no secret, add "
-                "that line to .gitleaksignore in the settings repo, and commit and push it"
-            )
+            raise SecretFound(sorted({leak["Fingerprint"] for leak in json.loads(done.stdout)}))
         # When git fails, gitleaks says so, finds nothing and still ends with 0
         if done.returncode or done.stderr:
             raise CommandFailed("gitleaks", f"exit {done.returncode}", done.stderr)

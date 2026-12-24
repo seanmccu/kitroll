@@ -56,16 +56,23 @@ Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to rep
 
 - **A name that the repo has is that Mac, set up again:** one that was wiped, or a new one in place of an old one. It
   takes over the folder, and nothing in the repo changes.
-- **A new name gets a new folder,** which is separate from then on.
+- **A new name gets a new folder,** which is separate from then on. It starts as a copy of another Mac's, or with what
+  is on this Mac now.
+- **A copy is a save with the other Mac's folder in the place of this Mac.** So the same code compares, writes, scans
+  for secrets and commits, and a part only has to load and store its items. Nothing is read from this Mac or changed on
+  it.
+- **The other Mac's `kitroll.toml` is copied as it is,** also if something it names is taken out of the copy. It is the
+  user's file, with their comments, and kitroll never edits it.
+- **A copy asks what doesn't belong here, with everything chosen at first.** Somebody who copies a Mac wants most of it.
 - **There is no `--replace` to take over a folder.** It sounds as if it overwrites the other Mac, and the name already
   says which one is meant.
 - **`join` asks before it takes over a folder, and Return is a no.** Two Macs in use that share a folder undo each
   other's saves, and kitroll can't tell whether the other one is still in use.
-- **`--as-is` with a name that the repo has is an error,** also with `--yes`. It says that the folder is a new one, so a
-  script never takes over another Mac's by accident.
-- **A Mac that takes over a folder starts without a waiting list,** so everything in the folder that differs
-  [waits](#what-waits). `join` removes a list that an earlier setup left. That one could say that nothing waits, and the
-  next save would empty the folder.
+- **`--copy` or `--as-is` with a name that the repo has is an error,** also with `--yes`. They say that the folder is a
+  new one, so a script never takes over another Mac's by accident.
+- **A Mac that takes over a folder, or starts as a copy, has no waiting list at first,** so everything in the folder
+  that differs [waits](#what-waits). `join` removes a list that an earlier setup left. That one could say that nothing
+  waits, and the next save would empty the folder.
 
 ## The repo has to be private
 
