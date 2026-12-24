@@ -5,9 +5,15 @@ page in the same pull request.
 
 ## What is saved
 
-macOS can't say which of its settings somebody changed. So kitroll has a list of settings with their defaults, and saves
-each one on it that this Mac has set to something else. You don't pick them. One without a default below is saved
-whenever it is set: macOS has no value for it until somebody chooses one, or kitroll doesn't know the default.
+Only what somebody chose, as far as kitroll can tell. You don't pick the settings: kitroll has a list of them, and saves
+each one on it that was changed on this Mac. macOS doesn't note who set a value, so kitroll goes by the default:
+
+- **It has a default,** and this Mac has another value. If macOS has more than one, such as an older and a newer, none of
+  them is saved.
+- **It is "not set"** in the tables below: macOS has no value until somebody chooses one, so any value is saved.
+
+If you choose the value that is a default, kitroll can't tell that from a Mac that nobody changed, and doesn't save it.
+What macOS may set by itself in a way that looks like your choice is [not on the list](#left-off-the-list).
 
 They are in `settings.toml`, in this Mac's folder in the [settings repo](settings-repo.md#the-files-kitroll-writes).
 
@@ -35,6 +41,14 @@ itself.
   the setting once you open it again.
 - **Some need you to sign out and in again.** An apply names them at its end.
 
+## Left off the list
+
+macOS may set these by itself, and nothing shows whether somebody chose the value. Set them by hand on a new Mac.
+
+- **What the Globe key does** (`com.apple.HIToolbox`, `AppleFnUsageType`). macOS writes it when the shortcut for
+  Dictation changes. As long as it isn't set, macOS goes by the keyboard and its input sources, so there is no default
+  to compare with.
+
 ## The list
 
 Not on it yet: keyboard shortcuts, the apps in the Dock, how Finder shows folders and Terminal's profiles, which come
@@ -48,11 +62,11 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
-| `AppleInterfaceStyle` | appearance: Dark. Light has no value |  | after signing out |
+| `AppleInterfaceStyle` | appearance: Dark. Light has no value | not set | after signing out |
 | `AppleInterfaceStyleSwitchesAutomatically` | appearance: Auto | `false` | after signing out |
-| `AppleAccentColor` | accent color: -1 graphite, 0 red to 6 pink |  | after signing out |
-| `AppleHighlightColor` | text highlight color |  | after signing out |
-| `NSGlassTintAmount` | Liquid Glass, from clear to tinted |  | after signing out |
+| `AppleAccentColor` | accent color: -1 graphite, 0 red to 6 pink | not set | after signing out |
+| `AppleHighlightColor` | text highlight color | not set | after signing out |
+| `NSGlassTintAmount` | Liquid Glass, from clear to tinted | `0.5` | after signing out |
 | `AppleReduceDesktopTinting` | windows aren't tinted with the wallpaper color | `false` | when an app is opened again |
 | `AppleShowScrollBars` | show scroll bars: Automatic, WhenScrolling or Always | `Automatic` | when an app is opened again |
 | `AppleScrollerPagingBehavior` | a click in the scroll bar jumps to that spot | `false` | when an app is opened again |
@@ -67,7 +81,7 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 | `_HIHideMenuBar` | hide the menu bar on the desktop | `false` | after signing out |
 | `AppleMenuBarVisibleInFullscreen` | show the menu bar in full screen | `false` | after signing out |
 | `AppleSpacesSwitchOnActivate` | switch to a Space with the app's windows | `true` | Dock restarts |
-| `AppleICUForce24HourTime` | 24-hour time |  | when an app is opened again |
+| `AppleICUForce24HourTime` | 24-hour time | not set | when an app is opened again |
 | `AppleKeyboardUIMode` | keyboard navigation with Tab: 0 off, 2 on | `0` | when an app is opened again |
 | `KeyRepeat` | key repeat rate: 2 is fast, 120 slow | `5` | after signing out |
 | `InitialKeyRepeat` | delay until a key repeats: 15 is short, 120 long | `30` | after signing out |
@@ -80,23 +94,24 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 | `NSAutomaticDashSubstitutionEnabled` | smart dashes | `true` | when an app is opened again |
 | `NSAutomaticInlinePredictionEnabled` | show inline predictive text | `true` | when an app is opened again |
 | `com.apple.swipescrolldirection` | natural scrolling | `true` | after signing out |
-| `com.apple.mouse.scaling` | mouse tracking speed |  | after signing out |
-| `com.apple.trackpad.scaling` | trackpad tracking speed |  | after signing out |
-| `com.apple.scrollwheel.scaling` | mouse scrolling speed |  | after signing out |
+| `com.apple.mouse.scaling` | mouse tracking speed | `0.6875` | after signing out |
+| `com.apple.trackpad.scaling` | trackpad tracking speed | `0.6875` | after signing out |
+| `com.apple.scrollwheel.scaling` | mouse scrolling speed | `0.3125` | after signing out |
 | `com.apple.trackpad.forceClick` | Force Click and haptic feedback | `true` | after signing out |
-| `com.apple.sound.beep.volume` | alert volume: 1 is the loudest |  | after signing out |
+| `com.apple.sound.beep.volume` | alert volume: 1 is the loudest | `1` | after signing out |
 
 ### `com.apple.dock`
 
-The Dock, Mission Control and hot corners. The default size is 52 if the main display is 800 points high or less, and is
-saved there. Some versions of macOS set the bottom right corner to Quick Note on a new Mac, which is saved too.
+The Dock, Mission Control and hot corners. The default size is 52 if the main display is 800 points high or less. On some
+versions, macOS sets the bottom right corner to Quick Note on a new Mac, so neither that nor a corner without an action
+is saved there.
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
 | `autohide` | hide the Dock automatically | `false` | Dock restarts |
-| `autohide-delay` | seconds before the hidden Dock shows |  | Dock restarts |
-| `autohide-time-modifier` | how long the hidden Dock takes to slide in |  | Dock restarts |
-| `tilesize` | Dock size | `64` | Dock restarts |
+| `autohide-delay` | seconds before the hidden Dock shows | not set | Dock restarts |
+| `autohide-time-modifier` | how long the hidden Dock takes to slide in | not set | Dock restarts |
+| `tilesize` | Dock size | `64` or `52` | Dock restarts |
 | `magnification` | magnify the Dock's icons | `false` | Dock restarts |
 | `largesize` | size of a magnified icon | `128` | Dock restarts |
 | `orientation` | the Dock's position: bottom, left or right | `bottom` | Dock restarts |
@@ -112,7 +127,7 @@ saved there. Some versions of macOS set the bottom right corner to Quick Note on
 | `wvous-tl-corner` | hot corner, top left: 1 is none | `1` | Dock restarts |
 | `wvous-tr-corner` | hot corner, top right: 1 is none | `1` | Dock restarts |
 | `wvous-bl-corner` | hot corner, bottom left: 1 is none | `1` | Dock restarts |
-| `wvous-br-corner` | hot corner, bottom right: 1 is none, 14 Quick Note | `1` | Dock restarts |
+| `wvous-br-corner` | hot corner, bottom right: 1 is none, 14 Quick Note | `1` or `14` | Dock restarts |
 
 ### `com.apple.spaces`
 
@@ -146,7 +161,7 @@ The desktop, Stage Manager and tiled windows.
 | `FXPreferredViewStyle` | default view: icnv icons, Nlsv list, clmv columns, glyv gallery | `icnv` | Finder restarts |
 | `FXDefaultSearchScope` | search in: SCev this Mac, SCcf the current folder, SCsp the last place | `SCev` | Finder restarts |
 | `NewWindowTarget` | new windows show: PfAF Recents, PfHm home, PfDe Desktop, PfDo Documents, PfLo another folder | `PfAF` | Finder restarts |
-| `NewWindowTargetPath` | the folder that new windows show |  | Finder restarts |
+| `NewWindowTargetPath` | the folder that new windows show | not set | Finder restarts |
 | `FinderSpawnTab` | open folders in tabs instead of new windows | `true` | Finder restarts |
 | `_FXSortFoldersFirst` | keep folders on top in windows | `false` | Finder restarts |
 | `_FXSortFoldersFirstOnDesktop` | keep folders on top on the desktop | `false` | Finder restarts |
@@ -175,8 +190,8 @@ Screenshots.
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
-| `location` | the folder for screenshots. Without it, they go to the desktop |  | SystemUIServer restarts |
-| `name` | how the name of a screenshot starts |  | SystemUIServer restarts |
+| `location` | the folder for screenshots. Without it, they go to the desktop | not set | SystemUIServer restarts |
+| `name` | how the name of a screenshot starts | not set | SystemUIServer restarts |
 | `type` | screenshot format: png, jpg, heic, tiff or pdf | `png` | SystemUIServer restarts |
 | `disable-shadow` | no shadow around the screenshot of a window | `false` | SystemUIServer restarts |
 | `show-thumbnail` | show a thumbnail after a screenshot | `true` | SystemUIServer restarts |
@@ -212,12 +227,6 @@ Screenshots.
 | `ActuationStrength` | sound of a click: 0 is Quiet Click | `1` | after signing out |
 | `ForceSuppressed` | Force Click is off | `false` | after signing out |
 
-### `com.apple.HIToolbox`
-
-| Setting | What it is | Default | Takes effect |
-|---|---|---|---|
-| `AppleFnUsageType` | the Globe key: 0 nothing, 1 input source, 2 emoji, 3 Dictation |  | after signing out |
-
 ### `currentHost com.apple.screensaver`
 
 | Setting | What it is | Default | Takes effect |
@@ -226,12 +235,12 @@ Screenshots.
 
 ### `com.apple.Terminal`
 
-The default profile is the one of macOS 26 and 27.
+`Clear Dark` is the default of macOS 26 and 27. `Basic` is the older one, which a Mac can keep after an update.
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
-| `Default Window Settings` | Terminal's default profile | `Clear Dark` | when an app is opened again |
-| `Startup Window Settings` | the profile of Terminal's first window | `Clear Dark` | when an app is opened again |
+| `Default Window Settings` | Terminal's default profile | `Clear Dark` or `Basic` | when an app is opened again |
+| `Startup Window Settings` | the profile of Terminal's first window | `Clear Dark` or `Basic` | when an app is opened again |
 | `SecureKeyboardEntry` | secure keyboard entry in Terminal | `false` | when an app is opened again |
 
 ### `com.apple.TextEdit`

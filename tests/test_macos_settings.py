@@ -118,7 +118,7 @@ def test_changing_one_setting_changes_one_line(mac: Account, folder: Path) -> No
 
 def test_the_names_that_skip_takes(mac: Account) -> None:
     mac.set(DOCK, {"autohide": True})
-    mac.set("com.apple.Terminal", {"Default Window Settings": "Basic"})
+    mac.set("com.apple.Terminal", {"Default Window Settings": "Pro"})
     mac.set(SAVER, {"idleTime": 300}, this_mac_only=True)
     assert {item.name: item.group for item in MacosSettings(mac).read()} == {
         "setting com.apple.dock autohide": "setting com.apple.dock",
@@ -143,9 +143,15 @@ def test_the_names_that_skip_takes(mac: Account) -> None:
         ("com.apple.AppleMultitouchTrackpad", "Clicking", 1.0, 1),
         ("com.apple.AppleMultitouchTrackpad", "Clicking", False, None),
         (GLOBAL, "KeyRepeat", 5.0, None),
-        # Without a default, it is saved whenever it is set
+        # macOS leaves these unset, so somebody chose any value that is there
         (GLOBAL, "AppleICUForce24HourTime", False, False),
-        (GLOBAL, "com.apple.sound.beep.volume", 1, 1.0),
+        (DOCK, "autohide-delay", 0, 0.0),
+        # macOS has more than one default for these
+        (DOCK, "tilesize", 52, None),
+        (DOCK, "wvous-br-corner", 1, None),
+        (DOCK, "wvous-br-corner", 14, None),
+        (DOCK, "wvous-br-corner", 13, 13),
+        ("com.apple.Terminal", "Default Window Settings", "Basic", None),
     ],
 )
 def test_a_value_counts_and_not_its_type(domain: str, name: str, here: object, saved: object, mac: Account) -> None:
@@ -344,7 +350,7 @@ def test_a_file_that_was_changed_by_hand_is_an_error(text: str, error: str, mac:
 def test_the_list_is_right_by_its_own_rules() -> None:
     settings = [(f"{domain} {name}", setting) for domain, names in known().items() for name, setting in names.items()]
     for name, setting in settings:
-        assert setting.default is None or type(setting.default) is setting.type, name
+        assert all(type(default) is setting.type for default in setting.defaults), name
         assert not (setting.restart and setting.sign_out), name
         assert setting.about and "#" not in setting.about and not setting.about.endswith("."), name
 
@@ -365,11 +371,12 @@ def test_the_docs_have_the_list_as_it_is() -> None:
     wanted = set()
     for domain, settings in known().items():
         for name, setting in settings.items():
-            default = "" if setting.default is None else str(setting.default)
-            default = default.lower() if setting.type is bool else default.removesuffix(".0")
+            shown = [str(default) for default in setting.defaults]
+            shown = [text.lower() if setting.type is bool else text.removesuffix(".0") for text in shown]
+            default = " or ".join(f"`{text}`" for text in shown) or "not set"
             effect = "after signing out" if setting.sign_out else "when an app is opened again"
             effect = f"{setting.restart} restarts" if setting.restart else effect
-            wanted.add((domain, f"| `{name}` | {setting.about} | {default and f'`{default}`'} | {effect} |"))
+            wanted.add((domain, f"| `{name}` | {setting.about} | {default} | {effect} |"))
     assert there == wanted
 
 

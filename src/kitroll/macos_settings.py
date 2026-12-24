@@ -1,5 +1,5 @@
 """macOS's own settings, such as those of the Dock, Finder and the keyboard: the ones on kitroll's list
-(macos-settings.toml) that this Mac has set to something other than their default. In a Mac's folder they are in
+(macos-settings.toml) that somebody chose on this Mac, as far as macOS shows it. In a Mac's folder they are in
 settings.toml.
 
 In the names of items and in settings.toml, a domain is called as macOS calls it, with currentHost in front for the
@@ -10,6 +10,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 from kitroll import files, preferences, toml_file
 from kitroll.errors import KitrollError
@@ -33,7 +34,7 @@ class Setting:
 
     type: type
     about: str
-    default: object = None
+    defaults: tuple[object, ...]
     restart: str = ""
     sign_out: bool = False
 
@@ -42,9 +43,13 @@ def known() -> dict[str, dict[str, Setting]]:
     """The list: the settings of each domain, by their names."""
     text = resources.files("kitroll").joinpath("macos-settings.toml").read_text(encoding="utf-8")
     return {
-        domain: {name: Setting(**{**said, "type": TYPES[said["type"]]}) for name, said in settings.items()}
+        domain: {name: _setting(**said) for name, said in settings.items()}
         for domain, settings in tomllib.loads(text).items()
     }
+
+
+def _setting(*, type: str, default: object, **said: Any) -> Setting:
+    return Setting(TYPES[type], defaults=tuple(default) if isinstance(default, list) else (default,), **said)
 
 
 class MacosSettings:
@@ -60,7 +65,7 @@ class MacosSettings:
         return [_item(domain, name, value) for domain in self._known for name, value in self._changed(domain).items()]
 
     def _changed(self, domain: str) -> dict[str, object]:
-        """The settings of a domain that aren't at their default."""
+        """The settings of a domain that somebody chose."""
         try:
             here = preferences.read(self._runner, _bare(domain), this_mac_only=domain.startswith(ONE_MAC))
         except preferences.Protected as e:
@@ -75,7 +80,7 @@ class MacosSettings:
                 self._unsure[f"{KIND} {domain} {name}"] = (
                     "this Mac has a value that kitroll doesn't understand. Set it again, or add it to skip"
                 )
-            elif value != setting.default:
+            elif value not in setting.defaults:
                 changed[name] = _without_home(value)
         if changed.get(AUTO):
             changed.pop(DARK, None)  # macOS turns it on and off itself then, twice a day

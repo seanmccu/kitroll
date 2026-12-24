@@ -148,12 +148,25 @@ is saved.
 ## macOS settings come from a list
 
 macOS can't say which settings somebody changed, and its files are full of its own state, such as window positions and
-counters. So kitroll has a list of settings with their defaults (`macos-settings.toml`), and saves each one that this
-Mac has set to something else. Nobody picks them, and `skip` leaves one out.
-[macos-settings.md](macos-settings.md) has all of them.
+counters. So kitroll has a list of settings (`macos-settings.toml`), and saves those that somebody chose, as far as it
+can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](macos-settings.md) has all of them.
 
-- **A setting at its default isn't saved,** as if it weren't there. So an apply doesn't set one back to its default that
-  only this Mac changed. It lists it, as for every item that only this Mac has.
+- **Only what somebody chose is saved.** Otherwise a Mac gets what another one's macOS picked for itself, such as for the
+  size of its display, and a save shows changes that nobody made. The list says for each setting how to tell:
+
+  | On the list | What it means | What is saved |
+  |---|---|---|
+  | `default = 5`, or several, as in `[64.0, 52.0]` | what macOS has if nobody chose a value | any other value |
+  | `default = []` | macOS leaves it unset until somebody chooses one | any value |
+  | not there | macOS may set it by itself, and nothing shows who did | nothing, and the page says why |
+
+  Which of these holds comes from Apple's own code and files, or from its documentation, never from a guess. The live
+  test checks it on a Mac that nobody has set up, so it fails when a new macOS sets one more by itself.
+- **The price is a choice that looks like a default.** If macOS has more than one, choosing the other one isn't saved,
+  such as turning off Quick Note in the corner where some versions put it. Saving too little is better here than saving
+  what nobody chose: a person sees that a setting is missing, and not that one is wrong.
+- **A setting at its default is as if it weren't there.** So an apply doesn't set one back to its default that only this
+  Mac changed. It lists it, as for every item that only this Mac has.
 - **A value counts and not its type.** macOS takes 1, 1.0, true and the text YES for each other, and different programs
   write different ones. What is saved has the type that the list says.
 - **What kitroll can't read waits,** as for every part: a domain that macOS protects, or a value that makes no sense.

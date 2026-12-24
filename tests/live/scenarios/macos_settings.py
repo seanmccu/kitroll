@@ -1,5 +1,5 @@
-"""kitroll save puts the macOS settings that were changed in the settings repo, and kitroll apply sets them again with
-the types they had, and restarts only the processes that need it.
+"""kitroll save puts the macOS settings that were changed in the settings repo, and nothing that macOS set by itself.
+kitroll apply sets them again with the types they had, and restarts only the processes that need it.
 
 This changes settings with defaults, as anybody can, and puts them all back. The two rounds need different processes, so
 in each one the others have to stay as they are."""
@@ -18,6 +18,8 @@ from machines import MAC, Results, World
 RESTART_SECONDS = 30  # how long macOS may take to start a process again
 ONE_MAC = "currentHost "
 SHOTS = "Kitroll Made Up Screenshots"
+# What the image of CI's VM sets on purpose: full keyboard navigation for its own setup, and no screen saver
+IMAGE = {("NSGlobalDomain", "AppleKeyboardUIMode"), ("currentHost com.apple.screensaver", "idleTime")}
 
 
 @dataclass(frozen=True)
@@ -53,11 +55,16 @@ PROCESSES = {process for round_ in ROUNDS for process in round_.restarts}
 def run(world: World, results: Results) -> None:
     world.values.add(SHOTS)
     before = {domain: read(domain) for round_ in ROUNDS for domain in round_.wanted}
+    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    saved = tomllib.loads(world.saved("settings.toml") or "")
+    by_itself = {(domain, name) for domain, settings in saved.items() for name in settings} - IMAGE
+    # If this fails after an update, macOS sets one more by itself: that is another default for the list, or it goes off
+    results.check("a save has nothing that macOS set by itself", not by_itself, str(sorted(by_itself)))
     try:
         for round_ in ROUNDS:
             for domain, settings in round_.wanted.items():
                 change(domain, settings)
-        world.kitroll("init", world.url, "--name", MAC, "--yes")
+        world.kitroll("save", "--yes")
         saved = tomllib.loads(world.saved("settings.toml") or "")
         wanted = {domain: dict(settings) for round_ in ROUNDS for domain, settings in round_.wanted.items()}
         wanted["com.apple.screencapture"]["location"] = f"~/{SHOTS}"  # for an account with another name
