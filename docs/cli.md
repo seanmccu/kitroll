@@ -95,7 +95,7 @@ version and wrong usage leave none.
 
 - **What is in it:** the command and kitroll's version, each program kitroll ran, with its arguments, its exit code and
   how long it took, what was printed and asked, and where in the code an error nobody expected came from. So it names
-  apps, settings and folders, and also Terminal's profiles and the menu items that have a shortcut.
+  apps, settings and folders, and also Terminal's profiles, input sources and the menu items that have a shortcut.
 - **What never is:** the value of a setting, the answer to a question, what a program was given on standard input or in
   its environment, what it printed, and the text of a config file or of an app's export. `***` stands in the place of a
   value, and of what signs in to a host in a URL. The screen does show values, and the end of what a failed program
@@ -115,7 +115,7 @@ Each thing that kitroll saves has a name, which is the same in every command. It
 | an app or tool, as in the `Brewfile` | `cask docker-desktop`, `brew gh`, `mas CotEditor`, `uv ruff`. [apps.md](apps.md) has all kinds |
 | an app that Homebrew doesn't have, by its identifier | `app com.example.viewer` |
 | a tool in `~/.local/bin`, which is named and not saved | `tool claude` |
-| a macOS setting, by its domain and its name | `setting com.apple.dock tilesize`, and `setting com.apple.dock` for all of a domain. A shortcut or a profile has its own name after that, such as `setting com.apple.Terminal Window Settings My Profile`. [macos-settings.md](macos-settings.md) has all of them |
+| a macOS setting, by its domain and its name | `setting com.apple.dock tilesize`, and `setting com.apple.dock` for all of a domain. A shortcut, an input source, a modifier key or a profile has its own name after that, such as `setting com.apple.Terminal Window Settings My Profile`. [macos-settings.md](macos-settings.md) has all of them |
 | a setting that needs an administrator, by its name in `checklist.toml` | `system remote_login`, `system power_ac_sleep`. [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) has all of them |
 
 More come with the settings of apps ([#15](https://github.com/seanmccu/kitroll/issues/15)).

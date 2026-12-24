@@ -14,7 +14,8 @@ each one on it that was changed on this Mac. macOS doesn't note who set a value,
 - **It has "Apple's own",** which is for a setting that holds several things, such as Terminal's profiles. macOS puts
   things in it by itself, and [what isn't from Apple](#settings-that-hold-several-things) is saved.
 
-What you chose while setting up the Mac counts as well. So the region is saved on every Mac.
+What you chose while setting up the Mac counts as well. So the languages, the region and the input sources are saved on
+every Mac.
 
 If you choose the value that is a default, kitroll can't tell that from a Mac that nobody changed, and doesn't save it.
 What macOS may set by itself in a way that looks like your choice is [not on the list](#left-off-the-list).
@@ -38,9 +39,10 @@ They are in `settings.toml` and `data/`, in this Mac's folder in the
 
 ## Settings that hold several things
 
-Keyboard shortcuts and Terminal's profiles are saved one by one, each with a name of its own, such as
-`setting com.apple.Terminal Window Settings My Profile`. An apply adds them to what the Mac has, or replaces the one
-with the same name. The others that are there stay. The Dock's apps are one setting, since their order counts.
+Keyboard shortcuts, input sources, modifier keys and Terminal's profiles are saved one by one, each with a name of its
+own, such as `setting com.apple.Terminal Window Settings My Profile`. An apply adds them to what the Mac has, or
+replaces the one with the same name. The others that are there stay. The Dock's apps are one setting, since their order
+counts, and so are the folders on its right side. A list of texts, such as your languages, is one setting too.
 
 What macOS starts with is in Apple's own files on each Mac, and kitroll compares with those. If a new macOS has them
 elsewhere or in another form, kitroll saves nothing of that setting. `kitroll status` names it then, and what is saved
@@ -54,8 +56,14 @@ already stays.
 - **A space between apps** is saved with the name that the Dock has for it, such as `small-spacer-tile`.
 - **An app that isn't installed is left out,** since the Dock would show a question mark. The apply names it, and the
   setting waits. Install the app and apply again, and it goes in its place. Until then, a save doesn't change the list.
-- **The right side of the Dock isn't saved yet,** where the folders are. It comes with
-  [#6](https://github.com/seanmccu/kitroll/issues/6).
+
+### The Dock's right side
+
+- **The folders and files there are saved in their order,** unless it has only Downloads, as on a new Mac.
+- **How a folder shows isn't saved,** for example as a fan or a grid, and how it is sorted. One that the Mac has already
+  keeps that, and a new one starts as the Dock shows a new folder.
+- **A folder that isn't on the Mac is left out,** and the setting waits, as with an app. Make the folder and apply again.
+- **A link to a web page can't be saved.** With one there, `kitroll status` names the setting, and none of it is saved.
 
 ### Keyboard shortcuts
 
@@ -66,6 +74,16 @@ already stays.
 - **Those for a menu item in all apps** (App Shortcuts > All Applications) are saved as you made them, since macOS has
   none. The name has the title of the item, with `->` between menus. Those for one app come with
   [#15](https://github.com/seanmccu/kitroll/issues/15).
+
+### Input sources and modifier keys
+
+- **Every keyboard and input method that is on is saved,** by the name that macOS has for it, such as `German`. What
+  macOS adds by itself, such as the one for emoji, isn't.
+- **An apply adds input sources and takes none away.** So the order can differ, and a Mac that was set up with another
+  keyboard has both.
+- **Modifier keys are saved for each keyboard,** such as Caps Lock as Control. macOS tells keyboards apart by the
+  numbers of their maker and model, so another Mac has them once the same model is connected. A key has Apple's number:
+  30064771129 is Caps Lock.
 
 ### Terminal's profiles
 
@@ -131,9 +149,9 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
 - **How the windows for opening and saving a file look,** and the size of Finder's windows. macOS writes those by
   itself.
 
-These are left off for another reason:
+These are left off for another reason. What kitroll can't save at all is under
+[every pane](#every-pane-of-system-settings).
 
-- **Siri and Dictation** need a consent or an account on each Mac.
 - **Text replacements, the names of Finder's tags and deleting verification codes after use** come from iCloud.
 - **Color filters, inverted colors, display contrast, mono audio and Mouse Keys itself** have a value in
   `com.apple.universalaccess` that is only a copy. The real one is in the display, the sound device or the driver of the
@@ -142,17 +160,74 @@ These are left off for another reason:
   Accessibility Keyboard, Full Keyboard Access, Hover Text and captions look. Each is many settings that hang together,
   and some hold data that only macOS can read. Whether the Accessibility Keyboard, Full Keyboard Access and Hover Text
   are on is saved.
-- **Who can use AirPlay to this Mac** is partly in a file that needs an administrator. Whether AirPlay Receiver is on is
-  saved.
-- **The wallpaper,** and what hardly anybody changes or only an old Mac has: the actions for CDs and DVDs, the Touch
-  Bar, Sidecar's sidebar, announcing the time, the style of a photo screen saver, the Script menu, Services, Finder's
-  toolbar, and Terminal's window groups and encodings.
+- **What hardly anybody changes, or only an old Mac has:** the actions for CDs and DVDs, the Touch Bar, Sidecar's
+  sidebar, announcing the time, the style of a photo screen saver, the Script menu, Services, Finder's toolbar, and
+  Terminal's window groups and encodings.
+
+## Every pane of System Settings
+
+With the names of macOS 27, in about the order of its sidebar. The reasons in the last column:
+
+- **Administrator:** only an administrator can change it. The few of those that kitroll reads and leaves to you are in
+  [the settings repo's page](settings-repo.md#settings-that-need-an-administrator).
+- **Protected:** macOS keeps it out of the reach of other programs.
+- **Account:** it is in iCloud or with the account, and comes with signing in.
+- **This Mac:** it belongs to the hardware, or to a device that is connected.
+- **Not found:** we didn't find where macOS keeps it, so whether it can be saved isn't checked.
+
+| Pane | What is saved | What isn't, and why |
+|---|---|---|
+| Apple Account, iCloud and Family | nothing | account |
+| Wi-Fi | nothing | on or off, and the known networks: administrator |
+| Bluetooth | nothing | on or off: administrator. Devices: this Mac |
+| Network | the firewall, for you to set | services, DNS, proxies and the firewall's other options: administrator |
+| VPN | nothing | administrator |
+| Battery, or Energy on a desktop | the power settings, for you to set | charging: this Mac |
+| General > About | nothing | the Mac's name: [nothing shows whether you chose it](settings-repo.md#settings-that-need-an-administrator) |
+| General > Software Update | nothing | administrator. Beta updates: account |
+| General > Storage | nothing of its own | emptying the Trash by itself is Finder's setting, and saved there |
+| General > AppleCare & Warranty | nothing | only information |
+| General > AirDrop & Continuity | AirDrop, Handoff, AirPlay Receiver | who can use AirPlay to this Mac: partly administrator. iPhone widgets and iPhone Mirroring: not found |
+| General > AutoFill & Passwords | nothing | which apps fill in passwords: protected. On or off: not found. Deleting codes after use: [left off](#left-off-the-list) |
+| General > Date & Time | 24-hour time | time zone, time server and setting them automatically: administrator |
+| General > Language & Region | languages, region, formats, units, sort order, Live Text | a language for one app: it is with that app. Translation languages: not found |
+| General > Login Items & Extensions | nothing | login items and what runs in the background: protected. Extensions: administrator, or in a database of macOS |
+| General > Sharing | Bluetooth Sharing. Screen Sharing and Remote Login, for you to set | the other services: administrator. Media Sharing: not checked |
+| General > Startup Disk | nothing | administrator |
+| General > Time Machine | nothing | administrator |
+| General > Device Management | nothing | administrator |
+| General > Transfer or Reset | nothing | only actions |
+| Accessibility | display, zoom, pointer, keyboard and spoken feedback, [as listed](#comappleuniversalaccess) | VoiceOver, Switch Control and others: [left off](#left-off-the-list). Voice Control, Personal Voice and Vocal Shortcuts: account. Menu bar size and motion cues: not found |
+| Appearance | all of it | |
+| Desktop & Dock | the Dock with its apps and folders, windows, Stage Manager, Mission Control, hot corners | the widgets themselves: in a database of macOS. The default web browser: macOS asks before a change |
+| Displays | sharing the pointer and keyboard with nearby devices | resolution, arrangement, color, brightness and True Tone: this Mac. Night Shift: administrator |
+| Menu Bar | the clock, hiding, the background, how the battery and the user menu look | which items show and their order: protected. Control Center's layout: not checked |
+| Siri (Apple Intelligence & Siri on macOS 26) | nothing | it needs a consent or an account on each Mac |
+| Spotlight | results and kinds of files that it hides | folders that aren't searched: administrator. Results from the clipboard and Quick Keys: not found |
+| Wallpaper | when the screen saver starts | the wallpaper and the screen saver: macOS keeps them in a file of its own, for each display and Space |
+| Notifications | nothing | protected |
+| Sound | alert sound and volume, sound effects | devices and their volume: this Mac. The sound at startup: administrator |
+| Focus | nothing | protected, and iCloud shares it |
+| Screen Time | nothing | in a database of macOS with its own passcode, and iCloud shares it |
+| Lock Screen | when the screen saver starts, Live Activities. When the display turns off, for you to set | asking for the password: needs the password. What the login window shows: administrator |
+| Privacy & Security | Apple's personalized ads, the screen saver when a smart card is removed | what each app may use: protected. Location Services, FileVault, Lockdown Mode, analytics and which apps may open: administrator |
+| Touch ID & Password | nothing | fingerprints and Apple Watch: protected. The password: administrator |
+| Users & Groups | nothing | administrator |
+| Internet Accounts | nothing | account |
+| Game Center | nothing | account |
+| Wallet & Apple Pay | nothing | account |
+| Keyboard | key repeat, [shortcuts, input sources, modifier keys](#settings-that-hold-several-things), corrections, smart quotes | the Globe key and a few more: [left off](#left-off-the-list). Dictation needs a consent on each Mac. Brightness: this Mac |
+| Mouse | speed, clicks and gestures, also of a Magic Mouse | the buttons of a Mighty Mouse: this Mac |
+| Trackpad | speed, clicks and gestures | look up with three fingers: [left off](#left-off-the-list). The gesture for Apps: not found |
+| Headphones and Game Controllers, with one connected | nothing | this Mac |
+| Printers & Scanners | nothing | administrator. The default printer and paper size: not checked |
+| CDs & DVDs, with a drive | nothing | hardly anybody changes it |
+| Classroom and Class Progress, on a school's Mac | nothing | in a database of macOS |
+
+Not in System Settings, but saved too: Finder, Terminal, screenshots and TextEdit's format for new documents. Safari's
+settings come with [#16](https://github.com/seanmccu/kitroll/issues/16).
 
 ## The list
-
-Not on it yet: Safari's settings, which come with [#16](https://github.com/seanmccu/kitroll/issues/16). Settings that
-need an administrator, such as power and sharing, are
-[left to you](settings-repo.md#settings-that-need-an-administrator).
 
 A name with a `/` in it, such as `DesktopViewSettings/GroupBy`, is a setting inside another one. An apply changes only
 that, and leaves what else macOS keeps there.
@@ -226,6 +301,24 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 | `AppleCollationOrder` | sort order of lists | not set | when an app is opened again |
 | `AppleLocale` | region | not set | after signing out |
 | `TISRomanSwitchState` | Caps Lock switches to and from the last Latin input source: 0 off, 1 on | not set | after signing out |
+| `AppleLanguages` | preferred languages, the first one first | not set | after signing out |
+| `AppleFirstWeekday/gregorian` | first day of the week: 1 Sunday, 2 Monday | not set | when an app is opened again |
+| `AppleICUDateFormatStrings/1` | short date format, such as y-MM-dd | not set | when an app is opened again |
+| `AppleICUDateFormatStrings/2` | medium date format | not set | when an app is opened again |
+| `AppleICUDateFormatStrings/3` | long date format | not set | when an app is opened again |
+| `AppleICUDateFormatStrings/4` | full date format | not set | when an app is opened again |
+| `AppleICUNumberSymbols/0` | number format: decimal separator | not set | when an app is opened again |
+| `AppleICUNumberSymbols/1` | number format: grouping separator | not set | when an app is opened again |
+| `AppleICUNumberSymbols/10` | number format: decimal separator of an amount of money | not set | when an app is opened again |
+| `AppleICUNumberSymbols/17` | number format: grouping separator of an amount of money | not set | when an app is opened again |
+| `NSUserQuotesArray` | smart quotes: how double and single ones start and end | not set | when an app is opened again |
+
+### `com.apple.HIToolbox`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `AppleEnabledInputSources` | input sources, by their names | not set | after signing out |
+| `AppleGlobalTextInputProperties/TextInputGlobalPropertyPerContextInput` | switch to a document's input source automatically | `false` | after signing out |
 
 ### `com.apple.symbolichotkeys`
 
@@ -271,6 +364,7 @@ is saved there.
 | `wvous-tr-modifier` | keys held for the hot corner, top right: 0 is none | `0` | Dock restarts |
 | `wvous-bl-modifier` | keys held for the hot corner, bottom left: 0 is none | `0` | Dock restarts |
 | `wvous-br-modifier` | keys held for the hot corner, bottom right: 0 is none | `0` | Dock restarts |
+| `persistent-others` | the folders and files on the Dock's right side | Apple's own | Dock restarts |
 
 ### `com.apple.spaces`
 
@@ -501,6 +595,7 @@ The same gestures once more. System Settings shows what is here.
 | `com.apple.trackpad.momentumScroll` | scrolling with inertia | `true` | after signing out |
 | `com.apple.trackpad.scrollBehavior` | use the trackpad for scrolling: 0 off, 2 on | `2` | after signing out |
 | `AppleFontSmoothing` | font smoothing: 0 off, 1 light, 2 medium, 3 strong | not set | after signing out |
+| `com.apple.keyboard.modifiermapping.*` | modifier keys that do what another one does, by Apple's number for each | not set | after signing out |
 
 ### `com.apple.AppleMultitouchMouse`
 
@@ -656,6 +751,13 @@ Accessibility. To apply these, the app that kitroll runs in needs Full Disk Acce
 | `cursorFill/green` | pointer fill color: green, from 0 to 1 | not set | after signing out |
 | `cursorFill/blue` | pointer fill color: blue, from 0 to 1 | not set | after signing out |
 | `cursorFill/alpha` | pointer fill color: alpha, from 0 to 1 | not set | after signing out |
+
+### `com.apple.Spotlight`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `EnabledPreferenceRules` | results from apps and the system that Spotlight hides | `[]` | after signing out |
+| `DisabledUTTypes` | kinds of files that Spotlight hides | `[]` | after signing out |
 
 ### `com.apple.TextEdit`
 

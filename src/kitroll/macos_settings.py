@@ -8,6 +8,7 @@ property list under data/, one for each such setting.
 In the names of items and in the folder, a domain is called as macOS calls it, with currentHost in front for the
 settings that macOS keeps for one Mac only."""
 
+import fnmatch
 import re
 import tomllib
 from collections.abc import Iterator, Mapping, Sequence
@@ -24,12 +25,22 @@ from kitroll.runner import Runner
 FILE, DATA = "settings.toml", "data"
 KIND = "setting"
 ONE_MAC = "currentHost "
-PLAIN: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": str, "path": str}
-TYPES = PLAIN | {"apps": list, "shortcuts": dict, "menu items": dict, "profiles": dict}
+PLAIN: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": str, "path": str, "list": list}
+TYPES = PLAIN | {
+    "apps": list,
+    "folders": list,
+    "shortcuts": dict,
+    "menu items": dict,
+    "profiles": dict,
+    "input sources": dict,
+    "modifier keys": dict,
+}
 # Two settings for one choice in System Settings: light, dark or auto
 DARK, AUTO = "AppleInterfaceStyle", "AppleInterfaceStyleSwitchesAutomatically"
 # How the desktop is grouped, and the order in each group
 GROUPS, ORDER = "DesktopViewSettings/GroupBy", "DesktopViewSettings/IconViewSettings/arrangeBy"
+# The settings with what is in the Dock, by their types, and what to do about something that isn't on this Mac
+DOCK = {"apps": "Install", "folders": "Make"}
 # How macOS reads text for true or false, which defaults write leaves if it isn't given a type
 WORDS = {"yes": 1, "true": 1, "no": 0, "false": 0}
 
@@ -97,7 +108,7 @@ class MacosSettings:
             self._unsure[f"{KIND} {domain}"] = str(e)
             return {}
         changed: dict[str, object] = {}
-        for name, setting in self._known[domain].items():
+        for name, setting in self._names(domain, here):
             try:
                 value = _chosen(setting, _at(here, name), here)
             except KitrollError as e:
@@ -116,6 +127,20 @@ class MacosSettings:
             changed[nested.DEFAULT_PROFILE] = default  # said too, or a Mac with Apple's other default would stay on it
         return changed
 
+    def _names(self, domain: str, here: Mapping[str, Any]) -> Iterator[tuple[str, Setting]]:
+        """The settings to look for in a domain. A * on the list stands for what this Mac has there."""
+        for name, setting in self._known[domain].items():
+            if "*" in name:
+                yield from ((other, setting) for other in here if self._setting(domain, other) is setting)
+            else:
+                yield name, setting
+
+    def _setting(self, domain: str, name: str) -> Setting | None:
+        """What the list says about a setting, or None if it isn't there."""
+        settings = self._known.get(domain, {})
+        kinds = (setting for shape, setting in settings.items() if "*" in shape and fnmatch.fnmatchcase(name, shape))
+        return settings.get(name) or next(kinds, None)
+
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         domains: dict[str, list[Item]] = {}
         for item in items:
@@ -125,7 +150,10 @@ class MacosSettings:
             one_mac = domain.startswith(ONE_MAC)
             try:
                 here = preferences.read(self._runner, _bare(domain), this_mac_only=one_mac)
-                new, missing = _with_items(self._known[domain], here, wanted)
+                settings = {
+                    name: setting for _, name in map(_split, wanted) if (setting := self._setting(domain, name))
+                }
+                new, missing = _with_items(settings, here, wanted)
                 values = {name: value for name, value in new.items() if name not in here or here[name] != value}
                 if values:
                     preferences.write(self._runner, _bare(domain), values, this_mac_only=one_mac)
@@ -133,7 +161,7 @@ class MacosSettings:
                 yield from (Result(item.name, e) for item in wanted)
                 continue
             for item in wanted:
-                setting = self._known[domain][_split(item)[1]]
+                setting = settings[_split(item)[1]]
                 if _path(item)[0] in values:
                     restart.add(setting.restart)
                 yield Result(item.name, missing.get(item.name), sign_out=setting.sign_out)
@@ -148,7 +176,7 @@ class MacosSettings:
             if not isinstance(values, dict):
                 raise KitrollError(f"{path}: {toml_file.quote_key(domain)} must be a table")
             for name, value in values.items():
-                setting = self._known.get(domain, {}).get(name)
+                setting = self._setting(domain, name)
                 typed = _typed(value, setting.type) if setting else value
                 if typed is None or isinstance(typed, dict):
                     raise KitrollError(
@@ -158,7 +186,7 @@ class MacosSettings:
                 items += _items(domain, name, typed, step="" if setting else NOT_KNOWN)
         for path in _data_files(folder):
             domain, name = path.parent.name, path.stem
-            setting = self._known.get(domain, {}).get(name)
+            setting = self._setting(domain, name)
             entries = preferences.from_xml(self._runner, path)
             items += _items(domain, name, entries, step="" if setting and setting.type is dict else NOT_KNOWN)
         return items
@@ -236,15 +264,19 @@ def _with_items(
     for item in items:
         kind = settings[_split(item)[1]].kind
         value = _with_home(kind, item.value.value if isinstance(item.value, Entry) else item.value)
-        if kind == "apps":
-            value, missing = nested.with_dock_apps(here, value)
+        if kind in DOCK:
+            value, missing = nested.with_dock_tiles(here, _split(item)[1], value)
             if missing:
                 problems[item.name] = KitrollError(
-                    "some of the apps aren't on this Mac, so the Dock has only the others. Install them, and run "
-                    "kitroll apply again",
+                    f"some of the {kind} aren't on this Mac, so the Dock has only the others. {DOCK[kind]} them, and "
+                    "run kitroll apply again",
                     unlogged=f": {', '.join(Path(app).stem for app in missing)}",
                 )
-        here = _with(here, _path(item), value)
+        if kind in nested.LISTED:
+            name = _split(item)[1]
+            here = {**here, name: nested.with_one(kind, here.get(name), value)}
+        else:
+            here = _with(here, _path(item), value)
     return here, problems
 
 
@@ -265,7 +297,7 @@ def _chosen(setting: Setting, value: object, here: Mapping[str, Any]) -> object 
     """What somebody chose of a setting. None if nobody did. Raises a KitrollError if that can't be told."""
     if value is None:
         return None
-    if setting.type in (list, dict):
+    if setting.kind in nested.KINDS:
         return nested.chosen(setting.kind, value, here)
     typed = _typed(value, setting.type)
     if typed is None:
@@ -312,7 +344,7 @@ def _swapped(kind: str, value: object, starts: Sequence[tuple[str, str]]) -> obj
         return {key: _swapped("path" if key == nested.COMMAND else kind, v, starts) for key, v in value.items()}
     if isinstance(value, list):
         return [_swapped(kind, part, starts) for part in value]
-    if isinstance(value, str) and kind in ("path", "apps"):
+    if isinstance(value, str) and kind in ("path", *DOCK):
         for old, new in starts:
             if value == old or value.startswith(f"{old}/"):
                 return new + value.removeprefix(old)

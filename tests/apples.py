@@ -45,7 +45,8 @@ def install(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("DOCK", "KEYBOARD", "NEW_ACCOUNTS", "TERMINAL"):
         monkeypatch.setattr(nested, name, folder / name)
     apps = [{"tile-data": {"file-data": {"_CFURLString": app, "_CFURLStringType": 0}}} for app in APPS]
-    write(nested.DOCK / "default.plist", {"persistent-apps": apps})
+    downloads = {"tile-data": {"home directory relative": "~/Downloads", "showas": 1}, "tile-type": "directory-tile"}
+    write(nested.DOCK / "default.plist", {"persistent-apps": apps, "persistent-others": [downloads]})
     write(nested.DOCK / "com.apple.dockfixup.plist", {"add-app": [{"path": ADDED, "version": "10.9"}]})
     write(nested.DOCK / "DockAutoAddLocation.plist", {"com.apple.ScreenContinuity": {"before": "com.apple.AppStore"}})
     windows = [
@@ -88,6 +89,17 @@ def tile(app: str, number: int, **more: object) -> dict[str, Any]:
 def new_dock() -> list[dict[str, Any]]:
     """The apps in the Dock of a new Mac, which has no Keynote."""
     return [tile(app, 3000 + number) for number, app in enumerate(app for app in APPS if "Keynote" not in app)]
+
+
+def folder(path: Path, number: int, **more: object) -> dict[str, Any]:
+    """A folder on the Dock's right side. more is how it shows."""
+    place = {"_CFURLString": f"{path.as_uri()}/", "_CFURLStringType": 15}
+    return {"GUID": number, "tile-type": "directory-tile", "tile-data": {"file-data": place, "showas": 1, **more}}
+
+
+def new_folders(home: Path) -> list[dict[str, Any]]:
+    """What a new Mac has on the Dock's right side."""
+    return [folder(home / "Downloads", 3006)]
 
 
 def shortcut(*parameters: int, on: bool = True, kind: str = "standard") -> dict[str, Any]:

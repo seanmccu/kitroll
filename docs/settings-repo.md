@@ -157,6 +157,8 @@ left in it goes.
 | `com.apple.symbolichotkeys/AppleSymbolicHotKeys.plist` | macOS's keyboard shortcuts, by Apple's number for each |
 | `NSGlobalDomain/NSUserKeyEquivalents.plist` | keyboard shortcuts for menu items, by their titles |
 | `com.apple.Terminal/Window Settings.plist` | Terminal's profiles, by their names |
+| `com.apple.HIToolbox/AppleEnabledInputSources.plist` | input sources, by the names that macOS has for them |
+| `currentHost NSGlobalDomain/com.apple.keyboard.modifiermapping.<numbers>.plist` | modifier keys of a keyboard, by Apple's number for each |
 
 ```toml
 # checklist.toml

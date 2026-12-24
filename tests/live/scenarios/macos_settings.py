@@ -22,7 +22,8 @@ SOUND = "Library/Sounds/Kitroll Made Up.aiff"
 # What the image of CI's VM sets on purpose: full keyboard navigation for its own setup, and no screen saver
 IMAGE = {("NSGlobalDomain", "AppleKeyboardUIMode"), ("currentHost com.apple.screensaver", "idleTime")}
 # What is chosen while a Mac is set up. It is always saved
-SETUP = {("NSGlobalDomain", "AppleLocale")}
+SETUP = {("NSGlobalDomain", "AppleLocale"), ("NSGlobalDomain", "AppleLanguages")}
+SETUP_DATA = f"machines/{MAC}/data/com.apple.HIToolbox/AppleEnabledInputSources.plist"
 
 
 @dataclass(frozen=True)
@@ -97,7 +98,8 @@ def run(world: World, results: Results) -> None:
     # If this fails after an update, macOS sets one more by itself: that is another default for the list, or it goes off
     results.check("a save has nothing that macOS set by itself", not by_itself, str(sorted(by_itself)))
     data = world.git("ls-tree", "-r", "--name-only", "main", f"machines/{MAC}/data/").decode()
-    results.check("a save has no shortcut or Terminal profile that macOS made", not data, data)
+    # The keyboard is chosen in the setup too
+    results.check("a save has no shortcut or Terminal profile that macOS made", data.split() == [SETUP_DATA], data)
     try:
         for round_ in ROUNDS:
             for domain, settings in round_.wanted.items():

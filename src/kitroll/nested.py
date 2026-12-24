@@ -1,6 +1,6 @@
-"""What somebody chose in the macOS settings that hold several things: the Dock's apps, keyboard shortcuts and
-Terminal's profiles. macOS puts things in them by itself, so there is no single default to compare with. What macOS
-starts with is in Apple's own files, and what isn't from there is somebody's choice.
+"""What somebody chose in the macOS settings that hold several things: the Dock's apps and folders, keyboard shortcuts,
+input sources, modifier keys and Terminal's profiles. macOS puts things in them by itself, so there is no single default
+to compare with. What macOS starts with is in Apple's own files, and what isn't from there is somebody's choice.
 
 If Apple's files aren't as this version of kitroll knows them, nothing can tell the two apart, and chosen says so."""
 
@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import unquote
 from xml.parsers.expat import ExpatError
 
+from kitroll import preferences
 from kitroll.errors import KitrollError
 
 # Where Apple keeps what macOS starts with
@@ -22,6 +23,7 @@ KEYBOARD = Path("/System/Library/ExtensionKit/Extensions/KeyboardSettings.appex/
 NEW_ACCOUNTS = Path("/Library/User Template")
 TERMINAL = Path("/System/Applications/Utilities/Terminal.app/Contents/Resources/Initial Settings")
 
+APPS, FOLDERS, RECENT = "persistent-apps", "persistent-others", "recent-apps"  # the parts of the Dock
 DEFAULT_PROFILE, PROFILES = "Default Window Settings", "Window Settings"
 VERSION = "ProfileCurrentVersion"  # Terminal's own note in a profile. It goes up with an update
 COMMAND = "CommandString"  # what a profile runs: the only text in it that can start with a path
@@ -32,6 +34,7 @@ NO_KEY = 65535
 SHIFT, OPTION = 0x20000, 0x80000
 # macOS adds these to the arrow and function keys, but not everywhere: from the fn key, and from the numeric keypad
 NOT_PRESSED = 0x800000 | 0x200000
+MODIFIER = "HIDKeyboardModifierMappingSrc"  # which modifier key it is
 APPLES_KEYS = "Apple's keys"  # what a shortcut has that is on, and doesn't say with which keys
 
 
@@ -52,7 +55,7 @@ def _plist(path: Path) -> Any:
     return plistlib.loads(path.read_bytes())
 
 
-# The Dock's apps
+# The Dock's apps and folders
 
 
 def dock_apps(tiles: list[Any], _: Mapping[str, Any]) -> list[str] | None:
@@ -61,11 +64,18 @@ def dock_apps(tiles: list[Any], _: Mapping[str, Any]) -> list[str] | None:
     return None if _made_by_macos(tiles, apps) else apps
 
 
-def with_dock_apps(here: Mapping[str, Any], wanted: Sequence[str]) -> tuple[list[Any], list[str]]:
-    """The Dock's tiles for these apps, and the apps that aren't on this Mac, which are left out. A tile that is here
-    already stays as it is, but for its number."""
+def dock_folders(tiles: list[Any], _: Mapping[str, Any]) -> list[str] | None:
+    """The path of each folder and file on the Dock's right side. None if they are the ones that a new account has."""
+    apples = [tile["tile-data"]["home directory relative"] for tile in _plist(DOCK / "default.plist")[FOLDERS]]
+    folders = [_app(tile) for tile in tiles]
+    return None if folders == [path.replace("~", str(preferences.HOME), 1) for path in apples] else folders
+
+
+def with_dock_tiles(here: Mapping[str, Any], part: str, wanted: Sequence[str]) -> tuple[list[Any], list[str]]:
+    """The tiles for these apps or folders in a part of the Dock, and those that aren't on this Mac, which are left out.
+    A tile that is here already stays as it is, but for its number."""
     have = defaultdict[str, list[Any]](list)
-    for tile in here.get("persistent-apps", []):
+    for tile in here.get(part, []):
         with contextlib.suppress(LookupError, TypeError, ValueError, AttributeError):
             have[_app(tile)].append(tile)
     tiles, missing = [], []
@@ -77,10 +87,11 @@ def with_dock_apps(here: Mapping[str, Any], wanted: Sequence[str]) -> tuple[list
         elif Path(app).exists():
             # 0 is a path. The Dock makes a URL of it, and adds the rest
             place = {"_CFURLString": app, "_CFURLStringType": 0}
-            tiles.append({"tile-type": "file-tile", "tile-data": {"file-data": place}})
+            kind = "directory-tile" if part == FOLDERS and Path(app).is_dir() else "file-tile"
+            tiles.append({"tile-type": kind, "tile-data": {"file-data": place}})
         else:
             missing.append(app)
-    taken = {tile.get("GUID") for name in ("persistent-others", "recent-apps") for tile in here.get(name, [])}
+    taken = {tile.get("GUID") for other in {APPS, FOLDERS, RECENT} - {part} for tile in here.get(other, [])}
     # In steps of two, so that they never look like the ones that macOS numbered. The Dock's own numbers start at 50
     numbers = (number for number in itertools.count(51, 2) if number not in taken)
     return [{**tile, "GUID": number} for tile, number in zip(tiles, numbers, strict=False)], missing
@@ -90,7 +101,7 @@ def _app(tile: Any) -> str:
     kind: str = tile.get("tile-type", "file-tile")  # Apple's list doesn't say it
     if kind.endswith(SPACE):
         return kind
-    if kind != "file-tile":
+    if kind not in ("file-tile", "directory-tile"):
         raise ValueError
     place: str = tile["tile-data"]["file-data"]["_CFURLString"]
     if place.startswith("file://"):
@@ -106,7 +117,7 @@ def _made_by_macos(tiles: list[Any], apps: list[str]) -> bool:
     An app that somebody took out leaves a gap, a moved one is out of order, and an added one has a number from another
     time. At the ends a gap doesn't show, so there it has to be the app that Apple's list has. An update of macOS
     replaces an app in its place, and may add some, which Apple's files name."""
-    apples = [_app(tile) for tile in _plist(DOCK / "default.plist")["persistent-apps"]]
+    apples = [_app(tile) for tile in _plist(DOCK / "default.plist")[APPS]]
     added = {new["path"] for new in _plist(DOCK / "com.apple.dockfixup.plist")["add-app"]}
     added_ids = _plist(DOCK / "DockAutoAddLocation.plist").keys()
     first: list[str] = []
@@ -197,6 +208,39 @@ def menu_items(titles: dict[str, Any], _: Mapping[str, Any]) -> dict[str, object
     return dict(titles)
 
 
+# What macOS has as a list, and each thing in it stands for itself
+
+
+def input_sources(sources: list[Any], _: Mapping[str, Any]) -> dict[str, object]:
+    """The keyboards and input methods, by their names. The other sources are macOS's own, such as the one for emoji."""
+    return {_source(source): source for source in sources if source["InputSourceKind"] != "Non Keyboard Input Method"}
+
+
+def _source(source: Any) -> str:
+    # An input method has an entry for itself, and one for each of its ways to type
+    name: str = source.get("Input Mode") or source.get("KeyboardLayout Name") or source["Bundle ID"]
+    return name
+
+
+def modifier_keys(pairs: list[Any], _: Mapping[str, Any]) -> dict[str, object]:
+    """The modifier keys of a keyboard that do what another one does, by Apple's number for each."""
+    return {_modifier(pair): pair for pair in pairs if pair[MODIFIER] != pair["HIDKeyboardModifierMappingDst"]}
+
+
+def _modifier(pair: Any) -> str:
+    return str(pair[MODIFIER])
+
+
+def with_one(kind: str, here: Any, wanted: object) -> list[Any]:
+    """The list that this Mac has, with this in it, in place of the one with the same name."""
+    name, new = LISTED[kind], []
+    for one in here if isinstance(here, list) else []:
+        with contextlib.suppress(LookupError, TypeError, ValueError, AttributeError):
+            one = wanted if name(one) == name(wanted) else one
+        new.append(one)
+    return new if wanted in new else [*new, wanted]
+
+
 # Terminal's profiles
 
 
@@ -233,7 +277,12 @@ def counts(value: object) -> object:
 
 KINDS: dict[str, Callable[[Any, Mapping[str, Any]], object]] = {
     "apps": dock_apps,
+    "folders": dock_folders,
     "shortcuts": shortcuts,
     "menu items": menu_items,
     "profiles": profiles,
+    "input sources": input_sources,
+    "modifier keys": modifier_keys,
 }
+# The ones that macOS has as a list, and the name of a thing in it
+LISTED: dict[str, Callable[[Any], str]] = {"input sources": _source, "modifier keys": _modifier}
