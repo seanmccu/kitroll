@@ -24,8 +24,9 @@ you choose it.
 
 ## Commands
 
-So far, only `kitroll --version` and `kitroll --help`. They are in
-[docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md).
+So far, only `kitroll config`, which shows kitroll's own settings and where each came from. It is in
+[docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md), with the options, output, exit codes and log
+that every command has.
 
 ## Docs
 

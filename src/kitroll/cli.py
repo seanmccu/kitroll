@@ -1,24 +1,180 @@
-"""The kitroll command."""
+"""The kitroll command. Only this module prints; the rest of the package returns values."""
 
 import argparse
+import json
+import logging
+import os
+import platform
+import shlex
+import sys
+import traceback
+from collections.abc import Sequence
+from pathlib import Path
 
 from kitroll import __version__
+from kitroll.errors import KitrollError, SettingsError
+from kitroll.home import Home, find
+from kitroll.log import RunLog
+from kitroll.report import Level, Line, Report
+from kitroll.settings import Setting, Settings, Source, debug_wanted, env_name, load
+
+# The exit code when the user stops kitroll with Ctrl+C, as shells have it
+STOPPED = 130
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
-    "kitroll is being rebuilt, and has no commands yet."
+    "kitroll is being rebuilt, and can't do either yet."
 )
+
+_log = logging.getLogger(__name__)
 
 
 def parser() -> argparse.ArgumentParser:
-    # Without abbreviations: a script that uses --vers for --version would break once another option starts with --vers
+    # Without abbreviations: a script that uses --js for --json would break once another option starts with --js
     p = argparse.ArgumentParser(prog="kitroll", description=DESCRIPTION, allow_abbrev=False)
-    p.add_argument("--version", action="version", version=f"kitroll {__version__}")
+    _add_common_options(p)
+    commands = p.add_subparsers(title="commands", dest="command", metavar="<command>")
+    config = _add_command(commands, "config", "show the settings and where each came from. Changes nothing")
+    config.add_argument("--json", action="store_true", help="print one JSON object, for scripts")
     return p
 
 
-def main(argv: list[str] | None = None) -> int:
+def _add_command(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]", name: str, about: str
+) -> argparse.ArgumentParser:
+    p = commands.add_parser(name, help=about, description=f"{about[0].upper()}{about[1:]}.", allow_abbrev=False)
+    _add_common_options(p, suppress=True)
+    return p
+
+
+def _add_common_options(p: argparse.ArgumentParser, *, suppress: bool = False) -> None:
+    """The options that work both before and after the command. suppress is for the ones after it: without the option
+    there, what was given before the command stays."""
+    p.add_argument("--version", action="version", version=f"kitroll {__version__}")
+    p.add_argument(
+        "--config",
+        metavar="FILE",
+        type=Path,
+        default=argparse.SUPPRESS if suppress else None,
+        help="read this settings file instead of ~/.kitroll/config.toml",
+    )
+    p.add_argument(
+        "--quiet",
+        action="store_true",
+        default=argparse.SUPPRESS if suppress else False,
+        help="print only problems: !! and FAIL lines, warnings and errors",
+    )
+    p.add_argument(
+        "--verbose",
+        action="store_true",
+        default=argparse.SUPPRESS if suppress else False,
+        help="show what kitroll does as it happens: the lines of its log, on standard error",
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
     p = parser()
-    p.parse_args(argv)
-    p.print_help()
-    return 0
+    args = p.parse_args(argv)
+    if args.command is None:
+        p.print_help()
+        return 0
+    home = find(os.environ)
+    verbose = args.verbose or debug_wanted(os.environ)
+    run_log = RunLog(home.logs, args.command, trace=sys.stderr if verbose else None)
+    system = f"Python {platform.python_version()}, {platform.platform()}"
+    _log.info(f"kitroll {__version__}, {system}: {shlex.join(['kitroll', *argv])}")
+    if run_log.problem:
+        _message(run_log.problem, "warning")
+    try:
+        code = _run_command(args, home)
+    except KeyboardInterrupt:
+        _message("stopped")
+        code = STOPPED
+    except Exception as e:  # a bug: the log says where, or without one the screen
+        _log.exception("an error nobody expected")
+        if run_log.path is None:
+            traceback.print_exc()
+        _message(type(e).__name__, "error", unlogged=f": {e}")
+        code = 1
+    if code == 1 and run_log.path is not None:
+        _message(f"the log is {run_log.path}")
+    _log.info(f"exit {code}")
+    run_log.close()
+    return code
+
+
+def _run_command(args: argparse.Namespace, home: Home) -> int:
+    """Run a command, and say why if it can't do what was asked. Returns the exit code."""
+    try:
+        report = Report(lambda line: _line(line, quiet=args.quiet))
+        run(args, home, load(home, os.environ, args.config), report)
+        return 1 if report.failed else 0
+    except SettingsError as e:
+        for problem in e.problems:
+            _message(problem, "error")
+    except KitrollError as e:
+        _message(str(e), "error", unlogged=e.unlogged)
+    except OSError as e:
+        _message(str(e), "error")
+    return 1
+
+
+def run(args: argparse.Namespace, home: Home, settings: Settings, report: Report) -> None:
+    """Do what a command is for. A line in the report that says FAIL makes it exit with 1, and so does an error."""
+    # config is the only command so far
+    if args.json:
+        _show(config_json(settings))
+    elif not args.quiet:
+        _show(config_text(settings, home))
+
+
+def _line(line: Line, *, quiet: bool) -> None:
+    """Print a line of the report."""
+    if quiet and line.level not in (Level.WARN, Level.FAIL):
+        return
+    print(line.shown, flush=True)
+    _printed(line.logged)
+
+
+def _show(text: str) -> None:
+    """Print a result that isn't a report, such as a table or JSON. It can have values, so it isn't logged."""
+    print(text, flush=True)
+    _printed("a result that isn't in the log")
+
+
+def _message(text: str, kind: str = "", *, unlogged: str = "") -> None:
+    """Print a message about the run. kind is error or warning, and a note has none. unlogged is the end of it that the
+    log may not have."""
+    line = f"kitroll: {kind}: {text}" if kind else f"kitroll: {text}"
+    print(f"{line}{unlogged}", file=sys.stderr, flush=True)
+    _printed(line)
+
+
+def _printed(text: str) -> None:
+    """Log what was printed. The trace leaves it out, since the screen has it already."""
+    _log.info(text, extra={"printed": True})
+
+
+def config_json(settings: Settings) -> str:
+    """What kitroll config --json prints. Its fields are part of the interface (docs/cli.md)."""
+    return json.dumps(
+        {
+            "file": None if settings.file is None else str(settings.file),
+            "settings": [{"key": s.key, "value": s.value, "source": s.source} for s in settings.all],
+        },
+        indent=2,
+    )
+
+
+def config_text(settings: Settings, home: Home) -> str:
+    rows = [(s.key, s.value or "(none)", _origin(s)) for s in settings.all]
+    keys, values = (max(len(row[column]) for row in rows) for column in (0, 1))
+    file = settings.file or f"none ({home.config} doesn't exist)"
+    return "\n".join(
+        [f"Settings file: {file}", "", *(f"{key:<{keys}}  {value:<{values}}  {origin}" for key, value, origin in rows)]
+    )
+
+
+def _origin(setting: Setting) -> str:
+    return env_name(setting.key) if setting.source is Source.ENVIRONMENT else setting.source
