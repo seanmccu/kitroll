@@ -32,7 +32,7 @@ GONE = (errno.EIO, errno.EPIPE)
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
-    "kitroll is being rebuilt. So far it knows apps, macOS settings and config files."
+    "kitroll is being rebuilt. So far it knows apps and their settings, macOS settings and config files."
 )
 
 _log = logging.getLogger(__name__)

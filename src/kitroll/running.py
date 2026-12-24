@@ -90,15 +90,15 @@ def running(runner: Runner) -> list[RunningApp]:
 
 
 @contextmanager
-def closed(runner: Runner, identifier: str) -> Iterator[None]:
+def closed(runner: Runner, identifier: str, *, may_quit: bool = True) -> Iterator[None]:
     """Quit an app, and start it again once the work inside is done, or has failed. An app that doesn't run isn't
     started either.
 
     Every copy of it is quit, since they share their settings. Then one is started from each place that one ran from.
 
-    Raises a KitrollError before the work if the app can't be quit, and NotStarted after it if the app isn't running
-    again. Ctrl+C only counts once the app is back. Don't yield from a generator inside this: whoever uses that could
-    leave it, and the app, as it is."""
+    Raises a KitrollError before the work if the app can't be quit, or if it runs without may_quit, and NotStarted after
+    it if the app isn't running again. Ctrl+C only counts once the app is back. Don't yield from a generator inside
+    this: whoever uses that could leave it, and the app, as it is."""
     apps = [app for app in running(runner) if app.identifier == identifier]
     if not apps:
         yield
@@ -108,6 +108,10 @@ def closed(runner: Runner, identifier: str) -> Iterator[None]:
         raise KitrollError(
             f"kitroll runs in {name}, so it can't quit it to change its settings. Run kitroll in another terminal, or "
             "over SSH"
+        )
+    if not may_quit:
+        raise KitrollError(
+            f"{name} is running, and wasn't yet when kitroll listed the apps that it quits. Run kitroll again"
         )
     if gone := [app.path for app in apps if not app.path.exists()]:
         raise KitrollError(

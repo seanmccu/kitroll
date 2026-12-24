@@ -1637,6 +1637,148 @@ def test_how_long_ago_it_was(seconds: int, said: str) -> None:
     assert commands._ago(timedelta(seconds=seconds)) == said
 
 
+# The settings of apps
+
+VIEWER, EDITOR = "com.example.viewer", "com.example.editor"
+QUITS = "quits while its settings are set, and is started again"
+
+
+def with_apps(mac: Machine, **settings: dict[str, object]) -> Machine:
+    """Put an app with these settings on a Mac for each name, as its cask does."""
+    mac.brew.here = [f'cask "{name}"' for name in settings]
+    mac.brew.knows(viewer=("Viewer", VIEWER), editor=("Editor", EDITOR))
+    for name, chosen in settings.items():
+        if not (mac.applications / f"{name.capitalize()}.app").exists():
+            install(mac.applications, name.capitalize(), f"com.example.{name}")
+        mac.defaults.set(f"com.example.{name}", chosen)
+    return mac
+
+
+@pytest.fixture
+def many(saved: Machine, capsys: Capture) -> Machine:
+    """A Mac that has saved an app with many settings, and one with a single one."""
+    with_apps(saved, viewer={f"option {number}": "made-up-value" for number in range(200)}, editor={"theme": "dark"})
+    assert saved.run("save", "--yes") == 0
+    return saved
+
+
+def test_what_of_an_app_is_saved_is_listed_by_name_and_what_leaves_is_one_line(
+    github: GitHub, many: Machine, capsys: Capture
+) -> None:
+    out = capsys.readouterr().out
+    assert out.count(f"    setting {VIEWER} option ") == 200
+    assert f"    setting {VIEWER} option 17: new: made-up-value\n" in out
+    assert out.endswith("==> Saved desktop: 2 apps, 201 app settings\n")
+    commits = github.commits()
+    for command in ("save", "apply"):
+        assert many.run(command) == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to apply\n" and github.commits() == commits
+
+    many.defaults.set(VIEWER, {"option 1": "made-up-value", "option 2": "x" * 9, "option 3": "made up " * 20})
+    many.defaults.set(EDITOR, {})
+    assert many.run("status") == 0
+    assert capsys.readouterr().out.partition("==> To save\n")[2].partition("==>")[0] == (
+        f"    setting {EDITOR} theme: gone\n"
+        f"    setting {VIEWER}: 197 app settings: gone\n"
+        f"    setting {VIEWER} option 2: made-up-value -> xxxxxxxxx\n"
+        f"    setting {VIEWER} option 3: changed\n"
+    )
+    many.keep(".zprofile", skip=[f"setting {VIEWER}"])
+    assert many.run("save", "--yes") == 0
+    assert f"    setting {VIEWER}: 200 app settings: under skip\n" in capsys.readouterr().out
+    assert "settings.toml" not in github.files("desktop")
+    hidden = many.log() + github.git("log", "--format=%B", "main")
+    assert f"setting {VIEWER} option 17: new" in hidden and "made-up-value" not in hidden
+
+
+@pytest.mark.parametrize("options", [[], ["--yes"], ["--yes", "--quiet"]])
+def test_an_apply_names_each_app_that_it_quits_before_it_asks(
+    options: list[str], github: GitHub, many: Machine, capsys: Capture
+) -> None:
+    new = with_apps(take_over(github, "new"), viewer={}, editor={})
+    viewer = new.applications / "Viewer.app"
+    new.desktop.start(viewer)
+    capsys.readouterr()
+    asked: list[str] = []
+    new.desktop.while_waiting = lambda: asked.append(capsys.readouterr().out)  # what is shown when the app is quit
+    assert new.run("apply", *options, typed=None if options else "y\n") == 0
+    named = f"    !! Viewer: {QUITS}\n"
+    before = "".join(asked)
+    assert named in before
+    if "--quiet" not in options:
+        assert before.startswith(
+            "==> To apply\n"
+            "    file .zprofile: new\n"
+            f"    setting {EDITOR} theme: new: dark\n"
+            f"    setting {VIEWER}: 200 app settings\n"
+            f"==> Running now\n{named}"
+            "==> Applying\n"
+        )
+        after = before.partition("==> Applying\n")[2] + capsys.readouterr().out
+        assert (
+            after
+            == f"    ok file .zprofile\n    ok setting {EDITOR} theme\n    ok setting {VIEWER}: 200 app settings\n"
+        )
+    assert new.defaults.here(VIEWER) == many.defaults.here(VIEWER) and new.desktop.started == [viewer]
+    assert "made-up-value" not in new.log()
+
+
+def test_nothing_is_quit_without_a_yes(github: GitHub, many: Machine, capsys: Capture) -> None:
+    new = with_apps(take_over(github, "new"), viewer={}, editor={})
+    new.desktop.start(new.applications / "Viewer.app")
+    assert new.run("apply", typed="n\n") == 0
+    assert f"    !! Viewer: {QUITS}\n==> Nothing was applied\n" in capsys.readouterr().out
+    assert new.desktop.started == [] and new.defaults.here(VIEWER) == {}
+
+
+def test_an_app_that_isnt_installed_is_one_line_and_its_settings_wait(
+    github: GitHub, many: Machine, capsys: Capture
+) -> None:
+    new = take_over(github, "new")
+    with_apps(new, editor={"theme": "dark"})
+    new.brew.here = ['cask "editor"', 'cask "viewer"']
+    capsys.readouterr()
+    assert new.run("apply", "--yes") == 1
+    line = f"setting {VIEWER}: 200 app settings: the app isn't on this Mac"
+    assert capsys.readouterr().out.endswith(f"==> Failed, and waiting for the next apply\n    FAIL {line}\n")
+    assert new.run("status") == 0 and new.run("save", "--yes") == 0
+    assert f"==> Waiting for an apply\n    {line}\n" in capsys.readouterr().out
+    assert len(waiting.read(new.home.waiting) or ()) == 200 and "option 17" in github.files("desktop")["settings.toml"]
+
+
+def test_a_compare_names_the_apps_that_it_quits_and_lists_an_app_in_one_line(
+    github: GitHub, many: Machine, capsys: Capture
+) -> None:
+    laptop = Machine(github, "laptop")
+    at_defaults(laptop)
+    chosen: dict[str, object] = {"theme": "light"}
+    with_apps(laptop, viewer={"width": 1, "height": 2}, editor=chosen)
+    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--yes") == 0
+    apps = [laptop.applications / f"{name}.app" for name in ("Viewer", "Editor")]
+    for app in apps:
+        laptop.desktop.start(app)
+    capsys.readouterr()
+
+    # Without somebody to ask, nothing is quit, so nothing is named
+    assert laptop.run("compare", "desktop") == 0
+    out = capsys.readouterr().out
+    assert f"  setting {EDITOR} theme: light -> dark\n" in out and f"  setting {VIEWER}: 200 app settings\n" in out
+    assert f"==> On this Mac, and not on desktop\n    setting {VIEWER}: 2 app settings\n" in out
+    assert "Running now" not in out
+
+    number = next(line.split()[0] for line in out.splitlines() if f"  setting {EDITOR} theme" in line)
+    assert laptop.run("compare", "desktop", typed=f"{number}\n") == 0
+    out = capsys.readouterr().out
+    assert f"==> Running now\n    !! Editor: {QUITS}\n    !! Viewer: {QUITS}\n==> Saved laptop: taken" in out
+    assert laptop.defaults.here(EDITOR) == {"theme": "dark"} and laptop.desktop.started == [apps[1]]
+
+    assert laptop.run("compare", "desktop", "--take", f"setting {VIEWER}") == 0
+    out = capsys.readouterr().out
+    assert f"==> Running now\n    !! Viewer: {QUITS}\n" in out and out.count("!!") == 1
+    assert f"    ok setting {VIEWER}: 200 app settings\n" in out
+    assert laptop.defaults.here(VIEWER) == many.defaults.here(VIEWER) | {"width": 1, "height": 2}
+
+
 # Any part
 
 
@@ -1734,3 +1876,28 @@ def test_what_is_left_to_a_person_waits_when_there_is_nothing_else_to_apply(
         "==> Left to you\n    setting dock color: choose the color in System Settings: red\n==> Nothing to apply\n"
     )
     assert waiting.read(saved.home.waiting) == shelf.steps
+
+
+def test_a_group_that_is_one_line_fails_if_a_part_of_it_does(shelf: Shelf, saved: Machine, capsys: Capture) -> None:
+    shelf.mac, shelf.whole = {f"setting viewer {name}": "x" for name in "abc"}, True
+    assert saved.run("save", "--yes") == 0
+    shelf.mac, shelf.failing = {}, {"setting viewer b": "it is stuck"}
+    capsys.readouterr()
+    assert saved.run("apply", "--yes") == 1
+    out = capsys.readouterr().out
+    assert out.endswith(
+        "==> Failed, and waiting for the next apply\n    FAIL setting viewer: 3 settings: it is stuck\n"
+    )
+    assert "ok setting" not in out and waiting.read(saved.home.waiting) == {"setting viewer b": "it is stuck"}
+
+
+def test_a_part_is_asked_what_it_interrupts_only_for_what_it_gets(
+    shelf: Shelf, saved: Machine, capsys: Capture
+) -> None:
+    shelf.mac = {"setting dock vase": "blue", "setting dock color": "red"}
+    assert saved.run("save", "--yes") == 0
+    shelf.mac = {"setting dock vase": "red", "setting dock color": "red"}
+    capsys.readouterr()
+    assert saved.run("apply", "--yes") == 0
+    assert "==> Running now\n    !! setting dock vase: falls over\n==> What this" in capsys.readouterr().out
+    assert shelf.told == ["setting dock vase"]

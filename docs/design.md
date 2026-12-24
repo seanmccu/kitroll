@@ -91,6 +91,9 @@ what was chosen.
   short, and says more. macOS's own settings are listed one by one, since a person knows them and picks from them.
 - **The part says that its groups are only taken as a whole,** with a field of its items (`whole`), since the core knows
   no part by name. It is only about the list: `--take` and `skip` still take the name of one item.
+- **In the other commands such an app is one line too,** for what comes from the folder, leaves it or waits. Only what a
+  save adds is listed one by one, because that is where somebody can see that something private gets into the repo. The
+  commit's message and `status --json` have a line for each as well: they are a record, and not a list to read.
 - **The answer is the go-ahead.** The list shows the old and the new value, so a second question would ask the same.
 - **The folder comes first, and then the Mac.** So the secret scan, the commit and the push, which can say no, come
   before anything on the Mac changes.
@@ -165,9 +168,10 @@ the rest, without knowing any part by name:
 4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
    the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
 
-It also says why it can't tell whether this Mac has an item, if that is so, and what `kitroll.toml` needs before this
-Mac can [take one from another](#taking-something-from-another-mac). And it names its own gaps: what it sees on the Mac
-and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose, so it isn't one.
+It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
+can [take one from another](#taking-something-from-another-mac), and what getting items on this Mac interrupts, such as
+an app that has to quit for it. And it names its own gaps: what it sees on the Mac and doesn't save, so that nothing is
+missed quietly. A name under `skip` is left out on purpose, so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
   at once, so an interface for one item at a time would only fit config files and settings.
@@ -245,6 +249,36 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
   process for each setting, and a test keeps it to those that macOS starts again by itself.
 - **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
   person is to update kitroll.
+
+## The settings of apps go by rules
+
+An app's settings are where macOS has a place for them, by the app's identifier. kitroll reads what is there for every
+app that isn't Apple's, and leaves out what somebody didn't choose or what may be private. It knows no app by name, so
+support for one more never needs a new kitroll, and a test keeps it that way. [app-settings.md](app-settings.md) has the
+rules, and what they get wrong.
+
+- **Rules and not a list,** because nobody can keep one for every app. The rules (`app_rules.py`) see the name and the
+  value of a setting. What they leave out is in the log by its name, with the reason, so that a wrong one can be found.
+- **If the rules can't tell whether something is private, it is left out.** A missing setting is set again by hand, and
+  a secret in a git repo stays in its history.
+- **A default that an app wrote itself is saved.** Nothing shows who wrote a value, and leaving out all that could be a
+  default would leave out what somebody chose.
+- **A setting without a name that can be shown is left out.** Nobody could put it under `skip`, or see in a list what it
+  is.
+- **An app whose identifier isn't one is left alone.** It becomes the name of a file in the repo and a domain for
+  `defaults`, and an app can write anything there, such as a path. `status` names it.
+- **An app that can't be read doesn't stop the others,** other than a part that can't read this Mac. Its settings wait
+  and `status` names it, so nothing looks like it was removed.
+- **`~` stands for the home folder in every value,** other than in macOS's settings, where a list says which ones hold a
+  path. Here nothing says so, and an app that gets a folder of another account doesn't find it. Only the shortcuts for
+  menu items are left as they are, since `~` is the Option key there.
+- **An app that runs is quit while its settings are set.** It has them in memory, and writes its own over the new ones.
+  All of one app's settings are set in one go, so it is closed only for a moment, and it is started again whatever
+  happens in between (`running.py`).
+- **Only an app that was named before the question is quit.** The answer is a yes to that list. One that was opened
+  since waits, and so does the app that kitroll runs in, which would take kitroll with it.
+- **An app that couldn't be started again is a failure,** although its settings are set. Only this says what to do, and
+  it can be the way to reach the Mac.
 
 ## Two parts share settings.toml
 

@@ -111,6 +111,17 @@ def test_an_app_that_doesnt_run_isnt_started(desktop: Desktop, viewer: Path) -> 
     assert desktop.running == [viewer] and desktop.started == []
 
 
+def test_an_app_that_may_not_be_quit_goes_on(desktop: Desktop, viewer: Path) -> None:
+    with (
+        pytest.raises(KitrollError, match="^Viewer is running, and wasn't yet"),
+        closed(desktop, VIEWER, may_quit=False),
+    ):
+        pytest.fail("its settings may not be changed")
+    assert desktop.running == [viewer] and desktop.started == []
+    with closed(desktop, EDITOR, may_quit=False):  # it doesn't run
+        pass
+
+
 def test_every_copy_is_quit_and_one_from_each_place_is_started(desktop: Desktop, viewer: Path, tmp_path: Path) -> None:
     other = desktop.start(install(tmp_path / "Other", "Viewer", VIEWER)).path
     desktop.start(viewer)

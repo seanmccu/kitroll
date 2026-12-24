@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from kitroll.app_settings import AppSettings
 from kitroll.apps import Apps
 from kitroll.config_files import ConfigFiles
 from kitroll.machine_file import MachineFile
@@ -22,11 +23,12 @@ class Mac:
     choices: MachineFile  # what the user decided in kitroll.toml
 
 
-# In the order in which they are saved and applied
+# In the order in which they are saved and applied: the apps before their settings
 PARTS: tuple[Callable[[Mac], Part], ...] = (
     lambda mac: ConfigFiles(mac.home, mac.choices.files),
     lambda mac: Apps(mac.home, mac.runner, mac.choices),
     lambda mac: MacosSettings(mac.runner),
+    lambda mac: AppSettings(mac.runner, mac.choices),
     lambda mac: SystemSettings(mac.runner),
 )
 

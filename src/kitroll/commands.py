@@ -6,7 +6,8 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -16,7 +17,7 @@ from kitroll import compare, files, machine_file, waiting
 from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
 from kitroll.choosing import Choices
-from kitroll.compare import Comparison, Difference, still_waiting
+from kitroll.compare import Comparison, Difference, counted, still_waiting
 from kitroll.errors import KitrollError
 from kitroll.home import Home
 from kitroll.lock import hold
@@ -54,9 +55,11 @@ class Kitroll:
         with hold(self.home.lock, lambda: self.note("another kitroll is running: waiting until it is done")):
             yield
 
-    def look(self, folder: Path) -> list[Comparison]:
-        """Compare this Mac with its folder in the settings repo."""
+    def look(self, folder: Path, again: Sequence[Comparison] = ()) -> list[Comparison]:
+        """Compare this Mac with its folder in the settings repo. again is what an earlier look found, for the same
+        parts: they know what the user was told that an apply interrupts."""
         parts, skip = self._parts(folder)
+        parts = [comparison.part for comparison in again] or parts
         return compare.compare(parts, folder, skip, waiting.read(self.home.waiting))
 
     def look_across(self, other: Path, folder: Path) -> list[Comparison]:
@@ -315,14 +318,15 @@ def apply(kitroll: Kitroll, *, yes: bool) -> None:
             found = kitroll.look(repo.folder(name))
         wanted = [difference for c in found for difference in c.differences if difference.for_apply]
         changes = [change for change in wanted if not change.step]
-        _list(report, "To apply", [_line(change, to_mac=True) for change in changes])
+        _list(report, "To apply", [line for c in found for line in _to_apply(c)])
         _left_to_you(report, wanted)
-        _list(report, "Only on this Mac, and not saved", [(name, "") for name in _only_here(found)])
+        _list(report, "Only on this Mac, and not saved", [line for c in found for line in _only_here(c)])
         _problems(report, found)
         if not changes:
             report.heading("Nothing to apply")
             waiting.write(kitroll.home.waiting, still_waiting(found) | {change.name: change.step for change in wanted})
             return
+        _running(report, found, {change.name for change in changes})
         if not yes and not kitroll.asker.yes("Apply this to this Mac?", "--yes"):
             report.heading("Nothing was applied")
             return
@@ -339,16 +343,24 @@ def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Diffe
         report.heading(f"What this replaces is in {backup}")
     if changing:
         report.heading("Applying")
+    lines = {
+        name: line
+        for c in found
+        for name, line in _lines([(d.item, "") for d in c.differences if d.name in changing], c.part.noun).items()
+    }
+    open_ = Counter(lines.values())  # how many items of each line nothing came of yet
     failed: dict[str, KitrollError] = {}
     later: list[str] = []
 
     def came_of(result: Result) -> None:
+        line = lines[result.name]
+        open_[line] -= 1
         if result.problem:
-            failed[result.name] = result.problem
-        else:
-            report.ok(result.name)
-            if result.sign_out:
-                later.append(result.name)
+            failed[line] = result.problem
+        elif not open_[line] and line not in failed:
+            report.ok(line)
+        if result.sign_out and not result.problem:
+            later.append(result.name)
 
     # Homebrew runs sudo for some apps, which asks at the terminal by itself
     with kitroll.progress.show("applying, which may ask for your password", still=True):
@@ -384,7 +396,7 @@ def compare_with(kitroll: Kitroll, other: str | None, take: Sequence[str]) -> No
         report.heading(f"{other}, {_saved_when(repo.last_saved(other))}")
         taken = _choose(kitroll, found, other, repo.folder(name) / MAC_FILE, take)
         if taken:
-            _take(kitroll, repo, name, other, taken)
+            _take(kitroll, repo, name, other, taken, found)
 
 
 def _choose(
@@ -398,12 +410,14 @@ def _choose(
     choices = Choices(compare.only(found, offered.__contains__), lambda change: _line(change, to_mac=True))
     choices.show(report)
     _list(report, f"To take these, first edit {mac_file}", [(f"{name}: {text}", "") for name, text in first.items()])
-    _list(report, f"On this Mac, and not on {other}", [(name, "") for name in _only_here(found)])
+    _list(report, f"On this Mac, and not on {other}", [line for c in found for line in _only_here(c)])
     _problems(report, found)
     taken: set[str] = set()
     if take:
         taken = taken.union(*(_named(found, first, name, other, mac_file) for name in take))
+        _running(report, found, taken)
     elif kitroll.asker.can_ask:
+        _running(report, found, offered)
         taken = choices.ask(kitroll.asker, "Which of these do you want to take?", "--take ITEM")
     if not taken:
         report.heading("Nothing was taken" if offered and not take else "Nothing to take")
@@ -433,9 +447,11 @@ def _named(
     return names & {difference.name for c in found for difference in c.differences}
 
 
-def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Collection[str]) -> None:
+def _take(
+    kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Collection[str], shown: Sequence[Comparison]
+) -> None:
     """Write these items of another Mac to this one's folder, save that, and then get them on this Mac. Nothing else is
-    saved or applied."""
+    saved or applied. shown is what the user chose from."""
     folder, path = repo.folder(name), kitroll.home.waiting
     found = compare.only(kitroll.look_at(repo.folder(other), folder), taken.__contains__)
     waits, last_commit = waiting.read(path), repo.last_commit()
@@ -456,7 +472,7 @@ def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Co
         if repo.last_commit() == last_commit:  # or an apply would undo a change on this Mac that isn't saved yet
             waiting.write(path, waits)
     with kitroll.progress.show("looking at this Mac"):
-        found = kitroll.look(folder)
+        found = kitroll.look(folder, shown)
     _problems(kitroll.report, [c for c in found if any(item.name in taken for item in c.saved)])
     wanted = [change for c in found for change in c.differences if change.for_apply and change.name in taken]
     _left_to_you(kitroll.report, wanted)
@@ -537,12 +553,64 @@ def _checked(name: str) -> str:
 
 def _show(report: Report, found: Sequence[Comparison], by_hand: Sequence[str]) -> None:
     """What a save would change, what it leaves because it waits, and what can't be read."""
-    changes = [difference for comparison in found for difference in comparison.differences if difference.for_save]
-    _list(report, "To save", [*((line, "") for line in by_hand), *map(_line, changes)])
-    saved = {item.name: item for comparison in found for item in comparison.saved}
-    waits = [(f"{name}: {why}" if why else name, _to_set(saved[name])) for name, why in still_waiting(found).items()]
-    _list(report, "Waiting for an apply", waits)
+    _list(report, "To save", [*((line, "") for line in by_hand), *(line for c in found for line in _to_save(c))])
+    _list(report, "Waiting for an apply", [line for c in found for line in _waiting(c)])
     _problems(report, found)
+
+
+def _to_save(found: Comparison) -> Iterable[tuple[str, str]]:
+    """The lines for what a save changes. What it adds has one for each item, also in a group that is only taken as a
+    whole: here the user sees what of an app gets in the repo."""
+    changes = [change for change in found.differences if change.for_save]
+    leaving = [(change.item, _kind(change)) for change in changes if change.here is None]
+    lines = _lines(leaving, found.part.noun)
+    return dict.fromkeys((lines[change.name], "") if change.name in lines else _line(change) for change in changes)
+
+
+def _waiting(found: Comparison) -> Iterable[tuple[str, str]]:
+    """The lines for what waits for an apply, each with why."""
+    saved = {item.name: item for item in found.saved}
+    lines = _lines([(saved[name], why) for name, why in found.waiting.items()], found.part.noun)
+    return dict.fromkeys((line, _to_set(saved[name])) for name, line in lines.items())
+
+
+def _to_apply(found: Comparison) -> Iterable[tuple[str, str]]:
+    """The lines for what an apply changes."""
+    changes = [change for change in found.differences if change.for_apply and not change.step]
+    lines = _lines([(change.item, "") for change in changes], found.part.noun)
+    return dict.fromkeys(
+        _line(change, to_mac=True) if lines[change.name] == change.name else (lines[change.name], "")
+        for change in changes
+    )
+
+
+def _only_here(found: Comparison) -> Iterable[tuple[str, str]]:
+    """The lines for what this Mac has and the folder doesn't."""
+    lines = _lines([(change.item, "") for change in found.differences if change.saved is None], found.part.noun)
+    return dict.fromkeys((line, "") for line in lines.values())
+
+
+def _lines(items: Iterable[tuple[Item, str]], noun: str) -> dict[str, str]:
+    """The line for each of these items, by its name: the name, and what there is to say about it. Those of a group that
+    is only taken as a whole, such as an app's settings, share one with how many they are. There can be hundreds."""
+    groups: dict[tuple[str, str], list[str]] = {}
+    for item, said in items:
+        groups.setdefault((item.group if item.whole else item.name, said), []).append(item.name)
+    lines: dict[str, str] = {}
+    for (group, said), names in groups.items():
+        line = names[0] if len(names) == 1 else f"{group}: {counted(len(names), noun)}"
+        lines |= dict.fromkeys(names, f"{line}: {said}" if said else line)
+    return lines
+
+
+def _running(report: Report, found: Sequence[Comparison], names: Collection[str]) -> None:
+    """Say what getting these items does to what runs on this Mac. Also with --quiet: it can be the app that the
+    connection to this Mac goes through."""
+    lines = [line for c in found for line in c.part.interrupts([d.item for d in c.differences if d.name in names])]
+    if lines:
+        report.heading("Running now")
+    for line in lines:
+        report.warn(line)
 
 
 def _list(report: Report, heading: str, lines: Sequence[tuple[str, str]]) -> None:
@@ -557,11 +625,6 @@ def _left_to_you(report: Report, wanted: Sequence[Difference]) -> None:
     """What a person has to do for this Mac to get what its folder has."""
     items = [change.saved for change in wanted if change.saved and change.step]
     _list(report, "Left to you", [(f"{item.name}: {item.step}", _to_set(item)) for item in items])
-
-
-def _only_here(found: Sequence[Comparison]) -> list[str]:
-    """The names of what this Mac has and the folder doesn't."""
-    return [change.name for comparison in found for change in comparison.differences if change.saved is None]
 
 
 def _problems(report: Report, found: Sequence[Comparison]) -> None:
@@ -584,13 +647,12 @@ def _kind(change: Difference) -> str:
 
 
 def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
-    """What a save does with an item, or an apply with to_mac: a text that can be logged, and the value apart."""
+    """What a save adds or changes, or an apply with to_mac: a text that can be logged, and the value apart."""
     old, new = (change.here, change.saved) if to_mac else (change.saved, change.here)
-    if change.skipped or new is None:
-        return _text(change), ""
+    assert new  # what leaves the folder has its line from _lines
     if old is None:
         return f"{change.name}: new", new.shown
-    if not new.shown:
+    if not (old.shown and new.shown):
         return f"{change.name}: changed", ""
     return change.name, f"{old.shown} -> {new.shown}"
 

@@ -3,7 +3,7 @@
 **Save how your Mac is set up, and set up another one from it.**
 
 > **kitroll is being rebuilt, and nothing has been released.** This page says what it will be. So far it saves
-> apps, config files and the most common macOS settings. The plan and its order are in
+> apps and their settings, config files and the most common macOS settings. The plan and its order are in
 > [0.1.0: set up a clean Mac in 20 minutes](https://github.com/seanmccu/kitroll/issues/9).
 
 A new Mac takes hours to set up: the apps, the settings in every pane, each app's own settings, the config files.
@@ -52,7 +52,8 @@ It asks what this Mac is called, and makes a folder for it in the repo. List the
 [docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
 
 **Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
-apps that are there as they are.
+apps that are there as they are. One that runs is quit while its settings are set, and started again. The list before
+the question names it.
 
 ## What it doesn't save
 
@@ -64,7 +65,11 @@ By design, and `kitroll status` can't point these out to you:
 - **Config files you didn't list.** `kitroll status` names the usual ones it sees, not every file there is.
 - **macOS settings that aren't on kitroll's list.**
   [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is. Those
-  of Safari and other apps come later.
+  of Safari and Apple's other apps come later.
+- **What an app keeps in a place of its own,** such as a database. kitroll saves what is where macOS expects it, but for
+  what looks private or like the app's own state.
+  [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) says how to tell, and what you
+  can do.
 - **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
 
 What needs an administrator is saved and never set: power, Remote Login, Screen Sharing and the firewall. Where a Mac
@@ -77,6 +82,7 @@ differs, `kitroll apply` says what to do.
 | [cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) | the command-line interface |
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
+| [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and what an apply does to an app that runs |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) | how to use kitroll with several Macs, with an example |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |
