@@ -134,5 +134,11 @@ is saved.
   set.
 - **What came of each app is read from the Mac,** by listing it again after the install. Homebrew's exit code is one for
   all of them.
+- **An app that was installed by hand is saved as its cask.** The cask is looked up in Homebrew's own file of all casks,
+  on the disk, since `status` doesn't use the network. The format of that file isn't documented, so a file that looks
+  different is an error, and the apps are left alone.
+- **An app without a cask is known by its identifier,** because its name can change from one version to the next.
+- **Only `/Applications` is searched.** `~/Applications` has helpers that other apps make, and each would become a step
+  that nobody has to do.
 - **Apps aren't pinned.** Homebrew installs the newest version of a cask, and these apps update themselves, so a pin
   wouldn't hold.

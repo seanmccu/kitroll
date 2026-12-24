@@ -14,7 +14,7 @@ import pytest
 from brew import Brew
 from terminal import Terminal
 
-from kitroll import cli
+from kitroll import apps, cli
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
 from kitroll.settings_repo import SettingsRepo
@@ -109,6 +109,8 @@ class Machine:
         self.home = Home(self.user / ".kitroll")
         self.folder = self.home.repo / "machines" / name
         self.brew = Brew(self.user)
+        self.applications = self.user / "Applications"  # in place of /Applications
+        self.applications.mkdir()
 
     def write(self, name: str, text: str = "x") -> Path:
         path = self.user / name
@@ -126,6 +128,7 @@ class Machine:
         """Run kitroll here. With typed, the user is at a terminal and types that."""
         patch = self.github.monkeypatch
         patch.setenv("HOME", str(self.user))
+        patch.setattr(apps, "APPLICATIONS", self.applications)
         with patch.context() as terminal:
             self.screen = Terminal()
             if typed is not None:

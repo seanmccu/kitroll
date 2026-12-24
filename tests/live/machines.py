@@ -93,7 +93,7 @@ def install(wheel: Path, folder: Path) -> Kitroll:
 
 
 class Stopped(Exception):
-    """A command of kitroll's ended in another way than the scenario needs, so the scenario can't go on."""
+    """A command ended in another way than the scenario needs, so the scenario can't go on."""
 
 
 class Results:
@@ -170,6 +170,17 @@ class World:
         if done.returncode != (1 if fails else 0):
             raise Stopped(f"kitroll {arguments[0]} had to {'fail' if fails else 'work'}\n{shown}")
         return done.stdout
+
+    def brew(self, *arguments: str) -> str:
+        """What Homebrew prints. It has to work."""
+        done = subprocess.run(["brew", *arguments], env=self.env, capture_output=True, text=True)
+        if done.returncode != 0:
+            raise Stopped(f"brew {' '.join(arguments)} had to work\n{done.stdout}{done.stderr}")
+        return done.stdout
+
+    def installed(self) -> set[str]:
+        """Every formula and cask that Homebrew installed."""
+        return {name for kind in ("--formula", "--cask") for name in self.brew("list", "-1", kind).split()}
 
     def status(self) -> dict[str, Any]:
         found: dict[str, Any] = json.loads(self.kitroll("status", "--json"))

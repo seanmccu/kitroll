@@ -3,7 +3,7 @@
 **Save how your Mac is set up, and set up another one from it.**
 
 > **kitroll is being rebuilt, and nothing has been released.** This page says what it will be. So far it saves
-> what Homebrew installed, and config files. The plan and its order are in
+> apps and config files. The plan and its order are in
 > [0.1.0: set up a clean Mac in 20 minutes](https://github.com/seanmccu/kitroll/issues/9).
 
 A new Mac takes hours to set up: the apps, the settings in every pane, each app's own settings, the config files.
@@ -56,7 +56,7 @@ By design, and `kitroll status` can't point these out to you:
   `.ssh`, and saves nothing while gitleaks finds one.
 - **Documents, photos and other files of your own.** That is what a backup is for.
 - **Config files you didn't list.** `kitroll status` names the usual ones it sees, not every file there is.
-- **Apps you installed by hand, and settings,** until the issues for them are done.
+- **Settings,** until the issues for them are done.
 
 ## Docs
 

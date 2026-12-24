@@ -1,17 +1,28 @@
 """Apps and command-line tools, the part of a Mac's setup that Homebrew installs: its own, and what it installs through
-others, such as the App Store and uv. In a Mac's folder they are in a Brewfile, Homebrew's own format, one on a line."""
+others, such as the App Store and uv. In a Mac's folder they are in a Brewfile, Homebrew's own format, one on a line.
 
+An app that was installed by hand is saved as the cask that Homebrew has for it. If it has none, the app is a download
+in checklist.toml, which is left to a person."""
+
+import os
 import re
 import shutil
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from kitroll import files
+from kitroll import files, toml_file
+from kitroll.casks import apps_in, find_cask, read_casks, read_tap_casks
 from kitroll.errors import KitrollError
+from kitroll.machine_file import MachineFile
 from kitroll.parts import Item, Result
 from kitroll.runner import Runner
 
 FILE = "Brewfile"
+CHECKLIST, DOWNLOAD = "checklist.toml", "download"  # the file, and the table in it
+# Not ~/Applications too: it has helpers that other apps make, and nobody has to install those
+APPLICATIONS = Path("/Applications")
+# Where tools with an installer of their own go, and where those are that uv put there
+TOOLS, UVS_OWN = Path(".local/bin"), Path(".local/share/uv")
 # A kind, a name and perhaps options, as in: cask "you/tap/viewer", trusted: true
 LINE = re.compile(r'([a-z]+) "((?:[^"\\]|\\.)+)"(?:, .+)?')
 
@@ -32,14 +43,69 @@ REASONS = 3  # how many lines of what Homebrew printed say why it didn't install
 class Apps:
     noun = "app"
 
-    def __init__(self, runner: Runner) -> None:
-        self._runner = runner
+    def __init__(self, home: Path, runner: Runner, choices: MachineFile) -> None:
+        self._home, self._runner, self._choices = home, runner, choices
+        self._gaps: dict[str, str] = {}  # what the last read saw and left out
 
     def read(self) -> list[Item]:
+        self._gaps = {}
         dump = ["brew", "bundle", "dump", "--no-describe", "--file=-"]
         # An update of Homebrew takes long, and status doesn't use the network
         done = self._runner.run(dump, env={"HOMEBREW_NO_AUTO_UPDATE": "1"})
-        return _items(done.stdout.decode("utf-8", "replace"), "what brew bundle dump printed")
+        listed = _items(done.stdout.decode("utf-8", "replace"), "what brew bundle dump printed")
+        by_hand = list(self._by_hand([item.name.partition(" ")[2] for item in listed if _kind(item) == "cask"]))
+        self._find_tools()
+        return listed + by_hand
+
+    def _by_hand(self, installed: Sequence[str]) -> Iterator[Item]:
+        """The apps that Homebrew didn't install. installed has the casks that it did."""
+        apps = apps_in(APPLICATIONS)
+        for app in apps:
+            if app.from_app_store and not shutil.which("mas"):
+                self._gaps[f"mas {app.name}"] = "it is from the App Store. To keep it, run brew install mas"
+        others = [app for app in apps if not app.from_app_store]
+        if not others:
+            return
+        casks = read_casks(self._runner) + read_tap_casks(self._runner, [token for token in installed if "/" in token])
+        for app in others:
+            token = find_cask(app, casks, installed)
+            if token in installed:
+                continue
+            if token:
+                yield Item(f"cask {token}", f'cask "{token}"')
+            elif app.identifier:
+                yield self._download(app.identifier, app.name)
+                if not self._page(app.identifier):
+                    self._gaps[f"app {app.identifier}"] = (
+                        f"Homebrew doesn't have {app.name}, so only its name is saved. Add the page to get it from, as "
+                        f'download under [app."{app.identifier}"] in kitroll.toml'
+                    )
+            else:
+                self._gaps[f"app {app.name}"] = "Homebrew doesn't have it, and its Info.plist has no identifier"
+
+    def _find_tools(self) -> None:
+        """Name the tools that nothing else accounts for. A link out of the home folder is to Homebrew's or an app's."""
+        folder, home = self._home / TOOLS, self._home.resolve()
+        for path in sorted(folder.iterdir()) if folder.is_dir() else []:
+            real = path.resolve()
+            known = not real.is_relative_to(home) or real.is_relative_to(home / UVS_OWN)
+            if known or str(TOOLS / path.name) in self._choices.files:
+                continue
+            if real.is_file() and os.access(real, os.X_OK):
+                self._gaps[f"tool {path.name}"] = (
+                    "Homebrew didn't install it. To keep it, get it from there, or if it is a script of yours, add "
+                    f"{TOOLS / path.name} to files in kitroll.toml"
+                )
+
+    def _page(self, identifier: str) -> str | None:
+        app = self._choices.apps.get(identifier)
+        return app.download if app else None
+
+    def _download(self, identifier: str, name: str) -> Item:
+        """An app that a person has to download. Only its identifier counts: the name can change with a version."""
+        page = self._page(identifier)
+        step = f"download {name} from {page}" if page else f"download {name}. kitroll.toml doesn't say from where"
+        return Item(f"app {identifier}", shown=name, step=step)
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         """Homebrew gets a list of only these: what else is here isn't its business now.
@@ -58,17 +124,22 @@ class Apps:
                 yield Result(item.name)
 
     def load(self, folder: Path) -> list[Item]:
-        path = folder / FILE
-        return _items(path.read_text(encoding="utf-8"), str(path)) if path.exists() else []
+        path, checklist = folder / FILE, folder / CHECKLIST
+        items = _items(path.read_text(encoding="utf-8"), str(path)) if path.exists() else []
+        downloads = (toml_file.read(checklist) or {}).get(DOWNLOAD, {})
+        if not isinstance(downloads, dict) or not all(isinstance(name, str) for name in downloads.values()):
+            raise KitrollError(f"{checklist}: {DOWNLOAD} must be a table with a name for each app")
+        return items + [self._download(identifier, name) for identifier, name in downloads.items()]
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
-        if items:
-            files.replace(folder / FILE, _text(items).encode(), 0o644)
-        else:
-            (folder / FILE).unlink(missing_ok=True)
+        downloads = {item.name.partition(" ")[2]: item.shown for item in items if _kind(item) == "app"}
+        _write(folder / FILE, _text([item for item in items if _kind(item) != "app"]))
+        checklist = folder / CHECKLIST
+        text = checklist.read_text(encoding="utf-8") if checklist.exists() else ""
+        _write(checklist, toml_file.with_table(text, DOWNLOAD, downloads))
 
     def gaps(self) -> dict[str, str]:
-        return {}
+        return self._gaps
 
     def why_unsure(self, item: Item) -> str | None:
         programs = ASKED.get(_kind(item), ())
@@ -93,6 +164,14 @@ def _items(text: str, where: str) -> list[Item]:
 
 def _text(items: Sequence[Item]) -> str:
     return "".join(f"{item.value}\n" for item in items)
+
+
+def _write(path: Path, text: str) -> None:
+    """Write a file, or remove it if nothing is left in it."""
+    if text:
+        files.replace(path, text.encode(), 0o644)
+    else:
+        path.unlink(missing_ok=True)
 
 
 def _kind(item: Item) -> str:

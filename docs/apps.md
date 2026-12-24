@@ -1,7 +1,8 @@
 # Apps and command-line tools
 
 Homebrew installs them, and kitroll keeps the list: a `Brewfile` in this Mac's folder of the
-[settings repo](settings-repo.md). A change to what is on this page changes it in the same pull request.
+[settings repo](settings-repo.md). What Homebrew doesn't have is in `checklist.toml` there. A change to what is on this
+page changes it in the same pull request.
 
 ## What is saved
 
@@ -20,10 +21,38 @@ A save writes down what Homebrew says is on this Mac (`brew bundle dump`):
 
 - **Homebrew says nothing if it can't ask one of those programs,** and its items are missing from the list. kitroll
   then doesn't take them for removed: they stay in the repo and wait, with the reason.
-- **Apps that you installed by hand aren't saved yet.** That comes with
-  [#14](https://github.com/seanmccu/kitroll/issues/14).
 
 To leave one out, add its name to `skip` in [`kitroll.toml`](settings-repo.md#kitrolltoml).
+
+## Apps you installed by hand
+
+kitroll looks in `/Applications` and one folder deeper for apps that Homebrew didn't install. Apple's own don't count.
+
+| The app | kitroll |
+|---|---|
+| has a cask | saves it as that cask, so the next Mac gets it from Homebrew. The app on this Mac stays as it is |
+| has no cask | saves its name, as `app com.example.viewer`. On the next Mac, downloading it is left to you, and it waits until it is there |
+| is from the App Store | leaves it to `mas`. Without that, `kitroll status` says to install it |
+
+- **An app doesn't say where it came from,** so write down the page to download it from. `kitroll status` names the apps
+  that lack one. It goes in `kitroll.toml`:
+
+  ```toml
+  [app."com.example.viewer"]
+  download = "https://example.com/download"
+  ```
+
+- **The cask is found by the app's identifier and name,** in the list of all casks that Homebrew keeps on the disk.
+  kitroll has no list of apps, and doesn't use the network for this. If it can't read that list, it leaves the apps
+  alone and says so.
+- **Homebrew's list has no casks from other people's taps.** Install such an app from the tap once, and it is saved like
+  any other.
+
+## Tools with an installer of their own
+
+Some tools put themselves in `~/.local/bin`, and nothing knows how to install them again. `kitroll status` names them,
+as `tool claude`, and doesn't save them. Get the tool from Homebrew instead, list it under `files` if it is a script of
+yours, or add it to `skip`.
 
 ## What an apply does
 

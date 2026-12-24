@@ -1,15 +1,17 @@
-"""Apps: what Homebrew's list says, what it is asked to install, and what is in the Brewfile. With a stand-in for
-Homebrew, so that nothing is installed."""
+"""Apps: what Homebrew's list says, what it is asked to install, what was installed without it, and what is in the
+files. With a stand-in for Homebrew, so that nothing is installed."""
 
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from brew import Brew
+from bundles import install
 
 from kitroll.apps import Apps
 from kitroll.compare import apply, compare, still_waiting, store
 from kitroll.errors import KitrollError
+from kitroll.machine_file import App, MachineFile
 from kitroll.parts import Item, Result
 
 # One of each form that Homebrew writes
@@ -29,13 +31,17 @@ def brew(tmp_path: Path) -> Brew:
     return Brew(tmp_path)
 
 
+def part_of(brew: Brew, choices: MachineFile | None = None) -> Apps:
+    return Apps(brew.home, brew, choices or MachineFile())
+
+
 def items(*names: str) -> list[Item]:
     return [Item(name, LINES.get(name, '{} "{}"'.format(*name.split(" ", 1)))) for name in names]
 
 
 def test_what_homebrew_lists_is_saved_in_its_own_format(brew: Brew, tmp_path: Path) -> None:
     brew.here = ["# a comment", "", *LINES.values()]
-    part, folder = Apps(brew), tmp_path / "desktop"
+    part, folder = part_of(brew), tmp_path / "desktop"
     assert {item.name: item.value for item in part.read()} == LINES
     store(compare([part], folder, [], {}), folder)
     assert (folder / "Brewfile").read_text() == "".join(f"{line}\n" for line in LINES.values())
@@ -45,7 +51,7 @@ def test_what_homebrew_lists_is_saved_in_its_own_format(brew: Brew, tmp_path: Pa
 
 
 def test_the_brewfile_goes_when_nothing_is_left(brew: Brew, tmp_path: Path) -> None:
-    part = Apps(brew)
+    part = part_of(brew)
     assert part.load(tmp_path) == []
     part.store(tmp_path, items("cask viewer"))
     part.store(tmp_path, [])
@@ -58,17 +64,17 @@ def test_a_line_kitroll_doesnt_understand_is_an_error(line: str, brew: Brew, tmp
     """Or a save would take the item out of the folder. The error has the line, and the log doesn't."""
     brew.here = ['cask "editor"', line]
     with pytest.raises(KitrollError, match=r"brew bundle dump printed: kitroll doesn't understand line 2$") as error:
-        Apps(brew).read()
+        part_of(brew).read()
     assert error.value.unlogged == f": {line}"
     (tmp_path / "Brewfile").write_text(f"{line}\n")
     with pytest.raises(KitrollError, match="Brewfile: kitroll doesn't understand line 1$"):
-        Apps(brew).load(tmp_path)
+        part_of(brew).load(tmp_path)
 
 
 def test_homebrew_gets_only_what_is_missing(brew: Brew, tmp_path: Path) -> None:
     folder, results = tmp_path / "desktop", list[Result]()
     brew.here = ['cask "editor"', 'cask "only-here"']
-    part = Apps(brew)
+    part = part_of(brew)
     part.store(folder, items("cask editor", "cask viewer", "tap you/tap"))
     apply(compare([part], folder, [], None), tmp_path / "waiting.json", results.append)
     assert results == [Result("cask viewer"), Result("tap you/tap")]
@@ -86,7 +92,7 @@ def test_one_that_fails_doesnt_stop_the_others_and_says_why(brew: Brew) -> None:
         "Installing Broken Store App has failed!\n"
     )
     wanted = items("cask you/tap/broken-app", "cask viewer", 'mas broken "good" App')
-    first, second, third = Apps(brew).apply(wanted)
+    first, second, third = part_of(brew).apply(wanted)
     assert str(first.problem) == "Homebrew didn't install it" and second == Result("cask viewer")
     assert first.problem and first.problem.unlogged == (
         ":\nError: Download failed on Cask 'broken-app' with message: 404"
@@ -97,12 +103,12 @@ def test_one_that_fails_doesnt_stop_the_others_and_says_why(brew: Brew) -> None:
 
 
 def test_one_that_fails_without_a_word(brew: Brew) -> None:
-    (result,) = Apps(brew).apply(items("cask broken"))
+    (result,) = part_of(brew).apply(items("cask broken"))
     assert result.problem and result.problem.unlogged == ""
 
 
 def test_an_app_that_came_out_another_way_isnt_done(brew: Brew, monkeypatch: pytest.MonkeyPatch) -> None:
-    part = Apps(brew)
+    part = part_of(brew)
     monkeypatch.setattr(part, "read", lambda: [Item("cask viewer", 'cask "viewer", pin: true')])
     (result,) = part.apply(items("cask viewer"))
     assert str(result.problem) == "it is on this Mac, but not in the way that was saved"
@@ -129,7 +135,7 @@ def test_without_the_program_that_lists_it_nobody_can_tell_whether_an_item_is_he
     name: str, program: str, first: str, brew: Brew, programs: Callable[[str], None], tmp_path: Path
 ) -> None:
     """Homebrew leaves such items out of its list without a word, and a save must not take them for removed."""
-    part, folder = Apps(brew), tmp_path / "desktop"
+    part, folder = part_of(brew), tmp_path / "desktop"
     part.store(folder, items(name, "cask viewer"))
     why = f"kitroll can't tell whether it is on this Mac, since {first} isn't on the PATH"
     (comparison,) = compare([part], folder, [], {})
@@ -142,10 +148,149 @@ def test_without_the_program_that_lists_it_nobody_can_tell_whether_an_item_is_he
 
 
 def test_a_mac_without_homebrew_leaves_the_folder_alone(brew: Brew, tmp_path: Path) -> None:
-    part = Apps(brew)
+    part = part_of(brew)
     part.store(tmp_path, items("cask viewer"))
     brew.installed = False
     (comparison,) = compare([part], tmp_path, [], {})
     assert str(comparison.problem) == "brew isn't installed, or isn't on the PATH"
     store([comparison], tmp_path)
     assert part.load(tmp_path) == items("cask viewer")
+
+
+# What Homebrew didn't install
+
+
+def names(part: Apps) -> list[str]:
+    return [item.name for item in part.read()]
+
+
+def test_an_app_installed_by_hand_is_saved_as_its_cask(brew: Brew, applications: Path, tmp_path: Path) -> None:
+    brew.here = ['cask "viewer"']
+    brew.knows(viewer=("Viewer", "com.example.viewer"), editor=("Editor", "com.example.editor"))
+    install(applications, "Viewer", "com.example.viewer")
+    install(applications, "Editor", "com.example.editor")
+    part, folder = part_of(brew), tmp_path / "desktop"
+    assert part.read() == items("cask viewer", "cask editor") and part.gaps() == {}
+    part.store(folder, part.read())
+    # It is here, so an apply on this Mac doesn't ask Homebrew for it
+    (comparison,) = compare([part], folder, [], None)
+    assert comparison.differences == () and brew.asked == []
+
+
+def test_an_app_from_somebodys_tap_isnt_taken_for_one_installed_by_hand(brew: Brew, applications: Path) -> None:
+    """Homebrew's file of all casks doesn't have it."""
+    brew.here = ['cask "you/tap/raiser", trusted: true', 'cask "viewer"']
+    brew.knows(viewer=("Viewer", "com.example.viewer"))
+    brew.taps = {"you/tap/raiser": [{"app": ["Raiser.app"], "target": "/Applications/Raiser.app"}]}
+    install(applications, "Raiser", "com.example.raiser")
+    assert names(part_of(brew)) == ["cask you/tap/raiser", "cask viewer"]
+
+
+def test_an_app_without_a_cask_is_a_download_left_to_a_person(brew: Brew, applications: Path, tmp_path: Path) -> None:
+    brew.knows(viewer=("Viewer", "com.example.viewer"))
+    app, folder = install(applications, "Player 2", "com.example.player"), tmp_path / "desktop"
+    folder.mkdir()
+    (folder / "checklist.toml").write_text("[system]\nremote_login = true\n")
+    part = part_of(brew)
+    (item,) = part.read()
+    part.store(folder, [item])
+    assert (folder / "checklist.toml").read_text() == (
+        '[download]\n"com.example.player" = "Player 2"\n\n[system]\nremote_login = true\n'
+    )
+    assert not (folder / "Brewfile").exists() and part.load(folder) == [item]
+    # Another version can have another name
+    app.rename(applications / "Player 3.app")
+    (comparison,) = compare([part], folder, [], {})
+    assert comparison.differences == ()
+
+    (applications / "Player 3.app").rename(tmp_path / "gone")
+    results = list[Result]()
+    apply(compare([part], folder, [], None), tmp_path / "waiting.json", results.append)
+    assert results == [] and brew.asked == []
+    (comparison,) = compare([part], folder, [], {})
+    store([comparison], folder)
+    assert (folder / "checklist.toml").read_text() == "[system]\nremote_login = true\n"
+
+
+def test_a_download_says_where_from_and_status_asks_for_a_missing_page(brew: Brew, applications: Path) -> None:
+    brew.knows(viewer=("Viewer", "com.example.viewer"))
+    install(applications, "Player", "com.example.player")
+    part = part_of(brew)
+    (item,) = part.read()
+    assert (item.name, item.shown) == ("app com.example.player", "Player")
+    assert item.step == "download Player. kitroll.toml doesn't say from where"
+    assert part.gaps() == {
+        "app com.example.player": "Homebrew doesn't have Player, so only its name is saved. Add the page to get it "
+        'from, as download under [app."com.example.player"] in kitroll.toml'
+    }
+    page = "https://example.com/player"
+    part = part_of(brew, MachineFile(apps={"com.example.player": App(download=page)}))
+    assert part.read()[0].step == f"download Player from {page}" and part.gaps() == {}
+
+
+def test_an_app_that_cant_be_named_isnt_saved(brew: Brew, applications: Path) -> None:
+    brew.knows(viewer=("Viewer", "com.example.viewer"))
+    install(applications, "Odd", "")
+    part = part_of(brew)
+    assert part.read() == []
+    assert part.gaps() == {"app Odd": "Homebrew doesn't have it, and its Info.plist has no identifier"}
+
+
+def test_an_app_store_app_is_left_to_mas(
+    brew: Brew, applications: Path, programs: Callable[[str], None], tmp_path: Path
+) -> None:
+    """Without mas, Homebrew doesn't list it, and it has a cask only by chance. Its file of casks isn't read."""
+    install(applications, "Notes", "com.example.notes", from_app_store=True)
+    part = part_of(brew)
+    assert part.read() == []
+    assert part.gaps() == {"mas Notes": "it is from the App Store. To keep it, run brew install mas"}
+    programs("mas")
+    assert part.read() == [] and part.gaps() == {}
+
+
+def test_without_homebrews_casks_the_apps_are_left_alone(brew: Brew, applications: Path, tmp_path: Path) -> None:
+    """Or an app that has a cask would be saved as a download."""
+    install(applications, "Viewer", "com.example.viewer")
+    part = part_of(brew)
+    part.store(tmp_path, items("cask editor"))
+    (comparison,) = compare([part], tmp_path, [], {})
+    assert "Homebrew has no list of its casks" in str(comparison.problem) and part.gaps() == {}
+    store([comparison], tmp_path)
+    assert part.load(tmp_path) == items("cask editor")
+
+
+@pytest.mark.parametrize("text", ['download = "x"', '[download]\n"com.example.player" = 1'])
+def test_a_checklist_that_was_changed_by_hand_is_an_error(text: str, brew: Brew, tmp_path: Path) -> None:
+    (tmp_path / "checklist.toml").write_text(text)
+    with pytest.raises(KitrollError, match="checklist.toml: download must be a table with a name for each app"):
+        part_of(brew).load(tmp_path)
+
+
+def test_tools_that_nothing_else_accounts_for_are_named(brew: Brew, tmp_path: Path) -> None:
+    def tool(path: str, mode: int = 0o755) -> Path:
+        file = brew.home / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.touch(mode)
+        return file
+
+    outside = tmp_path / "elsewhere"
+    brew.home = tmp_path / "home"
+    links = {
+        "claude": tool(".local/share/claude/versions/2"),
+        "ruff": tool(".local/share/uv/tools/ruff/bin/ruff"),
+        "code": outside,
+        "dangling": brew.home / "gone",
+    }
+    outside.touch(0o755)
+    for name in ("own", "listed"):
+        tool(f".local/bin/{name}")
+    tool(".local/bin/env", 0o644)
+    for name, target in links.items():
+        (brew.home / ".local/bin" / name).symlink_to(target)
+    part = part_of(brew, MachineFile(files=(".local/bin/listed",)))
+    assert part.read() == []
+    assert part.gaps().keys() == {"tool claude", "tool own"}
+    assert part.gaps()["tool own"] == (
+        "Homebrew didn't install it. To keep it, get it from there, or if it is a script of yours, add .local/bin/own "
+        "to files in kitroll.toml"
+    )
