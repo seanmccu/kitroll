@@ -41,6 +41,12 @@ at least 14 days old.
 PyPI shows the README too, where a link to a file in this repo doesn't work. So the README links to files by their full
 URL, `https://github.com/seanmccu/kitroll/blob/main/<path>`. The other pages use relative links.
 
+## Releases
+
+There is none yet. `.github/workflows/release.yml` only holds the name on PyPI: run by hand, it publishes a 0.0.0 with
+nothing in it but the name and description. It uses trusted publishing, so no token is stored anywhere, and runs in the
+`pypi` environment. Releases from a `v*` tag come with 0.1.0.
+
 ## Layout
 
 | Path | What |
@@ -57,5 +63,6 @@ URL, `https://github.com/seanmccu/kitroll/blob/main/<path>`. The other pages use
 | `SECURITY.md` | how to report a vulnerability privately |
 | `LICENSE` | MIT |
 | `.github/workflows/ci.yml` | CI |
+| `.github/workflows/release.yml` | holds the name on PyPI |
 | `.github/CODEOWNERS` | who approves changes |
 | `renovate.json` | dependency updates |
