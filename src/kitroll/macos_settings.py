@@ -2,27 +2,34 @@
 (macos-settings.toml) that somebody chose on this Mac, as far as macOS shows it. In a Mac's folder they are in
 settings.toml.
 
-In the names of items and in settings.toml, a domain is called as macOS calls it, with currentHost in front for the
+A setting that holds several things by name, such as Terminal's profiles, has an item for each of them. They are in a
+property list under data/, one for each such setting.
+
+In the names of items and in the folder, a domain is called as macOS calls it, with currentHost in front for the
 settings that macOS keeps for one Mac only."""
 
+import re
 import tomllib
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from kitroll import files, preferences, toml_file
+from kitroll import files, nested, preferences, toml_file
 from kitroll.errors import KitrollError
 from kitroll.parts import NOT_KNOWN, Item, Result, on_screen
 from kitroll.runner import Runner
 
-FILE = "settings.toml"
+FILE, DATA = "settings.toml", "data"
 KIND = "setting"
 ONE_MAC = "currentHost "
-TYPES: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": str}
+PLAIN: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": str}
+TYPES = PLAIN | {"apps": list, "shortcuts": dict, "menu items": dict, "profiles": dict}
 # Two settings for one choice in System Settings: light, dark or auto
 DARK, AUTO = "AppleInterfaceStyle", "AppleInterfaceStyleSwitchesAutomatically"
+# How the desktop is grouped, and the order in each group
+GROUPS, ORDER = "DesktopViewSettings/GroupBy", "DesktopViewSettings/IconViewSettings/arrangeBy"
 # How macOS reads text for true or false, which defaults write leaves if it isn't given a type
 WORDS = {"yes": 1, "true": 1, "no": 0, "false": 0}
 
@@ -31,11 +38,25 @@ WORDS = {"yes": 1, "true": 1, "no": 0, "false": 0}
 class Setting:
     """What the list says about a setting. The comment at its top explains each of these."""
 
-    type: type
+    kind: str
     about: str
     defaults: tuple[object, ...]
     restart: str = ""
     sign_out: bool = False
+
+    @property
+    def type(self) -> type:
+        return TYPES[self.kind]
+
+
+@dataclass(frozen=True)
+class Entry:
+    """One thing of a setting that holds several by name, such as one of Terminal's profiles."""
+
+    setting: str
+    key: str
+    value: object = field(compare=False, repr=False)
+    counts: object = field(repr=False)  # what of the value makes it another one
 
 
 def known() -> dict[str, dict[str, Setting]]:
@@ -48,7 +69,7 @@ def known() -> dict[str, dict[str, Setting]]:
 
 
 def _setting(*, type: str, default: object, **said: Any) -> Setting:
-    return Setting(TYPES[type], defaults=tuple(default) if isinstance(default, list) else (default,), **said)
+    return Setting(type, defaults=tuple(default) if isinstance(default, list) else (default,), **said)
 
 
 class MacosSettings:
@@ -61,7 +82,12 @@ class MacosSettings:
 
     def read(self) -> list[Item]:
         self._unsure = {}
-        return [_item(domain, name, value) for domain in self._known for name, value in self._changed(domain).items()]
+        return [
+            item
+            for domain in self._known
+            for name, value in self._changed(domain).items()
+            for item in _items(domain, name, value)
+        ]
 
     def _changed(self, domain: str) -> dict[str, object]:
         """The settings of a domain that somebody chose."""
@@ -70,21 +96,24 @@ class MacosSettings:
         except preferences.Protected as e:
             self._unsure[f"{KIND} {domain}"] = str(e)
             return {}
-        changed = {}
+        changed: dict[str, object] = {}
         for name, setting in self._known[domain].items():
-            if name not in here:
+            try:
+                value = _chosen(setting, _at(here, name), here)
+            except KitrollError as e:
+                self._unsure[f"{KIND} {domain} {name}"] = str(e)
                 continue
-            value = _typed(here[name], setting.type)
-            if value is None:
-                self._unsure[f"{KIND} {domain} {name}"] = (
-                    "this Mac has a value that kitroll doesn't understand. Set it again, or add it to skip"
-                )
-            elif value not in setting.defaults:
+            if value is not None:
                 changed[name] = _without_home(value)
         if changed.get(AUTO):
             changed.pop(DARK, None)  # macOS turns it on and off itself then, twice a day
         elif DARK in changed:
             changed[AUTO] = False  # said too, or a Mac on auto would stay on it
+        if GROUPS in changed and changed.get(ORDER) == "name":
+            del changed[ORDER]  # Finder sets it itself then
+        profiles, default = changed.get(nested.PROFILES), here.get(nested.DEFAULT_PROFILE)
+        if isinstance(profiles, dict) and isinstance(default, str) and default in profiles:
+            changed[nested.DEFAULT_PROFILE] = default  # said too, or a Mac with Apple's other default would stay on it
         return changed
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
@@ -93,16 +122,21 @@ class MacosSettings:
             domains.setdefault(_split(item)[0], []).append(item)
         restart = set()
         for domain, wanted in domains.items():
-            values = {_split(item)[1]: _with_home(item.value) for item in wanted}
+            one_mac = domain.startswith(ONE_MAC)
             try:
-                preferences.write(self._runner, _bare(domain), values, this_mac_only=domain.startswith(ONE_MAC))
+                here = preferences.read(self._runner, _bare(domain), this_mac_only=one_mac)
+                new, missing = _with_items(here, wanted)
+                values = {name: value for name, value in new.items() if name not in here or here[name] != value}
+                if values:
+                    preferences.write(self._runner, _bare(domain), values, this_mac_only=one_mac)
             except KitrollError as e:
                 yield from (Result(item.name, e) for item in wanted)
                 continue
             for item in wanted:
                 setting = self._known[domain][_split(item)[1]]
-                restart.add(setting.restart)
-                yield Result(item.name, sign_out=setting.sign_out)
+                if _path(item)[0] in values:
+                    restart.add(setting.restart)
+                yield Result(item.name, missing.get(item.name), sign_out=setting.sign_out)
         # Once each, at the end. killall fails if there is no such process, which is fine: it gets them when it starts
         for process in sorted(restart - {""}):
             self._runner.run(["killall", process], check=False)
@@ -116,19 +150,33 @@ class MacosSettings:
             for name, value in values.items():
                 setting = self._known.get(domain, {}).get(name)
                 typed = _typed(value, setting.type) if setting else value
-                if typed is None:
+                if typed is None or isinstance(typed, dict):
                     raise KitrollError(
                         f"{path}: {toml_file.quote_key(name)} in [{toml_file.quote_key(domain)}] has a value of "
                         "another type than the setting"
                     )
-                items.append(_item(domain, name, typed, step="" if setting else NOT_KNOWN))
+                items += _items(domain, name, typed, step="" if setting else NOT_KNOWN)
+        for path in _data_files(folder):
+            domain, name = path.parent.name, path.stem
+            setting = self._known.get(domain, {}).get(name)
+            entries = preferences.from_xml(self._runner, path)
+            items += _items(domain, name, entries, step="" if setting and setting.type is dict else NOT_KNOWN)
         return items
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
         tables: dict[str, dict[str, object]] = {}
+        data: dict[Path, dict[str, object]] = {}
         for item in items:
             domain, name = _split(item)
-            tables.setdefault(domain, {})[name] = item.value
+            if isinstance(item.value, Entry):
+                path = folder / DATA / domain / f"{name}.plist"
+                data.setdefault(path, {})[item.value.key] = item.value.value
+            else:
+                tables.setdefault(domain, {})[name] = item.value
+        for path in set(_data_files(folder)) - data.keys():
+            path.unlink()
+        for path, entries in data.items():
+            files.replace(path, preferences.to_xml(self._runner, entries), 0o644)
         notes = {domain: {name: s.about for name, s in settings.items()} for domain, settings in self._known.items()}
         files.replace_or_remove(folder / FILE, toml_file.dump(tables, notes))
 
@@ -136,17 +184,75 @@ class MacosSettings:
         return self._unsure
 
     def why_unsure(self, item: Item) -> str | None:
-        return self._unsure.get(item.name) or self._unsure.get(item.group)
+        return self._unsure.get(f"{item.group} {_split(item)[1]}") or self._unsure.get(item.group)
 
 
-def _item(domain: str, name: str, value: object, step: str = "") -> Item:
+def _items(domain: str, name: str, value: object, step: str = "") -> list[Item]:
+    """The items of a setting: one for each thing in a dictionary, and else one."""
     group = f"{KIND} {domain}"
-    return Item(f"{group} {name}", value, on_screen(value), group, step)
+    if isinstance(value, dict):
+        return [
+            Item(f"{group} {name} {_shown(key)}", Entry(name, key, part, nested.counts(part)), "", group, step)
+            for key, part in value.items()
+        ]
+    return [Item(f"{group} {name}", value, "" if isinstance(value, list) else on_screen(value), group, step)]
+
+
+def _shown(key: str) -> str:
+    """The name of one thing in a setting. The key for an item in a menu can have the names of its menus too, each after
+    an escape character."""
+    return re.sub(r"[\x00-\x1f\x7f]+", "->", key).removeprefix("->")
+
+
+def _data_files(folder: Path) -> list[Path]:
+    return sorted((folder / DATA).glob("*/*.plist"))
 
 
 def _split(item: Item) -> tuple[str, str]:
     """The domain and the name of a setting. Both can have spaces."""
-    return item.group.removeprefix(f"{KIND} "), item.name.removeprefix(f"{item.group} ")
+    name = item.value.setting if isinstance(item.value, Entry) else item.name.removeprefix(f"{item.group} ")
+    return item.group.removeprefix(f"{KIND} "), name
+
+
+def _path(item: Item) -> list[str]:
+    """Where an item is in its domain. In a name on the list, what is after a / is in the dictionary before it."""
+    name = _split(item)[1]
+    return [name, item.value.key] if isinstance(item.value, Entry) else name.split("/")
+
+
+def _at(here: Mapping[str, Any], name: str) -> Any:
+    """The value of a setting, or None if this Mac has none."""
+    value: Any = here
+    for key in name.split("/"):
+        value = value.get(key) if isinstance(value, dict) else None
+    return value
+
+
+def _with_items(here: Mapping[str, Any], items: Sequence[Item]) -> tuple[Mapping[str, Any], dict[str, KitrollError]]:
+    """The settings of a domain with these items set, and what couldn't be, by the name of the item."""
+    problems = {}
+    for item in items:
+        value = item.value.value if isinstance(item.value, Entry) else item.value
+        if not (isinstance(item.value, Entry) and isinstance(value, str)):  # for a menu item, ~/ is Option and a slash
+            value = _with_home(value)
+        if isinstance(value, list):
+            value, missing = nested.with_dock_apps(here, value)
+            if missing:
+                problems[item.name] = KitrollError(
+                    "some of the apps aren't on this Mac, so the Dock has only the others. Install them, and run "
+                    "kitroll apply again",
+                    unlogged=f": {', '.join(Path(app).stem for app in missing)}",
+                )
+        here = _with(here, _path(item), value)
+    return here, problems
+
+
+def _with(here: Any, path: Sequence[str], value: object) -> dict[str, Any]:
+    """A dictionary with the value at this place in it. What else is there stays: macOS only replaces it as a whole."""
+    first, *rest = path
+    here = here if isinstance(here, dict) else {}
+    new = _with(here.get(first), rest, value) if rest else nested.with_own_picture(value, here.get(first))
+    return {**here, first: new}
 
 
 def _bare(domain: str) -> str:
@@ -154,11 +260,26 @@ def _bare(domain: str) -> str:
     return domain.removeprefix(ONE_MAC)
 
 
+def _chosen(setting: Setting, value: object, here: Mapping[str, Any]) -> object | None:
+    """What somebody chose of a setting. None if nobody did. Raises a KitrollError if that can't be told."""
+    if value is None:
+        return None
+    if setting.type in (list, dict):
+        return nested.chosen(setting.kind, value, here)
+    typed = _typed(value, setting.type)
+    if typed is None:
+        raise KitrollError("this Mac has a value that kitroll doesn't understand. Set it again, or add it to skip")
+    return None if typed in setting.defaults else typed
+
+
 def _typed(value: object, wanted: type) -> object | None:
     """A value as the type of its setting, or None if it can't be. macOS takes 1, 1.0, true and the text YES for the
     same, and any of them can be there, depending on what wrote it."""
     if wanted is str:
         return value if isinstance(value, str) else None
+    if wanted in (list, dict):  # a dictionary isn't in settings.toml
+        is_right = wanted is list and isinstance(value, list) and all(isinstance(part, str) for part in value)
+        return value if is_right else None
     if isinstance(value, str):
         value = WORDS.get(value.lower(), value)
     if not isinstance(value, str | int | float):
@@ -185,6 +306,10 @@ def _homes() -> list[tuple[str, str]]:
 
 
 def _swapped(value: object, starts: Sequence[tuple[str, str]]) -> object:
+    if isinstance(value, dict):
+        return {key: _swapped(part, starts) for key, part in value.items()}
+    if isinstance(value, list):
+        return [_swapped(part, starts) for part in value]
     for old, new in starts:
         if isinstance(value, str) and (value == old or value.startswith(f"{old}/")):
             return new + value.removeprefix(old)

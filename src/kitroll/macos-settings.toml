@@ -2,11 +2,14 @@
 # with their defaults. docs/macos-settings.md shows it to users, and a test compares the two.
 #
 # A table is a domain, as the program defaults calls it. With "currentHost" in front, it has what macOS keeps for one Mac
-# only (defaults -currentHost). Each setting has:
+# only (defaults -currentHost). A / in the name of a setting goes into a dictionary: "A/B" is B in the dictionary A, of
+# which the rest stays as it is. Each setting has:
 #
-#   type      bool, int, float or string: the one that macOS writes
+#   type      bool, int, float or string: the one that macOS writes. Or, for one that holds several things, what they
+#             are: apps, shortcuts, menu items or profiles. nested.py tells which of them somebody chose
 #   default   what it is if nobody chose a value, which isn't saved: the value, or a list if macOS has more than one, such
-#             as an old and a new default. [] if macOS leaves it unset until somebody chooses a value, so each one is saved
+#             as an old and a new default. [] if macOS leaves it unset until somebody chooses a value, so each one is
+#             saved. "Apple's own" if macOS starts with several things, which nested.py finds in Apple's files
 #   restart   the process that has to start again before the setting takes effect. Only one that macOS starts again by
 #             itself and that holds nobody's work: never an app, such as Terminal
 #   sign_out  true if it takes effect only after signing out. With neither, an app has it once it is opened again
@@ -53,8 +56,13 @@ NSAutomaticInlinePredictionEnabled = { type = "bool", default = true, about = "s
 "com.apple.scrollwheel.scaling" = { type = "float", default = 0.3125, sign_out = true, about = "mouse scrolling speed" }
 "com.apple.trackpad.forceClick" = { type = "bool", default = true, sign_out = true, about = "Force Click and haptic feedback" }
 "com.apple.sound.beep.volume" = { type = "float", default = 1.0, sign_out = true, about = "alert volume: 1 is the loudest" }
+NSUserKeyEquivalents = { type = "menu items", default = [], about = "keyboard shortcuts for menu items, in all apps" }
+
+["com.apple.symbolichotkeys"]
+AppleSymbolicHotKeys = { type = "shortcuts", default = "Apple's own", sign_out = true, about = "macOS's keyboard shortcuts, by Apple's number for each" }
 
 ["com.apple.dock"]
+persistent-apps = { type = "apps", default = "Apple's own", restart = "Dock", about = "the apps in the Dock, in their order" }
 autohide = { type = "bool", default = false, restart = "Dock", about = "hide the Dock automatically" }
 autohide-delay = { type = "float", default = [], restart = "Dock", about = "seconds before the hidden Dock shows" }
 autohide-time-modifier = { type = "float", default = [], restart = "Dock", about = "how long the hidden Dock takes to slide in" }
@@ -114,6 +122,32 @@ ShowRemovableMediaOnDesktop = { type = "bool", default = true, restart = "Finder
 ShowMountedServersOnDesktop = { type = "bool", default = false, restart = "Finder", about = "show connected servers on the desktop" }
 CreateDesktop = { type = "bool", default = true, restart = "Finder", about = "show icons on the desktop" }
 QuitMenuItem = { type = "bool", default = false, restart = "Finder", about = "Finder has a Quit item in its menu" }
+# How Finder shows the desktop, and folders without a view of their own
+FXPreferredGroupBy = { type = "string", default = "None", restart = "Finder", about = "group items in windows by: None, Name, Kind, Size or another column" }
+"DesktopViewSettings/GroupBy" = { type = "string", default = "None", restart = "Finder", about = "stacks on the desktop, by: None, Kind, Tags or a date, such as Date Added" }
+"DesktopViewSettings/IconViewSettings/arrangeBy" = { type = "string", default = "none", restart = "Finder", about = "sort the desktop by: none, grid, name, kind, size, label or a date, such as dateAdded" }
+"DesktopViewSettings/IconViewSettings/iconSize" = { type = "float", default = 64.0, restart = "Finder", about = "icon size on the desktop" }
+"DesktopViewSettings/IconViewSettings/gridSpacing" = { type = "float", default = 54.0, restart = "Finder", about = "grid spacing on the desktop" }
+"DesktopViewSettings/IconViewSettings/textSize" = { type = "float", default = 12.0, restart = "Finder", about = "text size on the desktop" }
+"DesktopViewSettings/IconViewSettings/labelOnBottom" = { type = "bool", default = true, restart = "Finder", about = "names are below the icons on the desktop, not beside them" }
+"DesktopViewSettings/IconViewSettings/showItemInfo" = { type = "bool", default = false, restart = "Finder", about = "show item info on the desktop" }
+"DesktopViewSettings/IconViewSettings/showIconPreview" = { type = "bool", default = true, restart = "Finder", about = "icons on the desktop show a preview" }
+"StandardViewSettings/IconViewSettings/arrangeBy" = { type = "string", default = "none", restart = "Finder", about = "sort icon view by: none, grid, name, kind, size, label or a date, such as dateAdded" }
+"StandardViewSettings/IconViewSettings/iconSize" = { type = "float", default = 64.0, restart = "Finder", about = "icon size in icon view" }
+"StandardViewSettings/IconViewSettings/gridSpacing" = { type = "float", default = 54.0, restart = "Finder", about = "grid spacing in icon view" }
+"StandardViewSettings/IconViewSettings/textSize" = { type = "float", default = 12.0, restart = "Finder", about = "text size in icon view" }
+"StandardViewSettings/IconViewSettings/labelOnBottom" = { type = "bool", default = true, restart = "Finder", about = "names are below the icons in icon view, not beside them" }
+"StandardViewSettings/IconViewSettings/showItemInfo" = { type = "bool", default = false, restart = "Finder", about = "show item info in icon view" }
+"StandardViewSettings/IconViewSettings/showIconPreview" = { type = "bool", default = true, restart = "Finder", about = "icons in icon view show a preview" }
+"StandardViewSettings/ExtendedListViewSettingsV2/sortColumn" = { type = "string", default = "name", restart = "Finder", about = "sort list view by: name, dateModified, size, kind or another column" }
+"StandardViewSettings/ExtendedListViewSettingsV2/iconSize" = { type = "float", default = 16.0, restart = "Finder", about = "icon size in list view: 16 or 32" }
+"StandardViewSettings/ExtendedListViewSettingsV2/textSize" = { type = "float", default = 13.0, restart = "Finder", about = "text size in list view" }
+"StandardViewSettings/ExtendedListViewSettingsV2/useRelativeDates" = { type = "bool", default = true, restart = "Finder", about = "list view has dates such as Yesterday" }
+"StandardViewSettings/ExtendedListViewSettingsV2/calculateAllSizes" = { type = "bool", default = false, restart = "Finder", about = "list view has the sizes of folders" }
+"StandardViewSettings/ExtendedListViewSettingsV2/showIconPreview" = { type = "bool", default = true, restart = "Finder", about = "icons in list view show a preview" }
+"StandardViewSettings/GalleryViewSettings/arrangeBy" = { type = "string", default = "name", restart = "Finder", about = "sort gallery view by: name, kind, size, label or a date, such as dateAdded" }
+"StandardViewSettings/GalleryViewSettings/iconSize" = { type = "float", default = 48.0, restart = "Finder", about = "thumbnail size in gallery view" }
+"StandardViewSettings/GalleryViewSettings/showIconPreview" = { type = "bool", default = true, restart = "Finder", about = "thumbnails in gallery view show a preview" }
 
 ["com.apple.desktopservices"]
 DSDontWriteNetworkStores = { type = "bool", default = false, sign_out = true, about = "no .DS_Store files on network drives" }
@@ -156,6 +190,7 @@ idleTime = { type = "int", default = 1200, sign_out = true, about = "seconds unt
 "Default Window Settings" = { type = "string", default = ["Clear Dark", "Basic"], about = "Terminal's default profile" }
 "Startup Window Settings" = { type = "string", default = ["Clear Dark", "Basic"], about = "the profile of Terminal's first window" }
 SecureKeyboardEntry = { type = "bool", default = false, about = "secure keyboard entry in Terminal" }
+"Window Settings" = { type = "profiles", default = "Apple's own", about = "Terminal's profiles" }
 
 ["com.apple.TextEdit"]
 RichText = { type = "bool", default = true, about = "new documents are rich text" }

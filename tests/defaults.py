@@ -1,7 +1,8 @@
-"""A stand-in for macOS's defaults, for the tests, for plutil, which kitroll has read what defaults prints, and for
+"""A stand-in for macOS's defaults, for the tests, for plutil, which kitroll has read and write Apple's XML, and for
 killall. The settings are in files in a throwaway home folder, where macOS has them, so that they stay from one command
 to the next, and so does the list of what was restarted."""
 
+import base64
 import os
 import plistlib
 from collections.abc import Mapping, Sequence
@@ -10,10 +11,19 @@ from typing import Any
 
 from kitroll.runner import Completed
 
-# What export prints starts with this, in place of Apple's XML. Python can't read all of that, so kitroll may not try
+# In place of Apple's XML. Python can't read all of that, so kitroll may not try
 XML = b"only plutil can read this\n"
-PLUTIL = ["plutil", "-convert", "binary1", "-o", "-", "-"]
 PROGRAMS = ("defaults", "plutil", "killall")
+
+
+def to_xml(settings: Mapping[str, object]) -> bytes:
+    return XML + base64.encodebytes(plistlib.dumps(dict(settings), fmt=plistlib.FMT_BINARY))
+
+
+def from_xml(xml: bytes) -> dict[str, Any]:
+    assert xml.startswith(XML), "it isn't what plutil or defaults printed"
+    settings: dict[str, Any] = plistlib.loads(base64.decodebytes(xml.removeprefix(XML)))
+    return settings
 
 
 class Defaults:
@@ -64,9 +74,13 @@ class Defaults:
         timeout: float | None = None,
         check: bool = True,
     ) -> Completed:
-        if args == PLUTIL:
-            assert input.startswith(XML), "it gets what defaults printed"
-            return Completed(0, input.removeprefix(XML), "")
+        if args[0] == "plutil":
+            _, convert, to, *rest = args
+            assert convert == "-convert" and rest == ["-o", "-", "-"], f"kitroll may not run {args}"
+            if to == "xml1":
+                return Completed(0, to_xml(plistlib.loads(input)), "")
+            assert to == "binary1"
+            return Completed(0, plistlib.dumps(from_xml(input), fmt=plistlib.FMT_BINARY), "")
         if args[0] == "killall":
             (process,) = args[1:]
             assert not check, "it fails if there is no such process"
@@ -78,7 +92,7 @@ class Defaults:
         assert args[0] == "defaults" and what in ("export", "import") and rest == ["-"], f"kitroll may not run {args}"
         here = self.here(domain, this_mac_only=this_mac_only)
         if what == "export":
-            return Completed(0, XML + plistlib.dumps(here, fmt=plistlib.FMT_BINARY), "")
+            return Completed(0, to_xml(here), "")
         # What has "broken" in its name can't be written. The real one can fail like this too, without an error
         if "broken" not in domain:
             self.set(domain, here | plistlib.loads(input), this_mac_only=this_mac_only)

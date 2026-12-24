@@ -11,11 +11,14 @@ each one on it that was changed on this Mac. macOS doesn't note who set a value,
 - **It has a default,** and this Mac has another value. If macOS has more than one, such as an older and a newer, none of
   them is saved.
 - **It is "not set"** in the tables below: macOS has no value until somebody chooses one, so any value is saved.
+- **It has "Apple's own",** which is for a setting that holds several things, such as Terminal's profiles. macOS puts
+  things in it by itself, and [what isn't from Apple](#settings-that-hold-several-things) is saved.
 
 If you choose the value that is a default, kitroll can't tell that from a Mac that nobody changed, and doesn't save it.
 What macOS may set by itself in a way that looks like your choice is [not on the list](#left-off-the-list).
 
-They are in `settings.toml`, in this Mac's folder in the [settings repo](settings-repo.md#the-files-kitroll-writes).
+They are in `settings.toml` and `data/`, in this Mac's folder in the
+[settings repo](settings-repo.md#the-files-kitroll-writes).
 
 - **The name of a setting** is `setting`, its domain and its own name, such as `setting com.apple.dock tilesize`. A
   domain is what macOS calls the settings that belong together, and `NSGlobalDomain` has those that all apps share.
@@ -29,6 +32,49 @@ They are in `settings.toml`, in this Mac's folder in the [settings repo](setting
   Dark, `settings.toml` also says that Auto is off.
 - **macOS protects some domains,** such as TextEdit's. To read those, the app that kitroll runs in needs Full Disk
   Access. Without it, `kitroll status` names the domain, and what is saved of it already stays and waits.
+
+## Settings that hold several things
+
+Keyboard shortcuts and Terminal's profiles are saved one by one, each with a name of its own, such as
+`setting com.apple.Terminal Window Settings My Profile`. An apply adds them to what the Mac has, or replaces the one
+with the same name. The others that are there stay. The Dock's apps are one setting, since their order counts.
+
+What macOS starts with is in Apple's own files on each Mac, and kitroll compares with those. If a new macOS has them
+elsewhere or in another form, kitroll saves nothing of that setting. `kitroll status` names it then, and what is saved
+already stays.
+
+### The Dock's apps
+
+- **All of them are saved once you changed anything:** added, removed or moved an app. The Dock numbers its apps as it
+  makes them, so on a Mac where nobody did, the numbers follow each other. What an update of macOS adds or replaces, by
+  Apple's own list for that, doesn't count as a change.
+- **A space between apps** is saved with the name that the Dock has for it, such as `small-spacer-tile`.
+- **An app that isn't installed is left out,** since the Dock would show a question mark. The apply names it, and the
+  setting waits. Install the app and apply again, and it goes in its place. Until then, a save doesn't change the list.
+- **The right side of the Dock isn't saved yet,** where the folders are. It comes with
+  [#6](https://github.com/seanmccu/kitroll/issues/6).
+
+### Keyboard shortcuts
+
+- **Those of macOS** are the ones in System Settings > Keyboard > Keyboard Shortcuts, such as for Mission Control and
+  screenshots. One is saved if it is on, off or on other keys than macOS starts with. Its name is Apple's number for it:
+  32 is Mission Control, and 118 to 133 switch to a desktop. A few have a second number, for the same keys with Shift or
+  Option.
+- **Those for a menu item in all apps** (App Shortcuts > All Applications) are saved as you made them, since macOS has
+  none. The name has the title of the item, with `->` between menus. Those for one app come with
+  [#15](https://github.com/seanmccu/kitroll/issues/15).
+
+### Terminal's profiles
+
+- **Every profile that isn't Apple's is saved,** and one of Apple's if it is the default and you changed it. Then its
+  name is saved as the default too. kitroll compares it with the one that comes with Terminal. If an update of macOS
+  changes that one, a Mac that still has the older one looks changed too.
+- **Open Terminal again after an apply.** It reads its profiles only when it opens, and kitroll never restarts it. Don't
+  change a profile in Terminal's settings before that: Terminal then writes all of them as it had them, and what the
+  apply set is gone. `kitroll status` shows that, and another apply sets it again.
+- **A path in the home folder is saved with `~`** if a text in the profile starts with it, such as a command to run.
+- **A background picture isn't saved.** Terminal only keeps where it is on this Mac's disk. An apply leaves the picture
+  that a profile has.
 
 ## When a setting takes effect
 
@@ -48,13 +94,27 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
 - **What the Globe key does** (`com.apple.HIToolbox`, `AppleFnUsageType`). macOS writes it when the shortcut for
   Dictation changes. As long as it isn't set, macOS goes by the keyboard and its input sources, so there is no default
   to compare with.
+- **Keyboard shortcuts that aren't in Apple's table,** such as those for Siri and Dictation, and mouse buttons for
+  Mission Control. Nothing says what macOS starts with.
+- **Turning the shortcuts for the input source on or off.** macOS does that itself when you add an input source. Other
+  keys for them are saved.
+- **Other profiles of Apple's in Terminal that you changed.** Only the default one is saved. To keep another one, make a
+  copy of it in Terminal: that has a name of its own.
+- **The columns of Finder's list view.** Finder stores which ones show together with the widths that the window happened
+  to have, for every column.
+- **The options of Finder's column view.** Finder writes them all at once, and nothing shows what it starts with.
+- **The background of Finder's icon view.** A picture is stored as a place on this Mac's disk.
+- **How the windows for opening and saving a file look,** and the size of Finder's windows. macOS writes those by
+  itself.
 
 ## The list
 
-Not on it yet: keyboard shortcuts, the apps in the Dock, how Finder shows folders and Terminal's profiles, which come
-with [#6](https://github.com/seanmccu/kitroll/issues/6), and Safari's settings, with
-[#16](https://github.com/seanmccu/kitroll/issues/16). Settings that need an administrator, such as power and sharing,
-are [left to you](settings-repo.md#settings-that-need-an-administrator).
+Not on it yet: Safari's settings, which come with [#16](https://github.com/seanmccu/kitroll/issues/16). Settings that
+need an administrator, such as power and sharing, are
+[left to you](settings-repo.md#settings-that-need-an-administrator).
+
+A name with a `/` in it, such as `DesktopViewSettings/GroupBy`, is a setting inside another one. An apply changes only
+that, and leaves what else macOS keeps there.
 
 ### `NSGlobalDomain`
 
@@ -99,6 +159,13 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 | `com.apple.scrollwheel.scaling` | mouse scrolling speed | `0.3125` | after signing out |
 | `com.apple.trackpad.forceClick` | Force Click and haptic feedback | `true` | after signing out |
 | `com.apple.sound.beep.volume` | alert volume: 1 is the loudest | `1` | after signing out |
+| `NSUserKeyEquivalents` | keyboard shortcuts for menu items, in all apps | not set | when an app is opened again |
+
+### `com.apple.symbolichotkeys`
+
+| Setting | What it is | Default | Takes effect |
+|---|---|---|---|
+| `AppleSymbolicHotKeys` | macOS's keyboard shortcuts, by Apple's number for each | Apple's own | after signing out |
 
 ### `com.apple.dock`
 
@@ -108,6 +175,7 @@ is saved there.
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
+| `persistent-apps` | the apps in the Dock, in their order | Apple's own | Dock restarts |
 | `autohide` | hide the Dock automatically | `false` | Dock restarts |
 | `autohide-delay` | seconds before the hidden Dock shows | not set | Dock restarts |
 | `autohide-time-modifier` | how long the hidden Dock takes to slide in | not set | Dock restarts |
@@ -152,6 +220,10 @@ The desktop, Stage Manager and tiled windows.
 
 ### `com.apple.finder`
 
+`DesktopViewSettings` is how the desktop looks (View > Show View Options), and `StandardViewSettings` how folders do, as
+set with Use as Defaults there. A folder that has a view of its own keeps it: Finder stores that in the folder. If the
+desktop has groups, an order by name isn't saved, since Finder sets that by itself then.
+
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
 | `AppleShowAllFiles` | show hidden files | `false` | Finder restarts |
@@ -176,6 +248,31 @@ The desktop, Stage Manager and tiled windows.
 | `ShowMountedServersOnDesktop` | show connected servers on the desktop | `false` | Finder restarts |
 | `CreateDesktop` | show icons on the desktop | `true` | Finder restarts |
 | `QuitMenuItem` | Finder has a Quit item in its menu | `false` | Finder restarts |
+| `FXPreferredGroupBy` | group items in windows by: None, Name, Kind, Size or another column | `None` | Finder restarts |
+| `DesktopViewSettings/GroupBy` | stacks on the desktop, by: None, Kind, Tags or a date, such as Date Added | `None` | Finder restarts |
+| `DesktopViewSettings/IconViewSettings/arrangeBy` | sort the desktop by: none, grid, name, kind, size, label or a date, such as dateAdded | `none` | Finder restarts |
+| `DesktopViewSettings/IconViewSettings/iconSize` | icon size on the desktop | `64` | Finder restarts |
+| `DesktopViewSettings/IconViewSettings/gridSpacing` | grid spacing on the desktop | `54` | Finder restarts |
+| `DesktopViewSettings/IconViewSettings/textSize` | text size on the desktop | `12` | Finder restarts |
+| `DesktopViewSettings/IconViewSettings/labelOnBottom` | names are below the icons on the desktop, not beside them | `true` | Finder restarts |
+| `DesktopViewSettings/IconViewSettings/showItemInfo` | show item info on the desktop | `false` | Finder restarts |
+| `DesktopViewSettings/IconViewSettings/showIconPreview` | icons on the desktop show a preview | `true` | Finder restarts |
+| `StandardViewSettings/IconViewSettings/arrangeBy` | sort icon view by: none, grid, name, kind, size, label or a date, such as dateAdded | `none` | Finder restarts |
+| `StandardViewSettings/IconViewSettings/iconSize` | icon size in icon view | `64` | Finder restarts |
+| `StandardViewSettings/IconViewSettings/gridSpacing` | grid spacing in icon view | `54` | Finder restarts |
+| `StandardViewSettings/IconViewSettings/textSize` | text size in icon view | `12` | Finder restarts |
+| `StandardViewSettings/IconViewSettings/labelOnBottom` | names are below the icons in icon view, not beside them | `true` | Finder restarts |
+| `StandardViewSettings/IconViewSettings/showItemInfo` | show item info in icon view | `false` | Finder restarts |
+| `StandardViewSettings/IconViewSettings/showIconPreview` | icons in icon view show a preview | `true` | Finder restarts |
+| `StandardViewSettings/ExtendedListViewSettingsV2/sortColumn` | sort list view by: name, dateModified, size, kind or another column | `name` | Finder restarts |
+| `StandardViewSettings/ExtendedListViewSettingsV2/iconSize` | icon size in list view: 16 or 32 | `16` | Finder restarts |
+| `StandardViewSettings/ExtendedListViewSettingsV2/textSize` | text size in list view | `13` | Finder restarts |
+| `StandardViewSettings/ExtendedListViewSettingsV2/useRelativeDates` | list view has dates such as Yesterday | `true` | Finder restarts |
+| `StandardViewSettings/ExtendedListViewSettingsV2/calculateAllSizes` | list view has the sizes of folders | `false` | Finder restarts |
+| `StandardViewSettings/ExtendedListViewSettingsV2/showIconPreview` | icons in list view show a preview | `true` | Finder restarts |
+| `StandardViewSettings/GalleryViewSettings/arrangeBy` | sort gallery view by: name, kind, size, label or a date, such as dateAdded | `name` | Finder restarts |
+| `StandardViewSettings/GalleryViewSettings/iconSize` | thumbnail size in gallery view | `48` | Finder restarts |
+| `StandardViewSettings/GalleryViewSettings/showIconPreview` | thumbnails in gallery view show a preview | `true` | Finder restarts |
 
 ### `com.apple.desktopservices`
 
@@ -242,6 +339,7 @@ Screenshots.
 | `Default Window Settings` | Terminal's default profile | `Clear Dark` or `Basic` | when an app is opened again |
 | `Startup Window Settings` | the profile of Terminal's first window | `Clear Dark` or `Basic` | when an app is opened again |
 | `SecureKeyboardEntry` | secure keyboard entry in Terminal | `false` | when an app is opened again |
+| `Window Settings` | Terminal's profiles | Apple's own | when an app is opened again |
 
 ### `com.apple.TextEdit`
 

@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 import system
+from apples import tile
 from bundles import install
+from defaults import from_xml
 from macs import SECRET, URL, GitHub, Machine
 from shelf import Shelf
 
@@ -633,6 +635,38 @@ def test_a_whole_domain_or_one_setting_can_be_left_out(github: GitHub, saved: Ma
     assert github.files("desktop")["settings.toml"] == (
         '["com.apple.dock"]\nautohide = true  # hide the Dock automatically\n'
     )
+
+
+def test_what_is_in_a_nested_setting_is_only_on_the_screen(github: GitHub, saved: Machine, capsys: Capture) -> None:
+    profile = {"name": "Work", "CommandString": f"{saved.user}/made-up-command"}
+    saved.defaults.set("com.apple.Terminal", {"Window Settings": {"Work": profile}})
+    saved.defaults.set("com.apple.dock", {"persistent-apps": [tile(f"{saved.user}/Applications/Made-up.app", 70)]})
+    assert saved.run("save", "--yes") == 0
+    assert capsys.readouterr().out == (
+        "==> To save\n"
+        "    setting com.apple.Terminal Window Settings Work: new\n"
+        "    setting com.apple.dock persistent-apps: new\n"
+        "==> Saved desktop: 2 settings\n"
+    )
+    assert "data/com.apple.Terminal/Window Settings.plist" in github.files("desktop")
+
+    new = take_over(github, "new")
+    new.defaults.set("com.apple.Terminal", {"Window Settings": {"Work": {"name": "Work"}}})
+    assert new.run("apply", "--yes") == 1
+    out = capsys.readouterr().out
+    assert "    setting com.apple.Terminal Window Settings Work: changed\n" in out
+    assert "    FAIL setting com.apple.dock persistent-apps: some of the apps aren't on this Mac" in out
+    assert "Made-up" in out
+    # The profile that was here is in the backup
+    (backup,) = new.home.backup.iterdir()
+    replaced = from_xml((backup / "data/com.apple.Terminal/Window Settings.plist").read_bytes())
+    assert replaced == {"Work": {"name": "Work"}}
+    there = new.defaults.here("com.apple.Terminal")["Window Settings"]["Work"]
+    assert there == profile | {"CommandString": f"{new.user}/made-up-command"}
+    assert new.run("status", "--json") == 0
+    hidden = new.log() + saved.log() + capsys.readouterr().out + github.git("log", "--format=%B", "main")
+    assert "setting com.apple.dock persistent-apps" in hidden
+    assert "made-up-command" not in hidden and "Made-up" not in hidden
 
 
 # settings that need an administrator

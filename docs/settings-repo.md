@@ -13,7 +13,7 @@ machines/
     Brewfile              apps and command-line tools
     settings.toml         macOS and app settings
     checklist.toml        what is left to a person on a new Mac
-    data/                 values that don't fit on a line, and what apps export
+    data/                 settings that don't fit on a line, and what apps export
     files/                config files, laid out as in the home folder
   laptop/                 another Mac, just as complete
     ...
@@ -31,10 +31,10 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `files/` | the config files under `files` in `kitroll.toml` | kitroll | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6) |
-| `data/` | a property list, as XML, for each value that is nested or binary, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
+| `data/` | a property list, as XML, for each setting that holds several things, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
-**`data/` comes later,** with the issues in the last column. Until then, no folder has it.
+**What apps export comes later,** with [#15](https://github.com/seanmccu/kitroll/issues/15).
 
 ## Working in the repo by hand
 
@@ -147,6 +147,16 @@ idleTime = 300  # seconds until the screen saver starts: 0 is never
 
 A table is a domain, as macOS calls the settings that belong together. [macos-settings.md](macos-settings.md) says what
 is saved, and has every setting.
+
+`data/` has a file for each [setting that holds several things](macos-settings.md#settings-that-hold-several-things), in
+a folder for its domain. The files have the names that kitroll's list has, whatever you call a profile. One with nothing
+left in it goes.
+
+| File in `data/` | What is in it |
+|---|---|
+| `com.apple.symbolichotkeys/AppleSymbolicHotKeys.plist` | macOS's keyboard shortcuts, by Apple's number for each |
+| `NSGlobalDomain/NSUserKeyEquivalents.plist` | keyboard shortcuts for menu items, by their titles |
+| `com.apple.Terminal/Window Settings.plist` | Terminal's profiles, by their names |
 
 ```toml
 # checklist.toml

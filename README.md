@@ -11,7 +11,8 @@ kitroll will save all of that in a private git repo of your own, and set up anot
 clean Mac in 20 minutes, not counting large downloads.
 
 - **Apps and command-line tools,** installed again by Homebrew.
-- **macOS settings,** such as the Dock, Finder, keyboard and trackpad, without picking them one by one.
+- **macOS settings,** such as the Dock and its apps, Finder, keyboard shortcuts and the trackpad, without picking them
+  one by one. Terminal's profiles too.
 - **App settings,** for any app that keeps them where macOS expects them, and Safari's.
 - **Config files** you name, such as `.zprofile` and `.gitconfig`.
 - **A checklist** for what only you can do, such as privacy permissions and signing in.

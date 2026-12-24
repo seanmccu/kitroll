@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import apples
 import pytest
 
 from kitroll import apps, log, preferences
@@ -45,6 +46,12 @@ def applications(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.M
     folder = tmp_path_factory.mktemp("Applications")
     monkeypatch.setattr(apps, "APPLICATIONS", folder)
     return folder
+
+
+@pytest.fixture(autouse=True)
+def apples_files(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Small versions of Apple's own files, so that no test depends on the macOS it runs on."""
+    apples.install(tmp_path_factory.mktemp("Apple"), monkeypatch)
 
 
 @pytest.fixture
