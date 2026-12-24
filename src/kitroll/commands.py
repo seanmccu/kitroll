@@ -224,7 +224,8 @@ def apply(kitroll: Kitroll, *, yes: bool) -> None:
             else:
                 report.ok(result.name)
 
-        with kitroll.progress.show("applying"):
+        # Homebrew runs sudo for some apps, which asks at the terminal by itself
+        with kitroll.progress.show("applying, which may ask for your password", still=True):
             compare.apply(found, kitroll.home.waiting, came_of)
         if failed:
             report.heading("Failed, and waiting for the next apply")

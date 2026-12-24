@@ -83,6 +83,9 @@ In a terminal, work that takes longer than a second shows what is being done and
 `kitroll: pulling the settings repo... 12s`. It is one line on standard error, and it is gone once the work is done.
 `--quiet`, `--verbose` and `--json` turn it off.
 
+An apply shows it without the time, as a line that stays as it is. Installing an app can ask for your password at the
+terminal, and a line that moves would go over that question.
+
 ### The log
 
 Every command writes a log to `~/.kitroll/logs/<date>-<time>-<command>-<process ID>.log`, such as
@@ -109,9 +112,12 @@ Each thing that kitroll saves has a name, which is the same in every command. It
 | Item | Such as |
 |---|---|
 | a config file | `file .zprofile` |
+| an app or tool, as in the `Brewfile` | `cask docker-desktop`, `brew gh`, `mas CotEditor`, `uv ruff`. [apps.md](apps.md) has all kinds |
+| an app that Homebrew doesn't have, by its identifier | `app com.example.viewer` |
+| a tool in `~/.local/bin`, which is named and not saved | `tool claude` |
 
-More come with the issues for apps ([#14](https://github.com/seanmccu/kitroll/issues/14)) and settings
-([#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15)).
+More come with the issues for settings ([#6](https://github.com/seanmccu/kitroll/issues/6),
+[#15](https://github.com/seanmccu/kitroll/issues/15)).
 
 ## The commands
 
@@ -178,8 +184,8 @@ Save this to the settings repo? [y/N] y
   nothing is committed, and the error says where it is.
   [settings-repo.md](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret) says what to do.
 - **If the push fails,** the save is committed on this Mac, and the next one pushes it.
-- **If a part of the setup can't be read,** such as a config file without permission, that part is left alone, with a
-  `FAIL` line, and the others are saved.
+- **If a part of the setup can't be read,** such as a config file without permission, or the apps on a Mac without
+  Homebrew, that part is left alone, with a `FAIL` line, and the others are saved.
 - **Other Macs' folders are never changed.**
 
 ### apply
@@ -210,6 +216,8 @@ Apply this to this Mac? [y/N] y
   kitroll never deletes a backup.
 - **If something fails, the rest goes on.** What failed is listed at the end, with why, and the exit code is 1. It waits
   for the next apply, and a save leaves it in the folder until then.
+- **Apps are installed by Homebrew,** which can take long and may ask for your password. [apps.md](apps.md) has the
+  details.
 - **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it.
 - **It changes nothing in the settings repo.**
 

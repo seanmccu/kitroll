@@ -60,3 +60,8 @@ class Part(Protocol):
     def gaps(self) -> Mapping[str, str]:
         """What the part sees on this Mac and doesn't save, by name, with what to do about each."""
         ...
+
+    def why_unsure(self, item: Item) -> str | None:
+        """Why the part can't tell whether this Mac has an item, for one that its folder has and read didn't find: such
+        as that the program that lists it is missing. None if it isn't here."""
+        ...

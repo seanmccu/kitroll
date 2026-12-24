@@ -25,20 +25,25 @@ class Progress:
         self._terminal = terminal
         self._start = 0.0
         self._step = ""
+        self._still = False
         self._drawn = ""
         # One thread keeps the time going while another works and prints. hidden() can be used inside hidden().
         self._lock = threading.RLock()
 
     @contextlib.contextmanager
-    def show(self, step: str) -> Iterator[None]:
+    def show(self, step: str, *, still: bool = False) -> Iterator[None]:
         """Show the line until the work inside is done, starting with this step. Its time counts from here, so that it
-        never has the time that the user took to answer a question before."""
+        never has the time that the user took to answer a question before.
+
+        With still, the line is drawn once and has no time. That is for work in which a program may ask for a password:
+        a line that is drawn again would go over that question."""
         if self._terminal is None:
             yield
             return
         done = threading.Event()
         clock = threading.Thread(target=self._keep_drawing, args=(done,), daemon=True)
         self._start = time.monotonic()
+        self._still = still
         self.step(step)
         clock.start()
         try:
@@ -67,13 +72,15 @@ class Progress:
         while not done.wait(wait):
             with self._lock:
                 self._draw(self._line())
+            if self._still:
+                return
             wait = REDRAW_SECONDS
 
     def _seconds(self) -> float:
         return time.monotonic() - self._start
 
     def _line(self) -> str:
-        return f"kitroll: {self._step}... {duration(self._seconds())}"
+        return f"kitroll: {self._step}... " + ("" if self._still else duration(self._seconds()))
 
     def _draw(self, line: str) -> None:
         if self._terminal is None:

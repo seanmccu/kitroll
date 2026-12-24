@@ -34,7 +34,7 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `data/` | a property list, as XML, for each value that is nested or binary, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
-**`Brewfile`, `settings.toml`, `data/` and `checklist.toml` come later,** with the issues in the last column. Until
+**`settings.toml` and `data/` come later,** with the issues in the last column. Until
 then, no folder has them.
 
 ## Working in the repo by hand
@@ -86,8 +86,7 @@ apply = '''editor --import "$KITROLL_FILE"'''
 | `download` | for an app that Homebrew doesn't have: the page to get it from | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it | [#15](https://github.com/seanmccu/kitroll/issues/15) |
 
-- **kitroll already checks all of them,** but `steps`, `download`, `save` and `apply` do nothing until their issue is
-  done.
+- **kitroll already checks all of them,** but `steps`, `save` and `apply` do nothing until their issue is done.
 - **A name under `files` that kitroll doesn't take is an error:** see [config files](#config-files).
 - **The first three are lists of texts,** and have to be above the first app. In TOML, what comes after a line such as
   `[app."com.example.viewer"]` belongs to that app.
@@ -122,6 +121,14 @@ A name can't tell what is in a file, so gitleaks scans what is in it too. Neithe
 you list it.
 
 ## The files kitroll writes
+
+`Brewfile` is Homebrew's own format, so `brew bundle` can use it without kitroll. [apps.md](apps.md) says what is in it.
+
+```ruby
+brew "gh"
+cask "docker-desktop"
+mas "CotEditor", id: 1024640650
+```
 
 `settings.toml` and `checklist.toml` are sorted, with one item on a line, so that a change reads well in git. A comment
 after an item says what it is.

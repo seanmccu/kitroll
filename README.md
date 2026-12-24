@@ -2,8 +2,8 @@
 
 **Save how your Mac is set up, and set up another one from it.**
 
-> **kitroll is being rebuilt, and nothing has been released.** This page says what it will be. So far it only saves
-> config files. The plan and its order are in
+> **kitroll is being rebuilt, and nothing has been released.** This page says what it will be. So far it saves
+> apps and config files. The plan and its order are in
 > [0.1.0: set up a clean Mac in 20 minutes](https://github.com/seanmccu/kitroll/issues/9).
 
 A new Mac takes hours to set up: the apps, the settings in every pane, each app's own settings, the config files.
@@ -25,8 +25,9 @@ you choose it.
 
 ## Start
 
-It needs git, signed in to where your repos are, and [gitleaks](https://github.com/gitleaks/gitleaks), which looks for
-secrets before every save. Make an empty private repo, and give kitroll its URL:
+It needs [Homebrew](https://brew.sh), git, signed in to where your repos are, and
+[gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save. Make an empty private repo,
+and give kitroll its URL:
 
 ```
 kitroll init https://github.com/you/my-macs.git
@@ -44,6 +45,9 @@ It asks what this Mac is called, and makes a folder for it in the repo. List the
 `save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
 
+**Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
+apps that are there as they are.
+
 ## What it doesn't save
 
 By design, and `kitroll status` can't point these out to you:
@@ -52,13 +56,14 @@ By design, and `kitroll status` can't point these out to you:
   `.ssh`, and saves nothing while gitleaks finds one.
 - **Documents, photos and other files of your own.** That is what a backup is for.
 - **Config files you didn't list.** `kitroll status` names the usual ones it sees, not every file there is.
-- **Apps and settings,** until the issues for them are done.
+- **Settings,** until the issues for them are done.
 
 ## Docs
 
 | Page | What it's for |
 |---|---|
 | [cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) | the command-line interface |
+| [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |
 | [CHANGELOG.md](https://github.com/seanmccu/kitroll/blob/main/CHANGELOG.md) | what changed in each release |

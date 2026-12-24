@@ -95,6 +95,8 @@ folder, such an item looks like one that was removed from the Mac, and the next 
 - **Without a list, everything in the folder that differs waits.** A new Mac that takes over the folder of an old one
   has none yet, so its first save can't empty that folder.
 - **An item leaves the list once the Mac has it,** however it got there.
+- **What a part can't tell waits too.** Homebrew doesn't list App Store apps without the program `mas`, for example, and
+  says nothing about it. Those would look like removed ones.
 
 ## What a part does
 
@@ -107,7 +109,8 @@ the rest, without knowing any part by name:
 4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
    the Mac has it.
 
-It also names its own gaps: what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under
+It also says why it can't tell whether this Mac has an item, if that is so, and names its own gaps: what it sees on the
+Mac and doesn't save, so that nothing is missed quietly. A name under
 `skip` is left out on purpose, so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
@@ -117,3 +120,25 @@ It also names its own gaps: what it sees on the Mac and doesn't save, so that no
 - **A part that can't read this Mac is left alone** by a save and by an apply. Half of its items would look like the
   others were removed.
 - **A name is logged and a value isn't,** so a part never puts one in the other.
+
+## Homebrew installs the apps
+
+`brew bundle` lists and installs all that Homebrew knows, and through other programs also App Store apps, editor
+extensions and tools of uv and npm. kitroll keeps that list and builds nothing of its own. [apps.md](apps.md) says what
+is saved.
+
+- **Homebrew gets only what this Mac lacks,** not the whole `Brewfile`.
+- **kitroll never runs `brew bundle install`.** With `HOMEBREW_BUNDLE_FORCE_INSTALL_CLEANUP` set, in the environment or
+  in one of Homebrew's own `brew.env` files, that uninstalls everything its list doesn't name, and kitroll's list is
+  short. `brew bundle check --install` installs the same way and never cleans up. The live test runs with that variable
+  set.
+- **What came of each app is read from the Mac,** by listing it again after the install. Homebrew's exit code is one for
+  all of them.
+- **An app that was installed by hand is saved as its cask.** The cask is looked up in Homebrew's own file of all casks,
+  on the disk, since `status` doesn't use the network. The format of that file isn't documented, so a file that looks
+  different is an error, and the apps are left alone.
+- **An app without a cask is known by its identifier,** because its name can change from one version to the next.
+- **Only `/Applications` is searched.** `~/Applications` has helpers that other apps make, and each would become a step
+  that nobody has to do.
+- **Apps aren't pinned.** Homebrew installs the newest version of a cask, and these apps update themselves, so a pin
+  wouldn't hold.

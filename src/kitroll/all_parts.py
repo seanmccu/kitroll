@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from kitroll.apps import Apps
 from kitroll.config_files import ConfigFiles
 from kitroll.machine_file import MachineFile
 from kitroll.parts import Part
@@ -20,7 +21,10 @@ class Mac:
 
 
 # In the order in which they are saved and applied
-PARTS: tuple[Callable[[Mac], Part], ...] = (lambda mac: ConfigFiles(mac.home, mac.choices.files),)
+PARTS: tuple[Callable[[Mac], Part], ...] = (
+    lambda mac: ConfigFiles(mac.home, mac.choices.files),
+    lambda mac: Apps(mac.home, mac.runner, mac.choices),
+)
 
 
 def parts_of(mac: Mac) -> list[Part]:

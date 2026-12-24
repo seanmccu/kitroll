@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from kitroll import log
+from kitroll import apps, log
 from kitroll.home import Home
 
 
@@ -19,6 +19,14 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Home:
             monkeypatch.delenv(name)
     monkeypatch.setenv("HOME", str(tmp_path))
     return Home(tmp_path / ".kitroll")
+
+
+@pytest.fixture(autouse=True)
+def applications(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty folder in place of /Applications, so that no test depends on the apps of the Mac it runs on."""
+    folder = tmp_path_factory.mktemp("Applications")
+    monkeypatch.setattr(apps, "APPLICATIONS", folder)
+    return folder
 
 
 @pytest.fixture

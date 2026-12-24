@@ -61,6 +61,10 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
     except (KitrollError, OSError) as e:
         problem = e if isinstance(e, KitrollError) else KitrollError(str(e))
         return Comparison(part, tuple(saved.values()), waiting=may_wait, problem=problem)
+    # What may be here is no reason to take it out of the folder
+    for name in saved.keys() - here.keys() - skipped - may_wait.keys():
+        if unsure := part.why_unsure(saved[name]):
+            may_wait[name] = unsure
     differences = tuple(
         Difference(name, here.get(name), saved.get(name), name in may_wait, name in skipped)
         for name in sorted(here.keys() | saved.keys())

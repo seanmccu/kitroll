@@ -201,6 +201,24 @@ def test_what_only_a_person_can_do_waits_until_it_is_done(tmp_path: Path) -> Non
     assert setup.save() == "" and waiting.read(setup.list) == {}
 
 
+def test_what_a_part_cant_tell_waits(tmp_path: Path) -> None:
+    """Such as an App Store app on a Mac without the program that lists those."""
+    shelf = Shelf({"thing a": "x"})
+    setup = Setup(tmp_path, shelf)
+    shelf.store(setup.folder, [Item(f"thing {name}", "x") for name in "abc"])
+    waiting.write(setup.list, {})
+    shelf.unsure = {"thing a": "no idea", "thing b": "no idea"}
+    assert setup.save() == "1 thing"
+    assert saved(setup, shelf).keys() == {"thing a", "thing b"}  # c is gone for sure
+    assert waiting.read(setup.list) == {"thing b": "no idea"}
+    # One that is skipped goes, and one that waits already keeps its reason
+    waiting.write(setup.list, {"thing b": "why"})
+    setup.save()
+    assert waiting.read(setup.list) == {"thing b": "why"}
+    setup.skip = ["thing b"]
+    assert setup.save() == "1 thing" and saved(setup, shelf).keys() == {"thing a"}
+
+
 def test_a_summary_counts_what_a_save_changes(tmp_path: Path) -> None:
     things, others = Shelf({"thing a": "new", "thing b": "x"}), Shelf({"other c": "x"}, "other")
     setup = Setup(tmp_path, things, others)

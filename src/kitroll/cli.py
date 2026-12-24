@@ -28,7 +28,7 @@ STOPPED = 130
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
-    "kitroll is being rebuilt. So far it only knows config files."
+    "kitroll is being rebuilt. So far it knows apps and config files."
 )
 
 _log = logging.getLogger(__name__)
