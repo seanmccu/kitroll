@@ -113,8 +113,8 @@ def test_the_names_that_skip_takes(mac: Account) -> None:
         (DOCK, "wvous-br-corner", 14, None),
         (DOCK, "wvous-br-corner", 13, 13),
         ("com.apple.Terminal", "Default Window Settings", "Basic", None),
-        # Everyone runs out after ten minutes, and macOS goes back by itself
-        ("com.apple.sharingd", "DiscoverableMode", "Everyone", None),
+        # Only an iPhone goes back from Everyone by itself
+        ("com.apple.sharingd", "DiscoverableMode", "Everyone", "Everyone"),
         ("com.apple.sharingd", "DiscoverableMode", "Contacts Only", None),
         ("com.apple.sharingd", "DiscoverableMode", "Off", "Off"),
         # Chosen while the Mac was set up

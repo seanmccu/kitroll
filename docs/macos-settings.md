@@ -116,6 +116,11 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
 - **The warning before removing something from iCloud Drive** (`com.apple.finder`,
   `FXEnableRemoveFromICloudDriveWarning`). Finder took it out again when it started, on a Mac without iCloud Drive. An
   apply would set it each time.
+- **Whether alerts play on the selected sound device** (`currentHost com.apple.soundpref`, `AlertsUseMainDevice`). The
+  Sound settings turn it off by themselves when alerts and other sound go to different devices, and a Bluetooth device
+  can turn it on.
+- **Suggesting Genmoji** (`com.apple.EmojiPreferences`, `GenmojiSuggestions`). It comes with Apple Intelligence, and
+  macOS's setup may set it too.
 - **The columns of Finder's list view.** Finder stores which ones show together with the widths that the window happened
   to have, for every column.
 - **The options of Finder's column view.** Finder writes them all at once, and nothing shows what it starts with.
@@ -126,7 +131,7 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
 These are left off for another reason:
 
 - **Siri and Dictation** need a consent or an account on each Mac.
-- **Text replacements and the names of Finder's tags** come from iCloud.
+- **Text replacements, the names of Finder's tags and deleting verification codes after use** come from iCloud.
 - **Who can use AirPlay to this Mac** is partly in a file that needs an administrator. Whether AirPlay Receiver is on is
   saved.
 - **The wallpaper,** and what hardly anybody changes or only an old Mac has: the actions for CDs and DVDs, the Touch
@@ -511,12 +516,6 @@ A wireless Magic Mouse.
 | `MouseTwoFingerDoubleTapGesture` | Mission Control, double-tap with two fingers: 0 off, 3 on | `3` | after signing out |
 | `MouseMomentumScroll` | scrolling with inertia | `true` | after signing out |
 
-### `currentHost com.apple.soundpref`
-
-| Setting | What it is | Default | Takes effect |
-|---|---|---|---|
-| `AlertsUseMainDevice` | alerts use the selected output device: 0 is off | `1` | after signing out |
-
 ### `currentHost com.apple.screensaver`
 
 | Setting | What it is | Default | Takes effect |
@@ -548,11 +547,11 @@ A wireless Magic Mouse.
 
 ### `com.apple.sharingd`
 
-AirDrop. Everyone ends after ten minutes, and macOS then goes back to Contacts Only by itself. So only Off is saved.
+AirDrop. Everyone stays until you change it. Only an iPhone goes back to Contacts Only after ten minutes.
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
-| `DiscoverableMode` | AirDrop: Off | `Contacts Only` or `Everyone` | after signing out |
+| `DiscoverableMode` | who can find this Mac with AirDrop: Off or Everyone | `Contacts Only` | after signing out |
 
 ### `currentHost com.apple.coreservices.useractivityd`
 
@@ -578,23 +577,11 @@ One keyboard and pointer for several devices.
 |---|---|---|---|
 | `PrefKeyServicesEnabled` | Bluetooth Sharing | `false` | after signing out |
 
-### `com.apple.onetimepasscodes`
-
-| Setting | What it is | Default | Takes effect |
-|---|---|---|---|
-| `DeleteVerificationCodes` | delete verification codes after use | not set | when an app is opened again |
-
 ### `com.apple.AdLib`
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
 | `allowApplePersonalizedAdvertising` | Apple's personalized ads | `false` | when an app is opened again |
-
-### `com.apple.EmojiPreferences`
-
-| Setting | What it is | Default | Takes effect |
-|---|---|---|---|
-| `GenmojiSuggestions` | suggest Genmoji and mixed emoji | not set | when an app is opened again |
 
 ### `com.apple.speech.synthesis.general.prefs`
 

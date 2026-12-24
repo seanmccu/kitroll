@@ -317,9 +317,6 @@ MouseTwoFingerHorizSwipeGesture = { type = "int", default = 2, sign_out = true, 
 MouseTwoFingerDoubleTapGesture = { type = "int", default = 3, sign_out = true, about = "Mission Control, double-tap with two fingers: 0 off, 3 on" }
 MouseMomentumScroll = { type = "bool", default = true, sign_out = true, about = "scrolling with inertia" }
 
-["currentHost com.apple.soundpref"]
-AlertsUseMainDevice = { type = "int", default = 1, sign_out = true, about = "alerts use the selected output device: 0 is off" }
-
 ["currentHost com.apple.screensaver"]
 idleTime = { type = "int", default = 1200, sign_out = true, about = "seconds until the screen saver starts: 0 is never" }
 
@@ -340,8 +337,8 @@ NewTabWorkingDirectoryBehavior = { type = "int", default = [], about = "the fold
 Command1Through9SwitchesTabs = { type = "bool", default = [], about = "Command-1 to Command-9 switch tabs in Terminal" }
 
 ["com.apple.sharingd"]
-# Everyone ends after ten minutes, and macOS then writes Contacts Only by itself
-DiscoverableMode = { type = "string", default = ["Contacts Only", "Everyone"], sign_out = true, about = "AirDrop: Off" }
+# Everyone stays until somebody changes it. Only an iPhone goes back to Contacts Only by itself
+DiscoverableMode = { type = "string", default = "Contacts Only", sign_out = true, about = "who can find this Mac with AirDrop: Off or Everyone" }
 
 ["currentHost com.apple.coreservices.useractivityd"]
 ActivityAdvertisingAllowed = { type = "bool", default = true, sign_out = true, about = "Handoff to other devices" }
@@ -354,14 +351,8 @@ DisableMagicEdges = { type = "bool", default = false, sign_out = true, about = "
 ["currentHost com.apple.Bluetooth"]
 PrefKeyServicesEnabled = { type = "bool", default = false, sign_out = true, about = "Bluetooth Sharing" }
 
-["com.apple.onetimepasscodes"]
-DeleteVerificationCodes = { type = "bool", default = [], about = "delete verification codes after use" }
-
 ["com.apple.AdLib"]
 allowApplePersonalizedAdvertising = { type = "bool", default = false, about = "Apple's personalized ads" }
-
-["com.apple.EmojiPreferences"]
-GenmojiSuggestions = { type = "bool", default = [], about = "suggest Genmoji and mixed emoji" }
 
 ["com.apple.speech.synthesis.general.prefs"]
 SpokenUIUseSpeakingHotKeyFlag = { type = "bool", default = false, sign_out = true, about = "speak the selection" }
