@@ -7,6 +7,10 @@ the same pull request. Why kitroll works the way it does is in [design.md](desig
 
 | Command | What it does | What it changes |
 |---|---|---|
+| [`kitroll init`](#init) | saves the first Mac to a settings repo that has none yet | the settings repo, `~/.kitroll` |
+| [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
+| [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
+| [`kitroll status`](#status) | shows what differs, what waits for an apply and what isn't saved | nothing |
 | [`kitroll config`](#config) | shows the settings and where each came from | nothing |
 
 `kitroll` with no command prints the help.
@@ -31,7 +35,7 @@ can't be shortened: `--quie` is an error.
 | Code | Meaning |
 |---|---|
 | 0 | done |
-| 1 | something failed: a `FAIL` line or `kitroll: error: ...` says what |
+| 1 | something failed, or [a question](#questions) got no answer: a `FAIL` line or `kitroll: error: ...` says what |
 | 2 | wrong usage, such as an unknown command or option |
 | 130 | stopped with Ctrl+C |
 
@@ -55,6 +59,30 @@ The text is for people and can change in any version. Scripts use `--json` or th
 `--json` prints one JSON object, in UTF-8, and nothing else on standard output, and `--quiet` doesn't hide it. On an
 error, standard output is empty. A script should ignore fields it doesn't know.
 
+### Questions
+
+A command that needs an answer asks on standard error, and reads the answer from standard input. It only asks when both
+are a terminal, and without `--quiet`, so it never waits for an answer in a script. Every question has an option that
+answers it.
+
+| Question | Answers |
+|---|---|
+| `<question> [y/N]` | `y` or `yes`. `n`, `no` or only Return is a no |
+| `<question> [<default>]` | a text. Only Return takes the default |
+
+Without an answer, nothing is changed. The error names the option that answers the question, and the command exits
+with 1:
+
+```
+kitroll: error: nothing was changed: "Save this?" needs an answer. Give it at a terminal and without --quiet, or with --yes
+```
+
+### Progress
+
+In a terminal, work that takes longer than a second shows what is being done and for how long, such as
+`kitroll: pulling the settings repo... 12s`. It is one line on standard error, and it is gone once the work is done.
+`--quiet`, `--verbose` and `--json` turn it off.
+
 ### The log
 
 Every command writes a log to `~/.kitroll/logs/<date>-<time>-<command>-<process ID>.log`, such as
@@ -63,16 +91,162 @@ its log is: `kitroll: the log is ...`. If the log can't be written, the command 
 version and wrong usage leave none.
 
 - **What is in it:** the command and kitroll's version, each program kitroll ran, with its arguments, its exit code and
-  how long it took, what was printed, and where in the code an error nobody expected came from. So it names apps,
-  settings and folders.
-- **What never is:** the value of a setting, what a program was given on standard input or in its environment, what it
-  printed, and the text of a config file or of an app's export. `***` stands in the place of a value, and of what signs
-  in to a host in a URL. The screen does show values, and the end of what a failed program printed.
+  how long it took, what was printed and asked, and where in the code an error nobody expected came from. So it names
+  apps, settings and folders.
+- **What never is:** the value of a setting, the answer to a question, what a program was given on standard input or in
+  its environment, what it printed, and the text of a config file or of an app's export. `***` stands in the place of a
+  value, and of what signs in to a host in a URL. The screen does show values, and the end of what a failed program
+  printed.
 
 `--verbose` shows the log's lines on standard error as they happen, and so does the environment variable
 `KITROLL_DEBUG=1`. The format of the log can change in any version.
 
+### The names of items
+
+Each thing that kitroll saves has a name, which is the same in every command. It is also what goes under `skip` in
+[`kitroll.toml`](settings-repo.md#kitrolltoml). The first word says what it is:
+
+| Item | Such as |
+|---|---|
+| a config file | `file .zprofile` |
+
+More come with the issues for apps ([#14](https://github.com/seanmccu/kitroll/issues/14)) and settings
+([#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15)).
+
 ## The commands
+
+### init
+
+```
+kitroll init <repo-url> [--name NAME] [--yes]
+```
+
+Saves the first Mac to the settings repo: a private git repo of your own, which can be empty.
+
+1. It clones the repo to `~/.kitroll/repo`.
+2. It asks what this Mac is called, which is the name of its folder in the repo. Return takes the computer's name.
+   `--name` answers it, and so does `machine.name` in the [settings](#settings). A name has small letters, digits and
+   dashes.
+3. It lists what it is going to save, and asks. `--yes` answers it.
+4. It saves this Mac, as [`kitroll save`](#save) does, with a [`kitroll.toml`](settings-repo.md#kitrolltoml) that has
+   every key explained and empty.
+5. It writes `repo.url` and `machine.name` to the settings file.
+
+If it stops before the push, by an error or by a no, this Mac and the repo are as they were.
+
+It refuses:
+
+- a repo that is public, or that it can't tell is private. That is checked again before every push;
+- a URL that isn't an HTTPS or SSH one, or that has a user name, password or token in it. git has to be signed in
+  already: kitroll never asks for a password;
+- a repo that has Macs in it. `kitroll join` is going to add another one
+  ([#1](https://github.com/seanmccu/kitroll/issues/1));
+- a Mac that is set up already.
+
+### save
+
+```
+kitroll save [--yes]
+```
+
+Makes this Mac's folder in the settings repo match the Mac. It gets what the repo has, lists what changed here, asks,
+looks for secrets, commits to `main` and pushes.
+
+```
+$ kitroll save
+==> To save
+    kitroll.toml: changed
+    file .vimrc: new
+    file .zprofile: changed
+==> Waiting for an apply
+    file .gitconfig: it can't be written: Permission denied
+Save this to the settings repo? [y/N] y
+==> Saved desktop: 2 config files, kitroll.toml
+```
+
+| Under "To save" | What the save does |
+|---|---|
+| `new` | adds it to the folder |
+| `changed`, or the old and the new value | records what this Mac has |
+| `gone` | takes it out of the folder, because this Mac doesn't have it any more |
+| `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it |
+
+- **What waits for an apply stays in the folder.** [design.md](design.md#what-waits) says what waits and why.
+- **An edit of this Mac's `kitroll.toml`** in `~/.kitroll/repo` is saved too. If it was also changed on GitHub, kitroll
+  stops and says so.
+- **It needs [gitleaks](https://github.com/gitleaks/gitleaks),** and saves nothing without it. If that finds a secret,
+  nothing is committed, and the error says where it is.
+  [settings-repo.md](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret) says what to do.
+- **If the push fails,** the save is committed on this Mac, and the next one pushes it.
+- **If a part of the setup can't be read,** such as a config file without permission, that part is left alone, with a
+  `FAIL` line, and the others are saved.
+- **Other Macs' folders are never changed.**
+
+### apply
+
+```
+kitroll apply [--yes]
+```
+
+Makes this Mac match its folder in the settings repo. It gets what the repo has, lists what it would change here, asks,
+and does it.
+
+```
+$ kitroll apply
+==> To apply
+    file .vimrc: new
+    file .zprofile: changed
+==> Only on this Mac, and not saved
+    file .gitconfig
+Apply this to this Mac? [y/N] y
+==> What this replaces is in /Users/you/.kitroll/backup/20260102-090000
+==> Applying
+    ok file .vimrc
+    ok file .zprofile
+```
+
+- **It never removes what only this Mac has.** It lists it, and the next save adds it to the folder.
+- **What it replaces is kept** in `~/.kitroll/backup/<time>`, laid out as a Mac's folder in the settings repo is.
+  kitroll never deletes a backup.
+- **If something fails, the rest goes on.** What failed is listed at the end, with why, and the exit code is 1. It waits
+  for the next apply, and a save leaves it in the folder until then.
+- **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it.
+- **It changes nothing in the settings repo.**
+
+### status
+
+```
+kitroll status [--json]
+```
+
+Shows what a save would change, what waits for an apply, and what kitroll sees on this Mac and doesn't save. It changes
+nothing and doesn't use the network, so it can't know what was pushed since the last save or apply.
+
+```
+$ kitroll status
+==> desktop, last saved 2 days ago
+==> To save
+    file .zprofile: changed
+==> Waiting for an apply
+    file .vimrc
+==> Seen, not saved
+    !! file .gitconfig: to keep it, add it to files in kitroll.toml
+```
+
+What is only different is under "To save", because kitroll can't tell which side is newer:
+[an apply](design.md#which-side-wins) would put back what the folder has.
+
+`--json` prints one JSON object, for scripts. It has names and no values. If a part of the setup can't be read, it
+prints an error instead.
+
+| Field | What it has |
+|---|---|
+| `machine` | this Mac's name |
+| `last_saved` | when it was last saved, such as `2026-01-02T09:00:00-08:00`, or `null` |
+| `pushed` | `false` if the last save couldn't be pushed yet |
+| `to_save` | a list of `name` and `change`, which is `new`, `changed`, `gone` or `under skip` |
+| `waiting` | a list of `name` and `why`, which is empty if it was never tried |
+| `not_saved` | a list of `name` and `advice` |
 
 ### config
 
@@ -141,4 +315,9 @@ The settings file is this Mac's own. It is never synced.
 | Path | What it is |
 |---|---|
 | `config.toml` | the [settings](#settings) |
+| `repo/` | the clone of the [settings repo](settings-repo.md) |
+| `repo.new/` | the clone while `init` is working on it |
+| `backup/` | what each [apply](#apply) replaced, in a folder for each |
+| `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |
 | `logs/` | the [logs](#the-log) |
+| `lock` | keeps two runs from overlapping: a second kitroll waits until the first one is done. An empty file that can stay, since a kitroll that ends lets go of it, also after a crash |

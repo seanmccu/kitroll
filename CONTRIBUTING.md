@@ -1,6 +1,6 @@
 # Contributing to kitroll
 
-kitroll is being rebuilt, and can't be used yet. What is planned is in the
+kitroll is being rebuilt, and nothing has been released. What is planned is in the
 [open issues](https://github.com/seanmccu/kitroll/issues).
 
 - **Questions and ideas** are welcome, as an issue.
@@ -27,7 +27,8 @@ uv run --locked mypy                  # types
 `--locked` stops if `uv.lock` doesn't match `pyproject.toml`, as CI does.
 
 The tests fail if they cover less than 95% of the lines and branches. To run only some of them, add `--no-cov`:
-`uv run --locked pytest tests/test_cli.py --no-cov`.
+`uv run --locked pytest tests/test_cli.py --no-cov`. One test runs the real
+[gitleaks](https://github.com/gitleaks/gitleaks), and is skipped where that isn't installed.
 
 CI (`.github/workflows/ci.yml`) runs the same checks on Linux and macOS, runs kitroll from its built wheel, and scans the
 whole history for secrets. It runs on every pull request into any branch, and on every push to `main` and to
@@ -55,6 +56,7 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 | `tests/` | its tests (pytest); `check_skills.py` checks the skills for coding agents |
 | `README.md` | what kitroll is; PyPI shows it too |
 | `docs/cli.md` | the command-line interface |
+| `docs/settings-repo.md` | the files in a user's settings repo |
 | `docs/design.md` | the design |
 | `pyproject.toml`, `uv.lock` | the project, its tools, and their pinned versions |
 | `.python-version` | the Python version uv uses (patch releases are taken as they come) |

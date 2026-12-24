@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from kitroll import home as home_folder
+from kitroll import toml_file
 from kitroll.errors import SettingsError
 from kitroll.home import Home
 
@@ -22,6 +23,9 @@ PREFIX = "KITROLL_"
 # These aren't settings: they say where the settings are, and whether to show the log as it happens
 CONFIG = f"{PREFIX}CONFIG"
 DEBUG = f"{PREFIX}DEBUG"
+
+# How a settings file starts that kitroll makes
+NEW_TEXT = "# kitroll's settings on this Mac. They are never synced: kitroll config shows them.\n"
 
 
 class Source(StrEnum):
@@ -63,7 +67,7 @@ def load(home: Home, environ: Mapping[str, str], config: Path | None = None) -> 
     known = _flatten(tomllib.loads(resources.files("kitroll").joinpath("defaults.toml").read_text(encoding="utf-8")))
     named = config or (Path(environ[CONFIG]) if environ.get(CONFIG) else None)
     path = (named or home.config).absolute()
-    table = _read(path)
+    table = toml_file.read(path)
     if table is None and named is not None:
         raise SettingsError([f"{path} doesn't exist"])
     in_file = _flatten(table or {}, stop_at=known)
@@ -88,8 +92,9 @@ def load(home: Home, environ: Mapping[str, str], config: Path | None = None) -> 
 
     url = found["repo.url"]
     if isinstance(url.value, str) and has_credentials(url.value):
-        where = env_name(url.key) if url.source is Source.ENVIRONMENT else f"{path}: {url.key}"
-        problems.append(f"{where} has a user name, password or token in it: take it out, and let git sign in itself")
+        problems.append(
+            f"{_where(url, path)} has a user name, password or token in it: take it out, and let git sign in itself"
+        )
     if problems:
         raise SettingsError(problems)
     return Settings(
@@ -100,6 +105,30 @@ def load(home: Home, environ: Mapping[str, str], config: Path | None = None) -> 
     )
 
 
+def with_values(settings: Settings, values: Mapping[str, str]) -> str | None:
+    """The text of the settings file with these values in it, for init and join. None if it has them already."""
+    found = {setting.key: setting for setting in settings.all}
+    if problems := [
+        f"{_where(found[key], settings.file)} is set, to something else than this command says. Take one of them out"
+        for key, value in values.items()
+        if found[key].value not in (None, value)
+    ]:
+        raise SettingsError(problems)
+    missing = [key for key, value in values.items() if (found[key].value, found[key].source) != (value, Source.FILE)]
+    if not missing:
+        return None
+    text = settings.file.read_text(encoding="utf-8") if settings.file else NEW_TEXT
+    for key in missing:
+        table, _, name = key.partition(".")
+        text = toml_file.with_table(text, table, {name: values[key]})  # each table has one setting
+    return text
+
+
+def _where(setting: Setting, file: Path | None) -> str:
+    """The place that a setting's value came from."""
+    return env_name(setting.key) if setting.source is Source.ENVIRONMENT else f"{file}: {setting.key}"
+
+
 def has_credentials(url: str) -> bool:
     """Whether the URL carries a secret, or could: an HTTPS user name can be a token. An SSH one can't."""
     scheme, separator, rest = url.partition("://")
@@ -107,20 +136,6 @@ def has_credentials(url: str) -> bool:
         return False
     user, at, _ = re.split(r"[/?#]", rest, maxsplit=1)[0].rpartition("@")
     return bool(at) and (":" in user or scheme.lower() != "ssh")
-
-
-def _read(path: Path) -> dict[str, Any] | None:
-    """The settings file's contents, or None if there is no such file."""
-    try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except OSError as e:
-        raise SettingsError([f"can't read {path}: {e.strerror or e}"]) from e
-    except UnicodeDecodeError as e:
-        raise SettingsError([f"{path} isn't UTF-8 text: save it as UTF-8"]) from e
-    except tomllib.TOMLDecodeError as e:
-        raise SettingsError([f"{path} isn't valid TOML: {e}"]) from e
 
 
 def _flatten(table: Mapping[str, Any], stop_at: Collection[str] = (), parent: str = "") -> dict[str, Any]:

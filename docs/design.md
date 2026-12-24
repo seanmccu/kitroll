@@ -35,3 +35,85 @@ things and never has what is in them. [cli.md](cli.md#the-log) lists what is lef
 The settings say which repo and which Mac's folder kitroll works on. With a typo in one, kitroll would go on as if it
 wasn't set, so it stops instead and names it. The settings file is one Mac's own, so no other version of kitroll on
 another Mac writes to it.
+
+## Every Mac is separate
+
+Each Mac has a folder of its own in the settings repo, with its complete setup. `save` and `apply` use only that one, so
+no Mac can change or undo another, and there is no order between them. What is in a folder is in
+[settings-repo.md](settings-repo.md).
+
+A setup that Macs share, with each one's differences on top, was weighed and not chosen: every change would raise the
+question whether it is for all Macs or for one, and a wrong answer spreads a change nobody wanted, or hides one.
+
+## A Mac is set up once all of it worked
+
+`init` works in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a Mac that
+has `~/.kitroll/repo` is set up, and there is nothing in between to repair: an `init` that failed is run again.
+
+## The repo has to be private
+
+kitroll asks the server the way a stranger's git would, without signing in, before the clone and before every push. Only
+an answer that says to sign in first counts as private. If it can't tell, it stops: a push can't be taken back.
+
+It doesn't use GitHub's API or `gh`, so the repo can be anywhere that has an HTTPS address.
+
+## Every save is scanned for secrets
+
+[gitleaks](https://github.com/gitleaks/gitleaks) looks at what is about to be committed. Once a secret is in a commit,
+it stays in the history. kitroll saves nothing without gitleaks, and doesn't count a scan that failed as a clean one.
+
+gitleaks asks git what changed, and some git settings hide that from it: with colors in every output it finds
+nothing, and it skips what git calls binary. So git and gitleaks run without the user's own git settings in the clone,
+but for what reaches the network.
+
+It can only scan what git has already stored. So after a save that found a secret, git keeps a copy of the file in the
+clone on this Mac, in no commit, until it cleans up by itself. A push never sends it.
+
+## Which side wins
+
+The command says it: a save makes the folder match the Mac, and an apply makes the Mac match the folder.
+
+| An item is | A save | An apply |
+|---|---|---|
+| only on this Mac | adds it | leaves it |
+| different | records this Mac's value | sets the folder's value |
+| only in the folder | takes it out of the folder | installs or sets it |
+| waiting for an apply | leaves it | installs or sets it |
+| under `skip` | takes it out of the folder, if it is there | leaves it |
+
+There is no comparison of three versions, and nothing to merge. What a save or an apply replaces is in git's history,
+or in a backup.
+
+### What waits
+
+An item waits if the folder has something this Mac never got: a new Mac before its first apply, or an app that couldn't
+be installed because nobody was signed in to the App Store. Without the waiting list, `waiting.json` in kitroll's home
+folder, such an item looks like one that was removed from the Mac, and the next save would take it out of the folder.
+
+- **An apply puts everything it is about to do on the list before it starts,** and takes off what is done. So one that
+  is stopped halfway leaves the rest on it.
+- **Without a list, everything in the folder that differs waits.** A new Mac that takes over the folder of an old one
+  has none yet, so its first save can't empty that folder.
+- **An item leaves the list once the Mac has it,** however it got there.
+
+## What a part does
+
+Apps, settings and config files are parts. Each does the same four things (`parts.py`), and the core (`compare.py`) does
+the rest, without knowing any part by name:
+
+1. **Read this Mac's items,** as a name and a value.
+2. **Get items on this Mac.**
+3. **Store items in a Mac's folder, and load them.**
+4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
+   the Mac has it.
+
+It also names its own gaps: what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under
+`skip` is left out on purpose, so it isn't one.
+
+- **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
+  at once, so an interface for one item at a time would only fit config files and settings.
+- **When one item fails, the others go on.** It stays waiting, with the reason. If a part stops with an error, what it
+  didn't get to counts as failed, and the next part goes on.
+- **A part that can't read this Mac is left alone** by a save and by an apply. Half of its items would look like the
+  others were removed.
+- **A name is logged and a value isn't,** so a part never puts one in the other.
