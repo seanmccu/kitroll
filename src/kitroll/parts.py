@@ -1,0 +1,62 @@
+"""What a part of a Mac's setup is to the core: its items, and what it does with them. Apps, settings and config files
+are parts. A part knows its own items and nothing of the others, and the core (compare.py) knows no part by name."""
+
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Protocol
+
+from kitroll.errors import KitrollError
+
+
+@dataclass(frozen=True)
+class Item:
+    """One thing that a Mac has, or that its folder in the settings repo has."""
+
+    # As status shows it and skip takes it, such as "cask docker-desktop". Its first word says what it is. It is logged,
+    # so it never has a value in it
+    name: str
+    # Two items are the same if this is equal. What it is, is up to the part. In no repr, so that it can't get in a log
+    value: object = field(default=None, repr=False)
+    shown: str = field(default="", repr=False)  # the value on the screen, for one that fits on a line
+    group: str = ""  # the name of several items together, such as all settings of an app. skip takes it too
+    step: str = ""  # what a person has to do to get this on a Mac, for what kitroll can't do
+
+
+@dataclass(frozen=True)
+class Result:
+    """What came of one item in an apply. Without a problem, this Mac has it now."""
+
+    name: str
+    problem: KitrollError | None = None
+
+
+class Part(Protocol):
+    @property
+    def noun(self) -> str:
+        """What one item is called where they are counted, such as "app". More of them get an s."""
+        ...
+
+    def read(self) -> Sequence[Item]:
+        """This Mac's items. If they can't be read, raise a KitrollError: an item that is left out looks like one that
+        is gone, and a save takes it out of the folder."""
+        ...
+
+    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+        """Get these items on this Mac, and say what came of each as soon as it's known. They come from load, all in one
+        call, since some programs do them all at once. One that fails doesn't stop the others. Items with a step aren't
+        among them."""
+        ...
+
+    def load(self, folder: Path) -> Sequence[Item]:
+        """The items in a Mac's folder. None if the folder has nothing of this part."""
+        ...
+
+    def store(self, folder: Path, items: Sequence[Item]) -> None:
+        """Make these the only items of this part in a Mac's folder. They come from read and load. What other parts
+        have in the same file stays."""
+        ...
+
+    def gaps(self) -> Sequence[str]:
+        """What the part sees on this Mac and doesn't save, with what to do about it: a line for each."""
+        ...

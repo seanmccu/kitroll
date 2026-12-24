@@ -44,6 +44,8 @@ real setting, and never install, update or remove an app.
   file's text. Pass an argument with a value in it as `Hidden(...)`, a value in a report as its `value`, and one in an
   error as `unlogged`. A module logs through `logging.getLogger(__name__)`, and only `cli.py` starts the log.
 - A new setting goes in `defaults.toml`, `settings.py` and `docs/cli.md`.
+- **A part of a Mac's setup,** such as apps or config files, is a module of its own that does what `Part` in `parts.py`
+  says. The core (`compare.py`) knows no part by name, so a new one doesn't change it. `docs/design.md` says why.
 - Standard library first. A new dependency goes through `uv add` (or `uv add --dev`), which pins it in `uv.lock`;
   say why it's needed in the pull request.
 
