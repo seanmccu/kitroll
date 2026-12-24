@@ -8,6 +8,10 @@ from typing import Protocol
 
 from kitroll.errors import KitrollError
 
+# The step for a setting in the folder that a part doesn't know. The folder can come from a Mac with a newer kitroll, or
+# from before the setting was taken out
+NOT_KNOWN = "update kitroll, since this version doesn't know the setting"
+
 
 @dataclass(frozen=True)
 class Item:

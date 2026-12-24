@@ -1,8 +1,8 @@
-"""kitroll save puts the settings that need an administrator in the checklist, and kitroll apply leaves them to a person
-where this Mac differs, without setting them.
+"""kitroll save puts the settings that need an administrator in the checklist, but for those that macOS set by itself.
+kitroll apply leaves them to a person where this Mac differs, without setting them.
 
-This is also that person, with sudo. Remote Login and FileVault are only read, and compared with what else says whether
-they are on. What it changes, it puts back."""
+This is also that person, with sudo. Remote Login is only read, and compared with whether this Mac answers. What it
+changes, it puts back."""
 
 import json
 import re
@@ -15,13 +15,14 @@ from machines import MAC, Results, World
 
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 SCREEN_SHARING = "com.apple.screensharing"
+# What the image of CI's VM sets on purpose: nothing of it ever sleeps
+IMAGE = {"power_ac_disksleep", "power_ac_displaysleep", "power_ac_sleep"}
 
 
 @dataclass(frozen=True)
 class Settings:
     """What this changes on the Mac."""
 
-    name: str
     display_minutes: int
     firewall: bool
     screen_sharing: bool
@@ -29,20 +30,23 @@ class Settings:
     @property
     def saved(self) -> dict[str, object]:
         return {
-            "computer_name": self.name,
             "firewall": self.firewall,
             "power_ac_displaysleep": self.display_minutes,
             "screen_sharing": self.screen_sharing,
         }
 
 
-WANTED = Settings("Kitroll Made Up Mac", 7, firewall=True, screen_sharing=True)
-OTHER = Settings("Another Kitroll Made Up Mac", 9, firewall=False, screen_sharing=False)
+WANTED = Settings(137, firewall=True, screen_sharing=True)
+OTHER = Settings(149, firewall=False, screen_sharing=False)
+DEFAULT = Settings(10, firewall=False, screen_sharing=False)
 
 
 def run(world: World, results: Results) -> None:
     before = look()
-    world.values |= {WANTED.name, OTHER.name}
+    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    by_itself = checklist(world).keys() - IMAGE
+    # If this fails after an update, macOS has another default: it goes in the table in system_settings.py
+    results.check("a save has nothing that macOS set by itself", not by_itself, str(sorted(by_itself)))
     try:
         check(world, results)
     finally:
@@ -51,11 +55,10 @@ def run(world: World, results: Results) -> None:
 
 def check(world: World, results: Results) -> None:
     set_all(WANTED)
-    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    world.kitroll("save", "--yes")
     saved = checklist(world)
     results.check("a save puts them in the checklist", WANTED.saved.items() <= saved.items(), str(saved))
-    results.check("Remote Login is what this Mac answers", saved.get("remote_login") == answers(22), str(saved))
-    results.check("FileVault is what the disk says", saved.get("filevault") == encrypted(), str(saved))
+    results.check("Remote Login is what this Mac answers", saved.get("remote_login", False) == answers(22), str(saved))
 
     set_all(OTHER)
     names = {f"system {name}" for name in WANTED.saved}
@@ -67,7 +70,8 @@ def check(world: World, results: Results) -> None:
     waits = {item["name"] for item in status["waiting"] if item["why"]}
     results.check("they wait for a person, each with a step", waits == names, str(status))
     shown = json.dumps(status)
-    results.check("status --json has no value", WANTED.name not in shown and OTHER.name not in shown, shown)
+    values = {str(WANTED.display_minutes), str(OTHER.display_minutes)}
+    results.check("status --json has no value", not any(value in shown for value in values), shown)
     world.kitroll("save", "--yes")
     results.check("a save leaves them in the checklist", checklist(world) == saved)
 
@@ -86,6 +90,11 @@ def check(world: World, results: Results) -> None:
         "a firewall that blocks everything is another setting", changed == {"system firewall_block_all"}, str(changed)
     )
 
+    set_all(DEFAULT)
+    world.kitroll("save", "--yes")
+    left = checklist(world).keys() & WANTED.saved.keys()
+    results.check("what is back at its default leaves the checklist", not left, str(sorted(left)))
+
 
 def checklist(world: World) -> dict[str, object]:
     found: dict[str, object] = tomllib.loads(world.saved("checklist.toml")).get("system", {})
@@ -96,7 +105,6 @@ def look() -> Settings:
     minutes = re.search(r"^AC Power:\n(?: .*\n)*? displaysleep +(\d+)$", said("pmset", "-g", "custom"), re.MULTILINE)
     assert minutes, "pmset doesn't say when the display turns off"
     return Settings(
-        said("scutil", "--get", "ComputerName").removesuffix("\n"),
         int(minutes[1]),
         firewall="State = 0" not in said(FIREWALL, "--getglobalstate"),
         screen_sharing=f'"{SCREEN_SHARING}" => enabled' in said("launchctl", "print-disabled", "system"),
@@ -104,7 +112,6 @@ def look() -> Settings:
 
 
 def set_all(settings: Settings) -> None:
-    sudo("scutil", "--set", "ComputerName", settings.name)
     sudo("pmset", "-c", "displaysleep", str(settings.display_minutes))
     sudo(FIREWALL, "--setglobalstate", "on" if settings.firewall else "off")
     # What System Settings writes down too. This doesn't start or stop the service
@@ -117,10 +124,6 @@ def answers(port: int) -> bool:
     except OSError:
         return False
     return True
-
-
-def encrypted() -> bool:
-    return re.search(r"^ *FileVault: +Yes", said("diskutil", "info", "/"), re.MULTILINE) is not None
 
 
 def said(*command: str) -> str:

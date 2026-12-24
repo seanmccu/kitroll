@@ -178,15 +178,21 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
 
 ## What needs an administrator is left to a person
 
-Power, Remote Login, Screen Sharing, the firewall, FileVault and the Mac's name can be read without a password, but not
-set. They are saved, and where a Mac differs, each is a step for a person. They matter most on a Mac without a screen,
-which nobody can reach if sharing is off or it sleeps.
-[settings-repo.md](settings-repo.md#settings-that-need-an-administrator) lists them.
+Power, Remote Login, Screen Sharing and the firewall can be read without a password, but not set. They are saved by the
+same rules as the [settings on the list](#macos-settings-come-from-a-list), and where a Mac differs, each is a step for a
+person. They matter most on a Mac without a screen, which nobody can reach if sharing is off or it sleeps.
+[settings-repo.md](settings-repo.md#settings-that-need-an-administrator) lists them, with their defaults.
 
 - **kitroll doesn't set them,** also not with `sudo`. They are few and set once, and a wrong one can lock you out of a
   Mac that you can't sit at.
 - **Output that looks different from what kitroll knows is an error.** These programs print text for people, which a new
-  macOS can change. A setting that was taken for off would be saved as off.
+  macOS can change. A setting that was taken for off would be taken out of the folder.
+- **FileVault and the Mac's name aren't saved.** macOS can turn FileVault on by itself during setup, and it makes up a
+  name. Nothing shows who set either, and telling a chosen name from a made-up one would be a guess.
+- **The defaults for power are a table in the code,** from Apple's published source. macOS gives them only through a
+  private function, and its own file has every power setting once one of them was changed.
+- **A default that somebody writes in the folder is left out.** A Mac at its default has no such item, so the step would
+  never go away.
 - **Only the power settings that System Settings has too are saved.** The defaults of the others depend on the model, so
   on another Mac each would be a step that nobody should do.
 - **A service that launchd doesn't list is off.** It lists Remote Login and Screen Sharing only once somebody has turned

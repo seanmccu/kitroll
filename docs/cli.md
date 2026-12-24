@@ -227,8 +227,8 @@ Apply this to this Mac? [y/N] y
 
   ```
   ==> Left to you
-      system computer_name: set the Mac's name in System Settings > General > About: Desk
       system power_ac_sleep: run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never): 0
+      system remote_login: set Remote Login in System Settings > General > Sharing: on
   ```
 - **It changes nothing in the settings repo.**
 

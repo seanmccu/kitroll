@@ -52,22 +52,18 @@ def nothing_left(mac: Machine) -> bool:
 def test_init_saves_the_first_mac(github: GitHub, desktop: Machine, capsys: Capture) -> None:
     assert desktop.run("init", URL, "--name", "desktop", "--yes") == 0
     files = github.files("desktop")
-    assert files.pop("checklist.toml").startswith('[system]\ncomputer_name = "Someone’s Mac Pro (2)"\n')
-    assert files == {"kitroll.toml": machine_file.NEW_TEXT}
-    assert github.commits() == ["desktop: a new Mac, 8 system settings"]
+    assert files == {
+        "checklist.toml": "[system]\npower_ac_sleep = 0\nremote_login = true\n",
+        "kitroll.toml": machine_file.NEW_TEXT,
+    }
+    assert github.commits() == ["desktop: a new Mac, 2 system settings"]
     out, err = capsys.readouterr()
     assert out == (
         "==> To save\n"
         "    kitroll.toml: new\n"
-        "    system computer_name: new: Someone’s Mac Pro (2)\n"
-        "    system filevault: new: on\n"
-        "    system firewall: new: off\n"
-        "    system firewall_block_all: new: off\n"
-        "    system power_ac_displaysleep: new: 10\n"
         "    system power_ac_sleep: new: 0\n"
         "    system remote_login: new: on\n"
-        "    system screen_sharing: new: off\n"
-        "==> Saved desktop: a new Mac, 8 system settings\n"
+        "==> Saved desktop: a new Mac, 2 system settings\n"
         f"    to keep config files too, list them in {desktop.folder / 'kitroll.toml'}, and run kitroll save\n"
     )
     assert err == ""
@@ -645,36 +641,42 @@ def test_a_whole_domain_or_one_setting_can_be_left_out(github: GitHub, saved: Ma
 def test_a_setting_that_needs_an_administrator_is_left_to_a_person_and_its_value_is_only_on_the_screen(
     github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
+    minutes = "1357924"  # so long that nothing else in a log is the same
+    saved.system.set(system.POWER, f"AC Power:\n sleep {minutes}\n")
+    assert saved.run("save", "--yes") == 0
     new = take_over(github, "new")
-    new.system.set(system.NAME, "Another Mac\n")
+    new.system.set(system.POWER, "AC Power:\n sleep 1\n")
     new.system.set(system.SERVICES, system.services())
-    name = "    system computer_name: set the Mac's name in System Settings > General > About: "
-    login = "    system remote_login: set Remote Login in System Settings > General > Sharing: "
+    steps = {
+        "system power_ac_sleep": "run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never)",
+        "system remote_login": "set Remote Login in System Settings > General > Sharing",
+    }
+    sleep, login = (f"    {name}: {step}: " for name, step in steps.items())
+    capsys.readouterr()
     assert new.run("apply", "--yes") == 0
-    assert f"==> Left to you\n{name}Someone’s Mac Pro (2)\n{login}on\n" in capsys.readouterr().out
+    assert f"==> Left to you\n{sleep}{minutes}\n{login}on\n" in capsys.readouterr().out
     for command in ("status", "save"):
         assert new.run(command) == 0
-        assert f"==> Waiting for an apply\n{name}Someone’s Mac Pro (2)\n{login}on\n" in capsys.readouterr().out
+        assert f"==> Waiting for an apply\n{sleep}{minutes}\n{login}on\n" in capsys.readouterr().out
     assert new.run("status", "--json") == 0
     printed = capsys.readouterr().out
-    assert json.loads(printed)["waiting"] == [
-        {"name": line.split(": ")[0].strip(), "why": line.split(": ")[1]} for line in (name, login)
-    ]
+    assert json.loads(printed)["waiting"] == [{"name": name, "why": step} for name, step in steps.items()]
     # Once somebody has done it, nothing waits, and nothing is left to save
-    new.system.set(system.NAME, "Someone’s Mac Pro (2)\n")
+    new.system.set(system.POWER, f"AC Power:\n sleep {minutes}\n")
     new.system.set(system.SERVICES, system.services('"com.openssh.sshd" => enabled'))
     assert new.run("save") == 0
     assert capsys.readouterr().out == "==> Nothing to save\n" and waiting.read(new.home.waiting) == {}
-    # Changed on purpose, it is saved
-    new.system.set(system.NAME, "Another Mac\n")
+    # Changed on purpose, it is saved, and back at its default, it goes
+    new.system.set(system.POWER, "AC Power:\n sleep 2468013\n")
+    new.system.set(system.SERVICES, system.services('"com.openssh.sshd" => disabled'))
     assert new.run("save", "--yes") == 0
     assert capsys.readouterr().out == (
-        "==> To save\n    system computer_name: Someone’s Mac Pro (2) -> Another Mac\n"
-        "==> Saved desktop: 1 system setting\n"
+        f"==> To save\n    system power_ac_sleep: {minutes} -> 2468013\n    system remote_login: gone\n"
+        "==> Saved desktop: 2 system settings\n"
     )
     hidden = new.log() + saved.log() + printed + github.git("log", "--format=%B", "main")
-    assert f"{name}***\n" in hidden and f"{login}***\n" in hidden
-    assert not any(value in hidden for value in ("Someone", "Another Mac", f"{login}on"))
+    assert f"{sleep}***\n" in hidden and f"{login}***\n" in hidden
+    assert not any(value in hidden for value in (minutes, "2468013", f"{login}on"))
 
 
 # status

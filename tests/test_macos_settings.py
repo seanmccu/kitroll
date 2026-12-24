@@ -13,8 +13,8 @@ from defaults import Defaults
 from kitroll import preferences
 from kitroll.compare import compare, gaps, still_waiting, store
 from kitroll.errors import KitrollError
-from kitroll.macos_settings import NOT_KNOWN, MacosSettings, known
-from kitroll.parts import Item, Result
+from kitroll.macos_settings import MacosSettings, known
+from kitroll.parts import NOT_KNOWN, Item, Result
 from kitroll.runner import Completed
 
 DOCK, GLOBAL, SAVER = "com.apple.dock", "NSGlobalDomain", "com.apple.screensaver"

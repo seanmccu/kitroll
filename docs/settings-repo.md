@@ -154,8 +154,6 @@ is saved, and has every setting.
 "com.example.viewer" = "Viewer"
 
 [system]
-computer_name = "Desk"
-filevault = true
 power_ac_sleep = 0
 remote_login = true
 ```
@@ -166,28 +164,42 @@ remote_login = true
 needs no password, and never sets them. Where a Mac differs, `kitroll apply` lists each with what you have to do. In
 `skip`, its name has `system` in front, such as `system remote_login`.
 
+Only what somebody chose is saved, [as for the other macOS settings](macos-settings.md#what-is-saved): a setting that is
+at its default isn't in the file. The default of those that are on or off is off.
+
 | Name | What it is | Where to set it |
 |---|---|---|
-| `computer_name` | the Mac's name | General > About |
-| `filevault` | whether FileVault encrypts the disk | Privacy & Security |
 | `firewall` | whether the firewall is on | Network > Firewall |
 | `firewall_block_all` | whether it blocks all incoming connections | Network > Firewall > Options |
 | `remote_login` | whether the Mac can be reached with SSH | General > Sharing |
 | `screen_sharing` | whether its screen can be shared | General > Sharing |
 | `power_<source>_<setting>` | a power setting, for each source of power that the Mac knows: `ac` is the power adapter, `battery` the battery, and `ups` a UPS | `sudo pmset` with `-c`, `-b` or `-u`, the setting and the value |
 
+**FileVault and the Mac's name aren't saved.** macOS can turn FileVault on by itself while a Mac is set up, and it makes
+a name from yours and the model. Nothing shows whether you chose either, so set them by hand on a new Mac. With FileVault
+on, a Mac waits for a password after a power failure. Without a screen, enter it with SSH, which needs Remote Login and
+macOS 26 or newer: `man apple_ssh_and_filevault` explains it.
+
 The power settings have the names and values of `pmset`: `man pmset` explains them. Most of them are also in System
 Settings, under Energy or Battery and under Lock Screen, but not always with the same choices.
 
-| Power setting | What it is |
-|---|---|
-| `sleep`, `displaysleep`, `disksleep` | the minutes until the Mac, the display and hard disks sleep. 0 is never |
-| `womp` | wake for network access. 1 is on, as for the ones below but `powermode` |
-| `powernap` | Power Nap |
-| `autorestart`, `autorestartatconnect` | start up after a power failure, and when power is connected |
-| `lowpowermode`, `highpowermode`, `powermode` | the energy mode. A Mac has only those that its model knows. For `powermode`, 0 is automatic, 1 low power and 2 high power |
-| `lessbright` | dim the display a little |
+| Power setting | What it is | Default for `ac` | For `battery` | For `ups` |
+|---|---|---|---|---|
+| `autorestart` | start up after a power failure: 1 is on | `0` | `0` | `0` |
+| `autorestartatconnect` | start up when power is connected: 1 is on | `0` | `0` | `0` |
+| `disksleep` | minutes until hard disks sleep: 0 is never | `10` | `10` | `10` |
+| `displaysleep` | minutes until the display turns off: 0 is never | `10` | `2` | `2` |
+| `lessbright` | dim the display a little: 1 is on | `0` | `1` | `1` |
+| `lowpowermode` | Low Power Mode: 1 is on | `0` | `0` | `0` |
+| `powermode` | energy mode: 0 is automatic, 1 low power, 2 high power | `0` | `0` | `0` |
+| `powernap` | Power Nap: 1 is on | `1` | `1` or `0` | `0` or `1` |
+| `sleep` | minutes until the Mac sleeps: 0 is never | `1` or `10` or `2147483647` | `1` or `10` or `2147483647` | `1` or `10` or `2147483647` |
+| `womp` | wake for network access: 1 is on | `1` | `0` | `0` |
 
+- **Where there is more than one default,** none of them is saved. `sleep` is `1` with Apple silicon, `10` with Intel
+  and the long number in a virtual Mac. `powernap` on a battery is `0` with Intel, and for a UPS macOS can take what it
+  has for a battery.
+- **A Mac has only the energy mode that its model knows:** `lowpowermode`, or `powermode` in its place.
 - **`pmset` has more,** such as `hibernatemode` and `standby`. They aren't saved: System Settings doesn't show them, and
   what is right depends on the model of the Mac.
 - **A setting that a Mac can't have,** such as one for the battery on a desktop, waits until you add it to `skip`.
