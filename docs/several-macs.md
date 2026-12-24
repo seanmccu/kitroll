@@ -89,7 +89,7 @@ A change that you want on both, you make on one and take over on the other.
 ## Take something over later
 
 The desktop has a new app and a changed `.zprofile`, and you want both on the laptop. Save the desktop first, since the
-laptop only sees what is in the repo. Then, on the laptop:
+laptop only sees what is in the repo. Then use [`kitroll compare`](cli.md#compare) on the laptop:
 
 ```
 $ kitroll compare desktop
@@ -100,18 +100,27 @@ $ kitroll compare desktop
     2  cask docker-desktop: new
     3  cask editor: new
 ==> 1 setting
-    4  setting com.apple.dock tilesize: 52.0 -> 45.0
+    4  setting com.apple.dock tilesize: 36.0 -> 45.0
 ==> 2 system settings
     5  system power_ac_sleep: new: 0
     6  system remote_login: new: on
-Which of these do you want on this Mac? [numbers such as 3 5-8, or Return for none] 1 3
+==> On this Mac, and not on desktop
+    cask slides
+Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 1 3
+==> Saved laptop: taken from desktop, 1 config file, 1 app
+==> What this replaces is in /Users/you/.kitroll/backup/20260102-090000
+==> Applying
+    ok file .zprofile
+    ok cask editor
 ```
 
-- **What you take goes to the laptop's folder and is applied,** in one step. The desktop's folder is never changed.
-- **It only adds and changes.** What only the laptop has stays.
-- **A config file has to be under `files`** in the laptop's `kitroll.toml` first. If it isn't, kitroll says which line
-  to add.
-- **What differs on purpose is listed every time,** such as the size of the Dock and Remote Login here. Leave it.
+- **What you take is saved in the laptop's folder and applied,** without a second question. The desktop's folder is
+  never changed.
+- **It only adds and changes.** What only the laptop has stays, such as `cask slides`.
+- **What differs on purpose is listed every time,** such as the size of the Dock here. Leave it. What the laptop should
+  never have can go under `skip` in its `kitroll.toml`, and then it isn't listed.
+- **A config file has to be under `files`** in the laptop's `kitroll.toml` first. One that isn't has no number, and
+  kitroll says which line to add.
 - **`kitroll compare` without a name** lists the Macs in the repo, each with when it was last saved.
 
 ## When a Mac is wiped or replaced

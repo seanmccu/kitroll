@@ -234,7 +234,8 @@ A fingerprint is the file's path from the top of the repo, the name of gitleaks'
 to another line, gitleaks can report it again. Then change the number.
 
 **A line counts for one Mac's folder only,** since the path has the Mac's name in it. If another Mac has the same text,
-or starts as a [copy](cli.md#as-a-copy-of-another-mac) of this one, add a line for its folder too:
+or gets it as a [copy](cli.md#as-a-copy-of-another-mac) of this one or with [`compare`](cli.md#compare), add a line for
+its folder too:
 
 ```
 machines/laptop/files/.zprofile:generic-api-key:12
