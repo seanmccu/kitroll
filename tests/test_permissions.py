@@ -10,27 +10,28 @@ import pytest
 from bundles import install
 from privacy import COLUMNS, LIMITED, REFUSED, UNKNOWN, Privacy, extension, listing
 
-from kitroll import permissions, preferences, waiting
+from kitroll import permissions, waiting
 from kitroll.compare import apply, compare, gaps, protected, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.parts import Result
-from kitroll.permissions import PERMISSIONS, Permissions
+from kitroll.permissions import PANES, Permissions
 
 VIEWER, EDITOR, TUNNEL = "com.example.viewer", "com.example.editor", "com.example.tunnel.network"
 ACCESSIBILITY, FILES, INPUT, SCREEN = (
-    PERMISSIONS[name].service for name in ("accessibility", "full_disk_access", "input_monitoring", "screen_recording")
+    PANES[name].known_as for name in ("accessibility", "full_disk_access", "input_monitoring", "screen_recording")
 )
 SAVED = """\
 [accessibility]
 "com.example.editor" = "Editor"
 "com.example.viewer" = "Viewer"
 
-[extension]
-"com.example.tunnel.network" = "Tunnel Extension"
-
 [full_disk_access]
 "com.example.viewer" = "Viewer"
+
+[network_extension]
+"com.example.tunnel.network" = "Tunnel Extension"
 """
+TUNNELS = f"extension network_extension {TUNNEL}"
 
 
 @pytest.fixture
@@ -93,7 +94,7 @@ def test_what_was_refused_is_never_saved(mac: Privacy, folder: Path) -> None:
     mac.allow(SCREEN, EDITOR, REFUSED)
     mac.allow(ACCESSIBILITY, EDITOR, REFUSED)
     assert names(mac) == [
-        f"extension {TUNNEL}",
+        TUNNELS,
         f"permission accessibility {VIEWER}",
         f"permission full_disk_access {VIEWER}",
     ]
@@ -132,8 +133,8 @@ def test_an_app_that_is_gone_is_never_saved_or_listed(
         f"permission full_disk_access {VIEWER}",
     ]
     assert part.gaps() == {}
-    assert f"permission accessibility {EDITOR} isn't saved: no app here has it, or it is Apple's" in logged()
-    assert f"extension {TUNNEL} isn't saved: no app here has it" in logged()
+    assert f"permission accessibility {EDITOR} isn't saved: the app isn't here" in logged()
+    assert f"{TUNNELS} isn't saved: no app here has it" in logged()
     assert "Editor" not in (text := save(mac, folder)) and "Tunnel" not in text
 
 
@@ -149,21 +150,25 @@ def test_only_four_permissions_are_read(mac: Privacy) -> None:
     }
 
 
-def test_a_program_without_an_app_is_a_gap_while_it_is_there(mac: Privacy, tmp_path: Path) -> None:
+def test_programs_and_apples_own_apps_are_left_out(
+    mac: Privacy, tmp_path: Path, applications: Path, logged: Callable[[], str]
+) -> None:
+    """Such as the helper of SSH, which has Full Disk Access if that is on for Remote Login."""
     before = names(mac)
-    tool, refused, gone = tmp_path / "bin/tool", tmp_path / "bin/refused", tmp_path / "bin/gone"
-    tool.parent.mkdir()
-    tool.touch()
-    refused.touch()
-    mac.allow(ACCESSIBILITY, str(tool), client_type=1)
-    mac.allow(ACCESSIBILITY, str(refused), REFUSED, client_type=1)
-    mac.allow(ACCESSIBILITY, str(gone), client_type=1)
+    install(applications, "Maps", "com.apple.example")
+    mac.allow(SCREEN, "com.apple.example")
+    mac.allow(FILES, "/usr/libexec/example", client_type=1)
+    mac.allow(FILES, f"{tmp_path}/bin/tool", client_type=1)
+    mac.allow(INPUT, "/usr/libexec/refused", REFUSED, client_type=1)
     part = Permissions(mac)
     assert sorted(item.name for item in part.read()) == before
-    assert preferences.HOME == tmp_path
-    (name, advice), *others = part.gaps().items()
-    assert name == "permission accessibility ~/bin/tool" and not others
-    assert advice.endswith("add a step of your own to steps in kitroll.toml")
+    assert part.gaps() == {}
+    lines = logged()
+    assert "permission screen_recording com.apple.example isn't saved: the app is Apple's" in lines
+    program = "isn't saved: it is for a program and not an app"
+    assert f"permission full_disk_access /usr/libexec/example {program}" in lines
+    assert f"permission full_disk_access ~/bin/tool {program}" in lines
+    assert "refused" not in lines
 
 
 def test_without_full_disk_access_permissions_wait_and_extensions_still_count(mac: Privacy, folder: Path) -> None:
@@ -183,7 +188,7 @@ def test_without_full_disk_access_permissions_wait_and_extensions_still_count(ma
     assert gaps(comparisons, []) == {"permission": reason}
     store(comparisons, folder)
     assert (folder / "checklist.toml").read_text() == SAVED.replace(
-        '[extension]\n"com.example.tunnel.network" = "Tunnel Extension"\n\n', ""
+        '\n[network_extension]\n"com.example.tunnel.network" = "Tunnel Extension"\n', ""
     )
     mac.record.chmod(0o600)
     assert part.read() and part.protected([]) == [] and part.gaps() == {}
@@ -196,7 +201,7 @@ def test_skip_takes_all_permissions_at_once(mac: Privacy, folder: Path) -> None:
     comparisons = compare([Permissions(mac)], folder, ["permission"], {})
     assert protected(comparisons, ()) == [] and gaps(comparisons, ["permission"]) == {}
     store(comparisons, folder)
-    assert (folder / "checklist.toml").read_text() == f'[extension]\n"{TUNNEL}" = "Tunnel Extension"\n'
+    assert (folder / "checklist.toml").read_text() == f'[network_extension]\n"{TUNNEL}" = "Tunnel Extension"\n'
 
 
 def test_the_record_is_opened_only_if_it_can_be_read_and_never_to_change_it(
@@ -249,8 +254,8 @@ def test_a_record_that_is_no_database_is_an_error_too(mac: Privacy) -> None:
 
 def test_an_extension_counts_once_and_only_while_it_is_on(mac: Privacy) -> None:
     old = extension(TUNNEL, "Tunnel Extension", "terminated waiting to uninstall on reboot", "1.1/2")
-    mac.printed = listing(network_extension=[old, extension(TUNNEL, "Tunnel Extension")], cmio=[])
-    assert [name for name in names(mac) if name.startswith("extension")] == [f"extension {TUNNEL}"]
+    mac.printed = listing(network_extension=[old, extension(TUNNEL, "Tunnel Extension")])
+    assert [name for name in names(mac) if name.startswith("extension")] == [TUNNELS]
     mac.printed = listing(network_extension=[old])
     assert [name for name in names(mac) if name.startswith("extension")] == []
 
@@ -271,19 +276,35 @@ def test_an_extension_that_isnt_on_isnt_saved_and_stays_if_that_can_change_by_it
 ) -> None:
     save(mac, folder)
     mac.printed = listing(network_extension=[extension(TUNNEL, "Tunnel Extension", state)])
-    assert f"extension {TUNNEL}" not in names(mac)
+    assert TUNNELS not in names(mac)
     assert ("Tunnel" in save(mac, folder)) is stays
 
 
 def test_an_extension_that_waits_for_the_user_is_never_on(mac: Privacy) -> None:
     line = extension(TUNNEL, "Tunnel Extension", "activated waiting for user")
     mac.printed = listing(network_extension=[f"*{line}"])
-    assert f"extension {TUNNEL}" not in names(mac)
+    assert TUNNELS not in names(mac)
 
 
 def test_an_extension_without_a_name_has_its_identifier(mac: Privacy) -> None:
     mac.printed = listing(network_extension=[extension(TUNNEL, "")])
     assert [item.shown for item in Permissions(mac).read() if item.name.startswith("extension")] == [TUNNEL]
+
+
+def test_each_kind_of_extension_has_its_own_table(mac: Privacy, applications: Path) -> None:
+    kinds = {
+        "cmio": "camera_extension",
+        "driver_extension": "driver_extension",
+        "endpoint_security": "endpoint_security",
+        "network_extension": "network_extension",
+    }
+    for kind in kinds:
+        inside = applications / "Tunnel.app" / permissions.INSIDE
+        (inside / f"com.example.{kind}.systemextension").mkdir()
+    mac.printed = listing(**{kind: [extension(f"com.example.{kind}", kind)] for kind in kinds})
+    assert [name for name in names(mac) if name.startswith("extension")] == [
+        f"extension {table} com.example.{kind}" for kind, table in kinds.items()
+    ]
 
 
 GOOD = listing(network_extension=[extension(TUNNEL, "Tunnel Extension")])
@@ -297,6 +318,8 @@ GOOD = listing(network_extension=[extension(TUNNEL, "Tunnel Extension")])
         GOOD.replace("1 extension(s)", "2 extension(s)"),
         GOOD.replace("1 extension(s)\n", ""),
         GOOD.replace(COLUMNS, COLUMNS.replace("enabled\tactive", "active\tenabled")),
+        GOOD.replace("system_extension.network_extension", "system_extension.new"),
+        GOOD.replace("--- com", "com"),
         GOOD.replace("\tABCDE12345", ""),
         GOOD.replace(" (1.2/3)", ""),
         GOOD.replace("*\t*", "yes\tyes"),
@@ -322,10 +345,12 @@ def test_on_a_mac_that_differs_it_waits_for_a_person(mac: Privacy, folder: Path,
     mac.printed = listing()
     apply(compare([part], folder, [], None), left, results.append)
     assert results == [] and list(part.apply([])) == []  # kitroll doesn't do these
+    settings = "allow {} in System Settings >"
     assert waiting.read(left) == {
-        f"extension {TUNNEL}": ("approve Tunnel Extension in System Settings > General > Login Items & Extensions"),
+        TUNNELS: f"{settings.format('Tunnel Extension')} General > Login Items & Extensions > Network Extensions",
         f"permission accessibility {VIEWER}": (
-            "allow Accessibility for Viewer in System Settings > Privacy & Security > Accessibility"
+            f"{settings.format('Viewer')} Privacy & Security > "
+            "Accessibility (Device Control and Data Access in macOS 27)"
         ),
     }
     mac.allow(ACCESSIBILITY, VIEWER)
@@ -339,7 +364,9 @@ def test_a_new_name_of_an_app_is_no_difference(mac: Privacy, folder: Path, appli
     assert compare([Permissions(mac)], folder, [], {})[0].differences == ()
 
 
-@pytest.mark.parametrize("text", ['accessibility = "secret"', "[extension]\na = 1", "[full_disk_access]\na = true"])
+@pytest.mark.parametrize(
+    "text", ['accessibility = "secret"', "[network_extension]\na = 1", "[full_disk_access]\na = true"]
+)
 def test_a_checklist_that_was_changed_by_hand_is_an_error(text: str, mac: Privacy, folder: Path) -> None:
     (folder / "checklist.toml").write_text(text)
     with pytest.raises(KitrollError, match="must be a table with a name for each identifier") as raised:
