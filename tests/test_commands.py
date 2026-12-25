@@ -18,7 +18,7 @@ from shelf import Shelf
 from kitroll import all_parts, cli, commands, machine_file, progress, waiting
 from kitroll.config_files import ConfigFiles
 from kitroll.errors import KitrollError
-from kitroll.parts import Item
+from kitroll.parts import Commands, Item
 from kitroll.settings_repo import SettingsRepo
 
 Capture = pytest.CaptureFixture[str]
@@ -1901,3 +1901,84 @@ def test_a_part_is_asked_what_it_interrupts_only_for_what_it_gets(
     assert saved.run("apply", "--yes") == 0
     assert "==> Running now\n    !! setting dock vase: falls over\n==> What this" in capsys.readouterr().out
     assert shelf.told == ["setting dock vase"]
+
+
+# The commands in kitroll.toml
+
+RUN = "Run these on this Mac, now and from then on? [y/N] "
+VASE: dict[str, Commands] = {
+    "setting dock size": [("save", "print\n==> \x1b[2K made-up-word"), ("apply", "put it back")]
+}
+SHOWN = (
+    "    !! setting dock size: save: print\n"
+    "        ==> \\x1b[2K made-up-word\n"
+    "    !! setting dock size: apply: put it back\n"
+)
+
+
+@pytest.fixture
+def runs(shelf: Shelf, saved: Machine, capsys: Capture) -> Shelf:
+    """A made-up part that runs commands from kitroll.toml, on a Mac that was never asked about them."""
+    assert saved.run("save", "--yes") == 0
+    shelf.runs = VASE
+    capsys.readouterr()
+    return shelf
+
+
+@pytest.mark.parametrize("command", [["save"], ["apply"], ["compare", "laptop"]])
+def test_commands_are_shown_in_full_and_asked_about_once_before_kitroll_looks_at_the_mac(
+    command: list[str], github: GitHub, saved: Machine, runs: Shelf, capsys: Capture
+) -> None:
+    github.edit("machines/laptop/kitroll.toml", "")
+    runs.unreadable = KitrollError("no answer")  # so what comes after the question starts with that
+    assert saved.run(*command, typed="y\n") == 1
+    out = capsys.readouterr().out
+    assert out.startswith(f"==> New or changed commands in kitroll.toml\n{SHOWN}")
+    assert out.index("no answer") > len(SHOWN) and saved.screen.getvalue().startswith(RUN)
+    assert saved.run(*command, typed="") == 1
+    assert "commands" not in capsys.readouterr().out and RUN not in saved.screen.getvalue()
+    # One that changed is new again
+    runs.runs = VASE | {"setting dock size": [*VASE["setting dock size"][:1], ("apply", "drop it")]}
+    assert saved.run(*command, typed="n\n") == 1
+    assert "    !! setting dock size: apply: drop it\n" in capsys.readouterr().out
+    assert "setting dock size: save: ***\n" in saved.log()
+    assert "made-up-word" not in saved.log() and "drop it" not in saved.log()
+
+
+@pytest.mark.parametrize(("options", "typed"), [([], "n\nn\n"), ([], None), (["--quiet"], None), (["--quiet"], "y\n")])
+def test_without_a_yes_no_command_may_run_and_the_rest_goes_on(
+    options: list[str], typed: str | None, saved: Machine, runs: Shelf, capsys: Capture
+) -> None:
+    for command in ("save", "apply"):
+        assert saved.run(command, *options, typed=typed) == 0
+        out = capsys.readouterr().out
+        assert SHOWN in out and "    !! they weren't run: " in out
+        assert options or out.endswith(f"==> Nothing to {command}\n")
+        assert not saved.home.approved.exists()
+
+
+@pytest.mark.parametrize("options", [["--yes"], ["--yes", "--quiet"]])
+@pytest.mark.parametrize("command", ["save", "apply"])
+def test_with_yes_commands_are_shown_too_and_may_run(
+    command: str, options: list[str], saved: Machine, runs: Shelf, capsys: Capture
+) -> None:
+    assert saved.run(command, *options) == 0
+    assert SHOWN in capsys.readouterr().out
+    assert "made-up-word" not in saved.home.approved.read_text(encoding="utf-8")
+    assert saved.run(command, *options) == 0
+    assert "commands" not in capsys.readouterr().out
+
+
+def test_status_neither_shows_commands_nor_asks(saved: Machine, runs: Shelf, capsys: Capture) -> None:
+    assert saved.run("status", typed="y\n") == 0
+    assert "commands" not in capsys.readouterr().out and saved.screen.getvalue() == ""
+    assert not saved.home.approved.exists()
+
+
+def test_a_save_names_what_a_new_command_didnt_save(saved: Machine, runs: Shelf, capsys: Capture) -> None:
+    runs.runs = {"setting vase": [("save", "false")]}
+    runs.unsaved = {"setting vase": "its save command failed", "setting lamp": "to keep it, name it"}
+    for said in ("==> Seen, not saved\n    !! setting vase: its save command failed\n", ""):
+        assert saved.run("save", "--yes") == 0
+        assert capsys.readouterr().out.endswith(f"{said}==> Nothing to save\n")
+    assert "setting lamp" not in saved.log()

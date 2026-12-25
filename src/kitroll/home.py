@@ -39,6 +39,11 @@ class Home:
         return self.root / "waiting.json"
 
     @property
+    def approved(self) -> Path:
+        """Which commands from kitroll.toml may run on this Mac (approved.py)."""
+        return self.root / "approved.json"
+
+    @property
     def backup(self) -> Path:
         """What each apply replaced on this Mac, in a folder for each."""
         return self.root / "backup"

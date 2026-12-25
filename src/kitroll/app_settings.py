@@ -15,7 +15,7 @@ from kitroll.app_rules import SHORTCUTS, left_out
 from kitroll.casks import apps_in
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
-from kitroll.parts import Item, Result, on_screen
+from kitroll.parts import Commands, Item, Result, on_screen
 from kitroll.runner import Runner
 from kitroll.saved_settings import is_apples, load_apps, store_apps, with_home, without_home
 
@@ -36,6 +36,9 @@ class AppSettings:
         self._unsure: dict[str, str] = {}  # the apps that the last read couldn't read, by the group of their items
         self._refused: dict[str, str] = {}  # and those that it didn't try to
         self._named: set[str] = set()  # the apps that the user was told of, which an apply may quit
+
+    def commands(self) -> Mapping[str, Commands]:
+        return {}
 
     def read(self) -> list[Item]:
         self._unsure, self._refused = {}, {}
