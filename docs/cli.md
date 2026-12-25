@@ -110,7 +110,8 @@ version and wrong usage leave none.
 - **What is in it:** the command and kitroll's version, each program kitroll ran, with its arguments, its exit code and
   how long it took, what was printed and asked, and where in the code an error nobody expected came from. So it names
   apps, settings and folders, and also Terminal's profiles, input sources and the menu items that have a shortcut. It
-  also names what an app has stored and isn't saved, with [the reason](app-settings.md#what-is-left-out).
+  also names what an app has stored and isn't saved, with [the reason](app-settings.md#what-is-left-out), and what was
+  allowed and [isn't saved](settings-repo.md#what-apps-were-allowed).
 - **What never is:** the value of a setting, the answer to a question, your own steps for the checklist, what a program
   was given on standard input or in its environment, what it printed, and the text of a config file or of an app's
   export. `***` stands in the place of a value, and of what signs in to a host in a URL. The screen does show values,
@@ -135,6 +136,8 @@ what it is:
 | a setting of an app that isn't Apple's, by the app's identifier and the name that the app gives it | `setting com.example.viewer zoom`, and `setting com.example.viewer` for all of the app's. [app-settings.md](app-settings.md) says what is saved |
 | what an app exports itself, by the app's identifier | `export com.example.viewer`. It needs [two commands](app-settings.md#a-pair-of-commands) in `kitroll.toml` |
 | a setting that needs an administrator, by its name in `checklist.toml` | `system remote_login`, `system power_ac_sleep`. [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) has all of them |
+| what an app was allowed, by the table in `checklist.toml` and the app's identifier | `permission accessibility com.example.viewer`, and `permission` for all of them. [settings-repo.md](settings-repo.md#what-apps-were-allowed) has the tables |
+| a system extension that was approved, by the table and the extension's identifier | `extension network_extension com.example.tunnel.network` |
 
 ### Full Disk Access
 
@@ -153,7 +156,9 @@ needs it, every command that looks at this Mac says so once, before it asks anyt
 - **What an apply couldn't set is in it too,** if there is something to apply: the settings for accessibility can be read
   without Full Disk Access.
 - **It is no error by itself,** and it is shown with `--quiet` too. `status --json` has it as the `advice` for each name.
-- **What `skip` names isn't in it.**
+- **What apps were allowed is in it as `permission`:** kitroll can read macOS's record of that only with Full Disk
+  Access.
+- **What `skip` names isn't in it.** `permission` under `skip` leaves out all that apps were allowed.
 - **[`checklist`](#checklist) has it as a step instead,** if something waits for an apply because of it.
 
 [full-disk-access.md](full-disk-access.md) says what else the access allows, and what works without it.
@@ -513,8 +518,8 @@ and not on desktop".
 kitroll checklist
 ```
 
-Goes through what only you can do on this Mac, one step at a time: apps to download, settings that need an
-administrator, what an apply waits for, such as an app to close, and your own `steps` from
+Goes through what only you can do on this Mac, one step at a time: apps to download, what to allow an app, settings that
+need an administrator, what an apply waits for, such as an app to close, and your own `steps` from
 [`kitroll.toml`](settings-repo.md#kitrolltoml). [checklist.md](checklist.md) says what is on it, and why.
 [`restore-mac`](#restore-mac) ends with it. It changes nothing and doesn't use the network: like [`status`](#status), it
 goes by what the last save or apply got from the settings repo.

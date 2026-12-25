@@ -17,10 +17,11 @@ import pytest
 from brew import Brew
 from defaults import Defaults
 from desktop import Desktop
+from privacy import Privacy
 from system import System
 from terminal import Terminal
 
-from kitroll import apps, cli, preferences, waiting
+from kitroll import apps, cli, permissions, preferences, waiting
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
 
@@ -134,6 +135,7 @@ class Machine:
         self.folder = self.home.repo / "machines" / name
         self.brew = Brew(self.user)
         self.system = System(self.user)
+        self.privacy = Privacy(self.user)
         self.defaults = Defaults(self.user)
         self.desktop = Desktop()
         self.applications = self.user / "Applications"  # in place of /Applications
@@ -158,6 +160,7 @@ class Machine:
         patch = self.github.monkeypatch
         patch.setenv("HOME", str(self.user))
         patch.setattr(apps, "APPLICATIONS", self.applications)
+        patch.setattr(permissions, "RECORD", self.privacy.record)
         patch.setattr(preferences, "HOME", self.user)
         patch.setattr(Programs, "desktop", self.desktop)
         with patch.context() as terminal:

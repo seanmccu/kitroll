@@ -13,6 +13,7 @@ from kitroll.config_files import ConfigFiles
 from kitroll.machine_file import MachineFile
 from kitroll.macos_settings import MacosSettings
 from kitroll.parts import Part
+from kitroll.permissions import Permissions
 from kitroll.runner import Runner
 from kitroll.system_settings import SystemSettings
 
@@ -39,6 +40,7 @@ PARTS: tuple[Callable[[Mac], Part], ...] = (
     lambda mac: MacosSettings(mac.runner),
     lambda mac: AppSettings(mac.home, mac.runner, mac.choices, lambda: mac.casks),
     lambda mac: AppCommands(mac.home, mac.runner, mac.choices, mac.approvals),
+    lambda mac: Permissions(mac.runner),
     lambda mac: SystemSettings(mac.runner),
 )
 

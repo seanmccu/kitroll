@@ -7,7 +7,7 @@ from pathlib import Path
 import apples
 import pytest
 
-from kitroll import apps, full_disk_access, log, preferences
+from kitroll import apps, full_disk_access, log, permissions, preferences
 from kitroll.home import Home
 
 
@@ -56,6 +56,13 @@ def applications(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.M
     folder = tmp_path_factory.mktemp("Applications")
     monkeypatch.setattr(apps, "APPLICATIONS", folder)
     return folder
+
+
+@pytest.fixture(autouse=True)
+def no_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """So that no test reads what somebody allowed on the Mac it runs on. Without a file, it is as without Full Disk
+    Access. A test that needs one has the stand-in in privacy.py."""
+    monkeypatch.setattr(permissions, "RECORD", tmp_path / "no-record.db")
 
 
 @pytest.fixture(autouse=True)

@@ -29,12 +29,14 @@ def what_it_allows() -> str:
 
 def steps(runner: Runner, waits: Sequence[str]) -> list[Step]:
     """The same as one step of the checklist, for what waits for it, by the names of items or groups."""
-    abouts = (
-        f"to get {', '.join(waits)}",
-        f"in {_where()}",
-        f"only if everything that runs {_in()} may read your mail, messages and the like",
-    )
-    todo, place = f"turn on Full Disk Access for {_needs_it(runner)}", FOR_SSH if _over_ssh() else FOR_APPS
+    to_get = f"to get {', '.join(waits)}"
+    only_if = f"only if everything that runs {_in()} may read your mail, messages and the like"
+    if _over_ssh():
+        todo, place = f"turn on Full Disk Access for {_needs_it(runner)}", FOR_SSH
+        abouts = (to_get, f"in {_where()}", only_if)
+    else:  # in the words of the step for an app that somebody allowed it (permissions.py), since they can be one step
+        todo, place = "allow Full Disk Access in System Settings > Privacy & Security", FOR_APPS
+        abouts = (f"for {_needs_it(runner)}, {to_get}", only_if, "then quit that app and open it again")
     return [Step(todo, about, place) for about in abouts]
 
 

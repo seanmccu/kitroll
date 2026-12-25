@@ -15,6 +15,7 @@ from brew import INSTALL, Brew
 from bundles import install
 from defaults import from_xml
 from macs import SECRET, URL, GitHub, Machine, changing
+from privacy import REFUSED
 from shelf import Shelf
 
 from kitroll import all_parts, app_commands, cli, commands, machine_file, progress, waiting
@@ -23,6 +24,7 @@ from kitroll.config_files import ConfigFiles
 from kitroll.errors import KitrollError
 from kitroll.lock import hold
 from kitroll.parts import Commands, Item
+from kitroll.permissions import PANES as ALLOWED_IN
 from kitroll.runner import Completed
 from kitroll.settings_repo import SettingsRepo
 
@@ -2609,6 +2611,7 @@ def test_what_was_saved_of_an_app_before_it_got_commands_is_left_alone_and_goes_
 # What waits for an apply, and how one ends
 
 GO_ON = "Go on? [Return or n is the next step, q stops] "
+PRIVACY = "System Settings > Privacy & Security"
 
 
 @pytest.fixture
@@ -2788,12 +2791,112 @@ def test_what_an_apply_needs_full_disk_access_for_is_a_step_and_no_note(guarded:
     assert guarded.run("apply", "--no-confirm") == 1
     assert guarded.run("checklist", typed="\nn\n", all_on_screen=True) == 0
     assert guarded.screen.getvalue() == (
-        "==> Step 1 of 2: turn on Full Disk Access for the app that kitroll runs in, such as Terminal\n"
-        f"    to get setting {TEXTEDIT}, setting {VIEWER}\n"
-        "    in System Settings > Privacy & Security > Full Disk Access. Then quit that app and open it again\n"
+        f"==> Step 1 of 2: allow Full Disk Access in {PRIVACY}\n"
+        f"    for the app that kitroll runs in, such as Terminal, to get setting {TEXTEDIT}, setting {VIEWER}\n"
         "    only if everything that runs in that app may read your mail, messages and the like\n"
+        "    then quit that app and open it again\n"
         f"Open System Settings?{ASK}"
         "==> Step 2 of 2: run kitroll apply\n    to get what waits for it: 1 setting, 1 app setting\n"
         f"{GO_ON}"
     )
     assert guarded.desktop.opened == [f"{PANES}settings.PrivacySecurity.extension?Privacy_AllFiles"]
+
+
+# Permissions
+
+
+@pytest.fixture
+def allowed(saved: Machine, capsys: Capture) -> Machine:
+    """A Mac that has saved what two of its apps were allowed, with one more that was refused."""
+    with_apps(saved, viewer={"theme": "dark"}, editor={"theme": "dark"})
+    allow(saved, "accessibility", VIEWER)
+    allow(saved, "accessibility", EDITOR)
+    allow(saved, "full_disk_access", VIEWER)
+    allow(saved, "screen_recording", EDITOR, REFUSED)
+    assert saved.run("save", "--no-confirm") == 0
+    capsys.readouterr()
+    return saved
+
+
+def allow(mac: Machine, table: str, app: str, *value: int) -> None:
+    mac.privacy.allow(ALLOWED_IN[table].known_as, app, *value)
+
+
+def test_what_apps_were_allowed_is_one_step_for_each_pane_on_another_mac(
+    github: GitHub, allowed: Machine, capsys: Capture
+) -> None:
+    saved = github.files("desktop")["checklist.toml"]
+    assert saved.startswith(
+        f'[accessibility]\n"{EDITOR}" = "Editor"\n"{VIEWER}" = "Viewer"\n\n[full_disk_access]\n"{VIEWER}" = "Viewer"\n'
+    )
+    assert "screen_recording" not in saved
+    new = with_apps(take_over(github, "new"), viewer={"theme": "dark"}, editor={"theme": "dark"})
+    record = new.privacy.record.read_bytes()
+    assert new.run("apply", "--no-confirm") == 0
+    assert capsys.readouterr().out.endswith(left_to_you(2))
+    assert new.run("checklist", typed="\n\n", all_on_screen=True) == 0
+    assert new.screen.getvalue() == (
+        "==> Step 1 of 2: allow Accessibility (or Device Control and Data Access) in "
+        f"{PRIVACY}\n    for Editor\n    for Viewer\nOpen System Settings?{ASK}"
+        f"==> Step 2 of 2: allow Full Disk Access in {PRIVACY}\n    for Viewer\nOpen System Settings?{ASK}"
+    )
+    opens = [f"{PANES}settings.PrivacySecurity.extension?Privacy_{name}" for name in ("Accessibility", "AllFiles")]
+    assert new.desktop.opened == opens
+    assert new.privacy.record.read_bytes() == record  # it is up to the person
+
+    for table, app in (("accessibility", EDITOR), ("accessibility", VIEWER), ("full_disk_access", VIEWER)):
+        allow(new, table, app)
+    assert new.run("checklist") == 0 and new.run("save") == 0
+    assert capsys.readouterr().out == "==> Nothing is left to you\n==> Nothing to save\n"
+
+
+def test_what_an_app_was_allowed_can_be_taken_from_another_mac(
+    github: GitHub, allowed: Machine, laptop: Machine, capsys: Capture
+) -> None:
+    with_apps(laptop, viewer={"theme": "dark"})
+    name = f"permission accessibility {VIEWER}"
+    assert laptop.run("compare", "desktop", "--take", name) == 0
+    assert capsys.readouterr().out.endswith(f"==> Saved laptop: taken from desktop, 1 permission\n{left_to_you(1)}")
+    assert github.files("laptop")["checklist.toml"].startswith(f'[accessibility]\n"{VIEWER}" = "Viewer"\n')
+    assert EDITOR not in github.files("laptop")["checklist.toml"]
+    assert waiting.read(laptop.home.waiting) == {name: f"{ALLOWED_IN['accessibility'].todo} for Viewer"}
+
+
+def test_without_full_disk_access_what_apps_were_allowed_stays_and_is_said_once(
+    github: GitHub, allowed: Machine, capsys: Capture
+) -> None:
+    before = github.files("desktop")
+    allowed.privacy.protect()
+    assert allowed.run("save", "--no-confirm") == 0
+    names = (f"accessibility {EDITOR}", f"accessibility {VIEWER}", f"full_disk_access {VIEWER}")
+    why = "kitroll needs Full Disk Access to read which ones were allowed"
+    lines = "".join(f"    permission {name}: {why}\n" for name in names)
+    assert capsys.readouterr().out == (
+        f"==> Waiting for an apply\n{lines}{needs_access('permission')}==> Nothing to save\n"
+    )
+    assert github.files("desktop") == before
+    assert allowed.run("status", "--json") == 0
+    seen = json.loads(capsys.readouterr().out)
+    assert "permission" in [item["name"] for item in seen["not_saved"]] and seen["to_save"] == []
+    allowed.keep(".zprofile", skip=["permission"])
+    assert allowed.run("status") == 0
+    out = capsys.readouterr().out
+    assert "Full Disk Access" not in out and f"permission accessibility {VIEWER}: under skip" in out
+
+
+def test_full_disk_access_for_kitroll_and_for_an_app_is_one_step(allowed: Machine) -> None:
+    """Without it, kitroll can't see that the viewer has it already."""
+    allowed.defaults.protect(VIEWER)
+    allowed.privacy.protect()
+    waiting.write(allowed.home.waiting, {f"setting {VIEWER} theme": "made-up"})
+    assert allowed.run("checklist", typed="n\n\nq\n", all_on_screen=True) == 0
+    shown = allowed.screen.getvalue()
+    assert (
+        f"allow Full Disk Access in {PRIVACY}\n"
+        f"    for the app that kitroll runs in, such as Terminal, to get setting {VIEWER}\n"
+        "    only if everything that runs in that app may read your mail, messages and the like\n"
+        "    then quit that app and open it again\n"
+        "    for Viewer\n"
+        f"Open System Settings?{ASK}"
+    ) in shown
+    assert shown.count("allow Full Disk Access") == 1 and "skipped without" not in shown

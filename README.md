@@ -71,7 +71,7 @@ From then on:
 | `kitroll save` | saves what changed on this Mac to the repo |
 | `kitroll apply` | changes this Mac to what the repo has |
 | `kitroll compare` | shows what differs from another Mac in the repo, and takes over what you choose |
-| `kitroll checklist` | goes through what only you can do, such as apps to download or to close, and opens the right place for each step |
+| `kitroll checklist` | goes through what only you can do, such as apps to download, to close or to allow something, and opens the right place for each step |
 
 `save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
@@ -104,8 +104,9 @@ By design, and `kitroll status` can't point these out to you:
   can do.
 - **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
 
-What needs an administrator is saved and never set: power, Remote Login, Screen Sharing and the firewall. Where a Mac
-differs, `kitroll checklist` says what to do.
+Some things are saved and never set, since only you can or should: power, Remote Login, Screen Sharing, the firewall,
+and what you allowed an app, such as Accessibility, Full Disk Access or a system extension. Where a Mac differs,
+`kitroll checklist` says what to do.
 
 ## Docs
 

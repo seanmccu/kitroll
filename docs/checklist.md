@@ -34,6 +34,8 @@ In this order. Only the step to run `kitroll apply` again can come earlier:
 | close an app whose settings wait | it could have something open that isn't saved | nothing |
 | import what an app exported, if its own command couldn't | only the app can read the file | the app |
 | [run `kitroll apply` again](#what-waits-for-an-apply), if something waits for that | what it waits for is a step before it | nothing |
+| approve an app's [system extension](settings-repo.md#what-apps-were-allowed), and open the app before that | macOS lets only a person do it | the list for that kind of extension in System Settings |
+| allow an app [Accessibility, Input Monitoring, Screen Recording or Full Disk Access](settings-repo.md#what-apps-were-allowed) | the same | its pane in System Settings |
 | set a [setting that needs an administrator](settings-repo.md#settings-that-need-an-administrator), with the value | a wrong one can lock you out of a Mac that you can't sit at, and they are few | its pane in System Settings. For a power setting it is a command, which you run yourself |
 | [your own steps](#your-own-steps) | only you know them | nothing |
 
@@ -44,7 +46,17 @@ it, the step says what to add there.
 - **What this Mac has already isn't on the list,** and neither is what `skip` names. Your own steps always are: kitroll
   can't see whether they are done.
 - **If kitroll can't tell whether something is done, it stays on the list.**
-- **Steps that open the same place are one,** such as two settings of the firewall.
+- **Steps that open the same place are one,** such as two settings of the firewall, or all apps that need Accessibility:
+
+  ```
+  ==> Step 1 of 3: allow Accessibility (or Device Control and Data Access) in System Settings > Privacy & Security
+      for Editor
+      for Viewer
+  Open System Settings? [Return opens it, n is the next step, q stops]
+  ```
+
+- **What apps were allowed is on the list until kitroll can see that it is allowed here.** For the permissions, it needs
+  Full Disk Access to see that. Without it, those steps stay, also once you have done them.
 - **kitroll remembers no answer.** Run the command again to see what is left.
 
 ## What waits for an apply
@@ -71,10 +83,8 @@ steps = ["Enter the license of Viewer", "Clone your repos"]
 macOS lets only a person do some more things, and kitroll doesn't know about those yet. Write down the ones that you
 need:
 
-- allow Accessibility, Input Monitoring, Screen Recording or Full Disk Access for an app. Full Disk Access for the app
-  that kitroll runs in is on the list by itself, if something waits for it;
-- approve an app's system extension;
 - sign in, such as to your Apple Account and your password manager;
+- allow an app anything else under Privacy & Security, such as the camera. Most apps ask for that by themselves;
 - have an app open at login, if it has no setting of its own for that.
 
 Never write a secret there, such as the license itself: the file is in the settings repo.
@@ -88,8 +98,12 @@ Never write a secret there, such as the license itself: the file is in the setti
 - **An app opens only for an import by hand,** and only one that is on this Mac. kitroll goes by its identifier.
 - **If it doesn't open,** the step says so, and has all you need to do it by hand.
 - **The addresses are for macOS 27.** The panes for the settings that need an administrator were each opened there once.
-  Those of the App Store and of Full Disk Access are from macOS's own files. The one for the firewall opens Network,
-  with Firewall one click away. On another macOS a pane can have another name, or a step can open another pane. The text
-  says where to go.
+  So were the four for permissions and, of the lists of extensions, the one for network extensions. Those for camera,
+  driver and endpoint security extensions are made the same way, and nobody has opened them yet. The address of the App
+  Store is from macOS's own files. The one for the firewall opens Network, with Firewall one click away. On another
+  macOS a pane can have another name, or a step can open another pane. The text says where to go.
+- **Accessibility can have another name,** so the step has both. macOS 27.2 calls it Device Control and Data Access.
+  The [notes for 27.3](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes)
+  split that into System & App Protection Override, and Accessibility.
 - **Remote Login and Screen Sharing open in a sheet,** a window over the pane. Close it with Done before you go on: while
   it is open, macOS opens no other pane, and doesn't say so. kitroll can't see it, so the step says it.

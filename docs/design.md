@@ -115,7 +115,8 @@ says what it does.
 - **Full Disk Access comes first,** since macOS gives it only to an app that starts after it was turned on.
   [kitroll says it too](#full-disk-access-is-said-once), but only after the install and the sign-in. macOS has no way to
   ask whether it is on, so the script looks whether it could read a file that needs it. It isn't the list of these
-  permissions itself (`TCC.db`), which macOS 27 keeps from every app.
+  permissions itself (`TCC.db`): Apple's notes for macOS 27.0 say that apps can no longer access it directly, so the
+  script doesn't rely on it.
 - **The password is asked by `sudo`, and the script never has it.** While Homebrew is being installed, the script keeps
   `sudo` from forgetting it, and then makes it forget. During the apps, Homebrew asks again: it makes `sudo` forget the
   password before its own first use. Storing it, or turning that off, would leave the Mac open to all that is installed.
@@ -465,6 +466,34 @@ a person. They matter most on a Mac without a screen, which nobody can reach if 
   on another Mac each would be a step that nobody should do.
 - **A service that launchd doesn't list is off.** It lists Remote Login and Screen Sharing only once somebody has turned
   them on or off.
+
+## What apps were allowed comes from macOS's record
+
+macOS has a record of what each app may do, `TCC.db`, and a program for system extensions, `systemextensionsctl`. The
+part `permissions.py` reads both, and each item is a step for a person. What is saved, and in which tables, is in
+[settings-repo.md](settings-repo.md#what-apps-were-allowed).
+
+- **kitroll never changes the record.** macOS lets only a person allow something, and a tool that could get around that
+  is what the record protects from. It is opened read-only, and never copied.
+- **A later macOS may close it.** Apple's
+  [notes for macOS 27.0](https://developer.apple.com/documentation/macos-release-notes/macos-27-release-notes)
+  say that apps can no longer access it directly. On 27.2.1, Terminal and SSH can still read it with Full Disk Access.
+- **An entry counts if it is allowed, and is for an app that is here and isn't Apple's.** The record also has what was
+  refused, what programs without an app were allowed, and entries that System Settings doesn't show. Those seem to be of
+  apps that are gone, though nothing that Apple documents says so. A step for one would be about something that isn't
+  there. The log names each that was allowed and isn't saved, with the reason.
+- **Whether an app is here goes by the same list as its settings:** the apps in `/Applications`. So nothing is saved of
+  an app that kitroll saves nothing else of.
+- **Only four permissions are read:** those that somebody has to turn on in System Settings. For others, such as the
+  camera, the app asks on the screen, and the answer there is enough.
+- **The kind of an extension is saved,** though the identifier would be enough to know it. Each kind has its own list in
+  System Settings, and a Mac that doesn't have the extension yet can't say which one it belongs in. A kind that kitroll
+  doesn't know is an error.
+- **What looks different from what kitroll knows is an error too,** or waits, such as a new state of an extension.
+  Neither the record nor what the program prints is documented. If it was taken for "nothing is allowed", a save would
+  take everything out of the folder.
+- **Without Full Disk Access the permissions stay as they are.** They are read together or not at all, so they have one
+  name for all of them, `permission`, in the message and under `skip`. The extensions go on.
 
 ## The checklist comes from the parts
 
