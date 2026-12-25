@@ -12,6 +12,7 @@
   - Settings of apps that aren't Apple's are saved without picking them, but for what looks private or like the app's own state ([#51](https://github.com/seanmccu/kitroll/pull/51), [#52](https://github.com/seanmccu/kitroll/pull/52), [#54](https://github.com/seanmccu/kitroll/pull/54))
   - An app that keeps its settings to itself can export and import them, with two commands in `kitroll.toml` that kitroll runs once you approve them ([#55](https://github.com/seanmccu/kitroll/pull/55))
   - `kitroll apply` never quits an app: it names the ones to close before it asks, and the settings of one that is running wait ([#56](https://github.com/seanmccu/kitroll/pull/56))
+  - `kitroll status` names the apps that it found no settings of, with where to look for them ([#57](https://github.com/seanmccu/kitroll/pull/57))
   - Settings that need an administrator, such as Remote Login and power, are saved if you changed them, and `kitroll apply` says what to do where a Mac differs ([#36](https://github.com/seanmccu/kitroll/pull/36), [#39](https://github.com/seanmccu/kitroll/pull/39))
   - `kitroll join` adds another Mac to the repo, as a copy of one or as it is, or sets one up again ([#46](https://github.com/seanmccu/kitroll/pull/46), [#47](https://github.com/seanmccu/kitroll/pull/47))
   - `kitroll compare` shows what differs from another Mac in the repo, and takes over what you choose ([#48](https://github.com/seanmccu/kitroll/pull/48))
