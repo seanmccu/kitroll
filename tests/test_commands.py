@@ -2096,3 +2096,32 @@ def test_what_another_mac_exported_needs_the_commands_in_kitroll_toml_first(
     assert f"==> Applying\n    ok {EXPORT}\n" in capsys.readouterr().out
     assert (laptop.user / "made-up.db").read_text() == "made-up-value"
     assert github.files("laptop")[f"data/{VIEWER}/export"] == "made-up-value"
+
+
+def test_what_was_saved_of_an_app_before_it_got_commands_is_left_alone_and_goes_with_the_next_save(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    with_apps(saved, viewer={"theme": "dark", "zoom": 2})
+    saved.write("made-up.db", "made-up-value")
+    assert saved.run("save", "--yes") == 0
+    laptop = Machine(github, "laptop")
+    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--yes") == 0
+    with_apps(laptop, viewer={"theme": "light"})
+    for mac in (saved, laptop):
+        add_commands(mac)
+        mac.write("made-up.db", "made-up-value")
+        mac.defaults.set(VIEWER, {"theme": "light"})
+    capsys.readouterr()
+    # An apply sets nothing of it, and neither does a compare with a Mac that saved it
+    assert saved.run("apply", "--yes") == 0
+    assert "==> Nothing to apply\n" in capsys.readouterr().out
+    assert laptop.run("compare", "desktop", typed="y\n\n") == 0
+    assert "setting com.example" not in capsys.readouterr().out
+    assert laptop.run("compare", "desktop", "--take", f"setting {VIEWER}") == 1
+    assert "or the app has commands there" in capsys.readouterr().err
+    assert saved.defaults.here(VIEWER) == laptop.defaults.here(VIEWER) == {"theme": "light"}
+    assert saved.run("save", "--yes") == 0
+    assert f"    setting {VIEWER}: 2 app settings: under skip\n    {EXPORT}: new\n" in capsys.readouterr().out
+    assert "settings.toml" not in github.files("desktop")
+    assert saved.run("save") == 0 and saved.run("apply") == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to apply\n"

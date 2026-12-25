@@ -166,6 +166,9 @@ This pair hasn't been tried yet.
 - **In every command, the item is `export` and the app's identifier,** such as `export com.example.viewer`. No command
   shows what is in the file, only that it is new or has changed. To leave it out, add that name to `skip`: then neither
   command runs.
+- **What kitroll saved of the app by itself before,** its `setting` items, counts as under `skip` from then on. The next
+  save takes it out of the settings repo, an apply doesn't set it, and `compare` doesn't offer what another Mac has of
+  it.
 - **An app that isn't in `/Applications`,** or one folder deeper, is left alone. `status` names it.
 - **Never write a secret in a command.** kitroll.toml is committed. And look at an export yourself before you save it
   for the first time: it can have a license in it. [gitleaks](https://github.com/gitleaks/gitleaks) scans it as it does

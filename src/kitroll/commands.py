@@ -94,9 +94,9 @@ class Kitroll:
         return compare.compare_folders(parts, other, folder, skip)
 
     def _parts(self, folder: Path) -> tuple[Sequence[Part], Collection[str]]:
-        """The parts of this Mac's setup, and what is under skip, as the kitroll.toml in its folder says."""
+        """The parts of this Mac's setup, and what is left out of it, as the kitroll.toml in its folder says."""
         choices = machine_file.read(folder / MAC_FILE)
-        return parts_of(Mac(self.user, self.runner, choices, self.home.approved)), choices.skip
+        return parts_of(Mac(self.user, self.runner, choices, self.home.approved)), choices.left_out
 
 
 def init(kitroll: Kitroll, url: str, name: str | None, *, yes: bool) -> None:
@@ -324,7 +324,7 @@ def _look(kitroll: Kitroll) -> Seen:
     with kitroll.progress.show("looking at this Mac"):
         folder = repo.folder(name)
         found = kitroll.look(folder)
-        unsaved = compare.gaps(found, machine_file.read(folder / MAC_FILE).skip)
+        unsaved = compare.gaps(found, machine_file.read(folder / MAC_FILE).left_out)
         return Seen(name, repo.last_saved(name), repo.is_pushed(), found, _by_hand(repo, name), unsaved)
 
 
@@ -464,7 +464,7 @@ def _named(
         raise KitrollError(f"nothing was taken: {other} has nothing called {name} in its folder")
     names -= {difference.name for c in found for difference in c.differences if difference.skipped}
     if not names:
-        raise KitrollError(f"nothing was taken: {name} is under skip in {mac_file}")
+        raise KitrollError(f"nothing was taken: {name} is under skip in {mac_file}, or the app has commands there")
     if edits := [first[each] for each in sorted(names) if each in first]:
         raise KitrollError(f"nothing was taken: for {name}, first edit {mac_file}: {', '.join(edits)}")
     return names & {difference.name for c in found for difference in c.differences}

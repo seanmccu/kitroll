@@ -53,6 +53,11 @@ download = ""
     )
 
 
+def test_the_settings_of_an_app_that_has_commands_are_left_out_as_if_under_skip() -> None:
+    apps = {"com.example.viewer": App(download="x"), "com.example.editor": App(save="x", apply="x")}
+    assert MachineFile(skip=("cask viewer",), apps=apps).left_out == ("cask viewer", "setting com.example.editor")
+
+
 def test_a_new_file_is_empty(path: Path) -> None:
     path.write_text(NEW_TEXT, encoding="utf-8")
     assert read(path) == MachineFile()

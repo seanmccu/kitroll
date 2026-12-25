@@ -304,6 +304,9 @@ to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the
 - **An export with a date in it differs each time,** and kitroll does nothing about that. Exporting twice to see what
   changes by itself would miss a date without the time, take twice as long, and need the file's format to take it out.
   The command can take it out in one line.
+- **An app has one way and never both.** With commands, its settings that go by rules count as under `skip`. Otherwise
+  an apply would set what an earlier save has of them and then import over it, each time again, since kitroll doesn't
+  read them any more.
 - **It is a part of its own,** next to the settings that go by rules. They have nothing in common but the app: one has
   hundreds of values and rules for them, and the other has one file that kitroll knows nothing about.
 

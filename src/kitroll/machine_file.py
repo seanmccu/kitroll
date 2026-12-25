@@ -54,6 +54,12 @@ class MachineFile:
     steps: tuple[str, ...] = ()  # the user's own steps for the checklist
     apps: Mapping[str, App] = field(default_factory=dict)  # by the app's identifier
 
+    @property
+    def left_out(self) -> tuple[str, ...]:
+        """What is under skip, and what counts as if it were: the settings that kitroll saved by itself of an app that
+        has commands now."""
+        return (*self.skip, *(f"setting {identifier}" for identifier, app in self.apps.items() if app.save))
+
 
 def read(path: Path) -> MachineFile:
     """The file, checked. A SettingsError has every problem in it, and never a value: that can be a command."""
