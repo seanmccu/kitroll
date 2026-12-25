@@ -2850,6 +2850,18 @@ def test_what_apps_were_allowed_is_one_step_for_each_pane_on_another_mac(
     assert capsys.readouterr().out == "==> Nothing is left to you\n==> Nothing to save\n"
 
 
+def test_what_an_app_was_allowed_can_be_taken_from_another_mac(
+    github: GitHub, allowed: Machine, laptop: Machine, capsys: Capture
+) -> None:
+    with_apps(laptop, viewer={"theme": "dark"})
+    name = f"permission accessibility {VIEWER}"
+    assert laptop.run("compare", "desktop", "--take", name) == 0
+    assert capsys.readouterr().out.endswith(f"==> Saved laptop: taken from desktop, 1 permission\n{left_to_you(1)}")
+    assert github.files("laptop")["checklist.toml"].startswith(f'[accessibility]\n"{VIEWER}" = "Viewer"\n')
+    assert EDITOR not in github.files("laptop")["checklist.toml"]
+    assert waiting.read(laptop.home.waiting) == {name: f"{ALLOWED_IN['accessibility'].todo} for Viewer"}
+
+
 def test_without_full_disk_access_what_apps_were_allowed_stays_and_is_said_once(
     github: GitHub, allowed: Machine, capsys: Capture
 ) -> None:
