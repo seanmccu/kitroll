@@ -304,8 +304,9 @@ Go on? [Return or n is the next step, q stops]
 
 - **The checklist comes too if something failed, or if there was nothing to apply.** It doesn't after a no. If you stop
   it with `q`, `kitroll checklist` shows it again.
-- **With `--no-confirm` or without a terminal,** it ends with the line that [`apply`](#apply) ends with, in place of the
-  checklist.
+- **With `--no-confirm` or without a terminal,** it ends with one line in place of the checklist, which says how many
+  steps that has. Your own `steps` count here, unlike in the line of [`apply`](#apply): none of them is done on a Mac
+  that was just restored.
 - **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
 - **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with
   [`add-mac`](#add-mac).
@@ -424,7 +425,7 @@ Apply this to this Mac? [y/N] y
   ```
 
   There is no such line if the only step is to apply again, since the apply has just listed what failed. Your own
-  `steps` don't count either: kitroll can't tell whether they are done.
+  `steps` don't count either: kitroll can't tell whether they are done, and would name them after every apply.
 - **If it is stopped halfway,** such as when an SSH connection drops, the rest waits for the next apply.
 - **It changes nothing in the settings repo.**
 

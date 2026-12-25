@@ -197,10 +197,12 @@ def restore_mac(kitroll: Kitroll, url: str, name: str | None, *, no_confirm: boo
     # Only now, when another kitroll can run: a step can be to run kitroll apply
     if left is None:
         return
+    # The user's own steps too, since none of them is done on this Mac yet
+    steps = _steps(kitroll, left, machine_file.read(folder / MAC_FILE).steps)
     if kitroll.can_go_through and not no_confirm:
-        _go_through(kitroll, _steps(kitroll, left, machine_file.read(folder / MAC_FILE).steps))
+        _go_through(kitroll, steps)
     else:
-        _left_to_you(kitroll, left)
+        _left_to_you(kitroll, steps)
 
 
 @contextmanager
@@ -344,11 +346,10 @@ def _steps(kitroll: Kitroll, found: Sequence[Comparison], own: Sequence[str] = (
     return entries(found, own, full_disk_access.steps(kitroll.runner, names) if names else ())
 
 
-def _left_to_you(kitroll: Kitroll, found: Sequence[Comparison]) -> None:
-    """How a command that applies ends in place of the checklist: with how many steps are on it. Not if the only one is
-    another apply, since what failed was listed as waiting for that. The user's own steps don't count: kitroll can't
-    tell whether they are done, so every apply would name them again."""
-    steps = _steps(kitroll, found)
+def _left_to_you(kitroll: Kitroll, steps: Sequence[Entry]) -> None:
+    """How a command that applies ends in place of the checklist: with how many of these steps are on it. Not if the
+    only one is another apply, since what failed was listed as waiting for that. The user's own steps are among them
+    only right after a restore: kitroll can't tell whether they are done, so every apply would name them again."""
     if any(step.todo != APPLY for step in steps):
         are = "is" if len(steps) == 1 else "are"
         kitroll.report.heading(f"{counted(len(steps), 'step')} {are} left to you: run kitroll checklist")
@@ -417,7 +418,7 @@ def apply(kitroll: Kitroll, *, no_confirm: bool, approve: bool) -> None:
             repo.pull(name)
         left = _apply_folder(kitroll, repo.folder(name), no_confirm=no_confirm, approve=approve)
         if left is not None:
-            _left_to_you(kitroll, left)
+            _left_to_you(kitroll, _steps(kitroll, left))
 
 
 def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: bool) -> Sequence[Comparison] | None:
@@ -588,7 +589,7 @@ def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Co
         found = kitroll.look(folder)
     _problems(kitroll.report, [c for c in found if any(item.name in taken for item in c.saved)])
     wanted = [change for c in found for change in c.differences if change.for_apply and change.name in taken]
-    _left_to_you(kitroll, _apply(kitroll, found, wanted))
+    _left_to_you(kitroll, _steps(kitroll, _apply(kitroll, found, wanted)))
 
 
 def _back_up(home: Home, found: Sequence[Comparison], changing: Collection[str]) -> Path | None:

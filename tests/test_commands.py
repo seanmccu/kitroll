@@ -2758,8 +2758,23 @@ def test_restore_mac_ends_with_a_line_if_nobody_can_go_through_the_checklist(
     out = wiped.screen.getvalue() if all_on_screen else capsys.readouterr().out
     # Commands that nobody approved only need another apply, so there is no step to import by hand
     out = out.partition("kitroll: the log is")[0]
-    assert out.endswith(left_to_you(5 if options else 6)) and "==> Step" not in out
+    assert out.endswith(left_to_you(6 if options else 7)) and "==> Step" not in out
     assert wiped.desktop.opened == []
+
+
+@pytest.mark.parametrize("options", [["--no-confirm"], []])
+def test_the_line_after_a_restore_counts_the_users_own_steps_and_a_later_one_doesnt(
+    options: list[str], saved: Machine, new: Machine, capsys: Capture
+) -> None:
+    """None of them is done on a Mac that was just restored. Later, kitroll can't tell."""
+    path = saved.folder / "kitroll.toml"
+    path.write_text(f'steps = ["{OWN}"]\n{path.read_text()}')
+    assert saved.run("save", "--no-confirm") == 0
+    capsys.readouterr()
+    assert new.run("restore-mac", URL, *options, typed=None if options else "y\n") == 0
+    assert capsys.readouterr().out.endswith(f"    ok file .zprofile\n{left_to_you(1)}")
+    assert new.run("apply", "--no-confirm") == 0
+    assert capsys.readouterr().out == "==> Nothing to apply\n"
 
 
 def test_after_a_no_an_apply_says_nothing_about_the_checklist(wiped: Machine, capsys: Capture) -> None:

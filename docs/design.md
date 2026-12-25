@@ -472,7 +472,7 @@ The user's own steps come after those. [checklist.md](checklist.md) says what is
   `status`, and not in what an apply prints.
   - **There is no line if the only step is another apply.** The apply has just listed what waits for that.
   - **The user's own steps are no reason for it.** kitroll can't tell whether they are done, so every apply would say it
-    for good.
+    for good. Only the line after a restore counts them, since none of them is done on that Mac yet.
   - **It costs no second look at the Mac.** The apply knows what came of each item, and a look runs an app's own export
     once more.
 - **No answer is remembered.** The list is used about once for each Mac, and that isn't worth a file.
