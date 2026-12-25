@@ -89,12 +89,13 @@ class MacosSettings:
         self._runner = runner
         self._known = known()
         self._unsure: dict[str, str] = {}  # what the last read couldn't tell, by the name of an item or a group
+        self._protected: set[str] = set()  # and the groups of it that macOS protects
 
     def commands(self) -> Mapping[str, Commands]:
         return {}
 
     def read(self) -> list[Item]:
-        self._unsure = {}
+        self._unsure, self._protected = {}, set()
         return [
             item
             for domain in self._known
@@ -108,6 +109,7 @@ class MacosSettings:
             here = preferences.read(self._runner, _bare(domain), this_mac_only=domain.startswith(ONE_MAC))
         except preferences.Protected as e:
             self._unsure[f"{KIND} {domain}"] = str(e)
+            self._protected.add(f"{KIND} {domain}")
             return {}
         changed: dict[str, object] = {}
         for name, setting in self._names(domain, here):
@@ -209,6 +211,15 @@ class MacosSettings:
 
     def gaps(self) -> Mapping[str, str]:
         return self._unsure
+
+    def protected(self, items: Sequence[Item]) -> list[str]:
+        domains = {item.group: _split(item)[0] for item in items}
+        cant_change = {
+            group
+            for group, domain in domains.items()
+            if not preferences.can_write(_bare(domain), this_mac_only=domain.startswith(ONE_MAC))
+        }
+        return sorted(self._protected | cant_change)
 
     def why_unsure(self, item: Item) -> str | None:
         return self._unsure.get(f"{item.group} {_split(item)[1]}") or self._unsure.get(item.group)

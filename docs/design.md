@@ -195,7 +195,8 @@ the rest, without knowing any part by name:
 
 It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
 can [take one from another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get
-items, and [which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps:
+items, [what needs Full Disk Access](#full-disk-access-is-said-once), and
+[which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps:
 what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose,
 so it isn't one.
 
@@ -208,6 +209,28 @@ so it isn't one.
 - **A name is logged and a value isn't,** so a part never puts one in the other.
 - **A part says which items take effect only after signing out,** and the apply names them at its end. What has to
   restart, the part restarts itself, so the core knows no process.
+
+## Full Disk Access is said once
+
+macOS keeps the settings of some apps from other programs, unless the app that kitroll runs in has Full Disk Access.
+[safari.md](safari.md) says what that is for and what else it allows.
+
+- **It is one message in each run,** and not one for each app: the reason and what to do are the same for all of them.
+  An item that waits or fails because of it has only a short reason.
+- **It comes after the look at this Mac and before any question,** so that somebody can stop there, turn it on and start
+  again. `add-mac` has it before it opens the list in the editor, since what is missing there isn't seen.
+- **Without it, the rest goes on.** Most of a Mac needs no such access, and it is a lot to give: everything that runs in
+  that app gets it too. So the message says that, and kitroll doesn't insist.
+- **Each part says what needs it** (`protected`), and the core leaves out what is under `skip`. What can be read and not
+  set, such as the settings for accessibility, counts only if an apply would set it.
+- **kitroll never opens a file to find out.** macOS could ask on the screen whether it may, and on a Mac without one
+  nobody sees that. It asks the system whether it could (`os.access`).
+- **Settings that only the file shows count as protected too.** kitroll reads them with the program `defaults`, which
+  shows none, and no error, if macOS doesn't let it. So if it shows none, kitroll looks in the file, once the system has
+  said that it may. Otherwise the next save would take all of an app's settings out of the folder.
+- **The app is the one that macOS says kitroll was started by,** in an environment variable that isn't documented. If
+  there is none, or the app doesn't run, the message says "the app that kitroll runs in, such as Terminal". Over SSH
+  there is no app, and the access is a switch of Remote Login.
 
 ## Homebrew installs the apps
 

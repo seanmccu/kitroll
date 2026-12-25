@@ -8,6 +8,7 @@ import plistlib
 import pwd
 import re
 from collections.abc import Mapping
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -21,20 +22,29 @@ NO_DATE = re.compile(rb"<date>(?!(?!0000)\d{4}-)[^<]*</date>")
 
 
 class Protected(KitrollError):
-    """macOS doesn't let kitroll read or change the settings of a domain."""
+    """macOS doesn't let kitroll read or change the settings of a domain. What to do about it is said once, for all of
+    them (full_disk_access.py)."""
 
 
 def read(runner: Runner, domain: str, *, this_mac_only: bool = False) -> dict[str, Any]:
     """All settings of a domain, by name. Empty if it has none. With this_mac_only, the ones that macOS keeps apart for
     this one Mac. Raises Protected if macOS doesn't let kitroll read them."""
-    _refuse_protected(domain, this_mac_only, "read")
-    return _parsed(runner, runner.run(_defaults("export", domain, this_mac_only)).stdout)
+    here: dict[str, Any] = {}
+    protected = _is_protected(domain, this_mac_only, os.R_OK)
+    if not protected:
+        here = _parsed(runner, runner.run(_defaults("export", domain, this_mac_only)).stdout)
+        # Not for one Mac's settings: a Mac can have files there of the one that it was set up from
+        protected = not here and not this_mac_only and _has_settings(runner, domain)
+    if protected:
+        raise Protected("kitroll needs Full Disk Access to read it")
+    return here
 
 
 def write(runner: Runner, domain: str, settings: Mapping[str, object], *, this_mac_only: bool = False) -> None:
     """Set these settings of a domain. Its others stay as they are. Raises a KitrollError if one wasn't set, which is
     Protected if macOS doesn't let kitroll change them."""
-    _refuse_protected(domain, this_mac_only, "change")
+    if not can_write(domain, this_mac_only=this_mac_only):
+        raise Protected("kitroll needs Full Disk Access to change it")
     # As input, and not with defaults write, where each value would be on a command line that other programs can see
     data = plistlib.dumps(dict(settings), fmt=plistlib.FMT_BINARY)
     runner.run(_defaults("import", domain, this_mac_only), input=data)
@@ -42,6 +52,11 @@ def write(runner: Runner, domain: str, settings: Mapping[str, object], *, this_m
     here = read(runner, domain, this_mac_only=this_mac_only)
     if missing := [name for name, value in settings.items() if name not in here or here[name] != value]:
         raise KitrollError(f"macOS didn't keep what kitroll set in {domain}, and gave no reason: {', '.join(missing)}")
+
+
+def can_write(domain: str, *, this_mac_only: bool = False) -> bool:
+    """Whether macOS lets kitroll change the settings of a domain."""
+    return not _is_protected(domain, this_mac_only, os.W_OK)
 
 
 def to_xml(runner: Runner, settings: Mapping[str, object]) -> bytes:
@@ -77,16 +92,28 @@ def _defaults(what: str, domain: str, this_mac_only: bool) -> list[str]:
     return ["defaults", *(["-currentHost"] if this_mac_only else []), what, domain, "-"]
 
 
-def _refuse_protected(domain: str, this_mac_only: bool, to: str) -> None:
-    """Raise Protected if the domain has a file that can't be read, or changed. defaults shows no settings then and no
-    error, as if there were none. The settings for accessibility can be read but not changed."""
+def _has_settings(runner: Runner, domain: str) -> bool:
+    """Whether a file of the domain has settings in it. If macOS lets kitroll read it and not the program defaults, that
+    shows none and no error, and a save would take them for removed."""
+    for folder in _folders(domain):
+        path = folder / f"{domain}.plist"
+        with suppress(KitrollError):  # one that isn't a property list has none for macOS either
+            if os.access(path, os.R_OK) and _parsed(runner, _converted(runner, "xml1", path.read_bytes())):
+                return True
+    return False
+
+
+def _is_protected(domain: str, this_mac_only: bool, access: int) -> bool:
+    """Whether the domain has a file that can't be read, or changed. defaults shows no settings then and no error, as if
+    there were none. The settings for accessibility can be read but not changed."""
     # The name of a file for one Mac has the identifier of its hardware in it. The folder says enough
     name = "ByHost" if this_mac_only else f"{domain}.plist"
-    # The second one is the app's own folder. A sandboxed app has one, such as TextEdit
-    for folder in (HOME / "Library/Preferences", HOME / "Library/Containers" / domain / "Data/Library/Preferences"):
-        # Not by opening it: macOS can ask on the screen before it lets one app open another's files
-        if os.path.exists(folder / name) and not os.access(folder / name, os.R_OK if to == "read" else os.W_OK):
-            raise Protected(
-                f"macOS doesn't let kitroll {to} the settings of {domain}. To allow it, give the app that kitroll runs "
-                "in, such as Terminal, Full Disk Access in System Settings > Privacy & Security"
-            )
+    # Not by opening it: macOS can ask on the screen before it lets one app open another's files
+    paths = [folder / name for folder in _folders(domain)]
+    return any(os.path.exists(path) and not os.access(path, access) for path in paths)
+
+
+def _folders(domain: str) -> tuple[Path, Path]:
+    """Where the file of a domain can be. The second one is the app's own folder. A sandboxed app has one, such as
+    TextEdit."""
+    return HOME / "Library/Preferences", HOME / "Library/Containers" / domain / "Data/Library/Preferences"

@@ -173,6 +173,9 @@ class ConfigFiles:
             _item_name(name): "to keep it, add it to files in kitroll.toml" for name in unlisted
         }
 
+    def protected(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()
+
     def why_unsure(self, item: Item) -> None:
         return None  # a file is there or it isn't
 

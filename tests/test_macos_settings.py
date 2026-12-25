@@ -232,10 +232,33 @@ def test_a_protected_domain_waits_and_the_others_go_on(mac: Account, folder: Pat
     assert "RichText = false" in text and "orientation" in text and "autohide" not in text
     assert waiting.keys() == {"setting com.apple.TextEdit RichText"}
     (why,) = waiting.values()
-    assert why.startswith("macOS doesn't let kitroll read the settings of com.apple.TextEdit") and "Full Disk" in why
+    assert why == "kitroll needs Full Disk Access to read it"
     # Also when nothing of it is saved, so that nobody takes it for unchanged. Under skip, it is left out on purpose
     assert gaps(compare([MacosSettings(mac)], folder, [], {}), []) == {"setting com.apple.TextEdit": why}
     assert gaps(compare([MacosSettings(mac)], folder, [], {}), ["setting com.apple.TextEdit"]) == {}
+
+
+def test_each_domain_that_needs_full_disk_access_is_named_once(mac: Account, folder: Path) -> None:
+    accessibility = "com.apple.universalaccess"
+    mac.set(accessibility, {"reduceMotion": True, "stickyKey": True})
+    mac.set(DOCK, {"autohide": True})
+    mac.set(SAVER, {"idleTime": 300}, this_mac_only=True)
+    save(mac, folder)
+    part = MacosSettings(mac)
+    items = part.load(folder)
+    part.read()
+    assert len(items) == 4 and part.protected(items) == []
+    mac.protect("com.apple.TextEdit")
+    mac.protect_from_changes(accessibility)
+    (mac.home / "Library/Preferences/ByHost").chmod(0o555)
+    # What can be read counts only for an apply that is about to set it
+    part.read()
+    assert part.protected([]) == ["setting com.apple.TextEdit"]
+    assert part.protected(items) == [
+        "setting com.apple.TextEdit",
+        f"setting {accessibility}",
+        f"setting currentHost {SAVER}",
+    ]
 
 
 # Apply
@@ -296,8 +319,7 @@ def test_what_macos_lets_only_be_read_waits_and_nothing_is_written(mac: Account,
     mac.protect_from_changes(domain)
     mac.ran.clear()
     problem = apply(mac, folder)[f"setting {domain} reduceMotion"].problem
-    assert str(problem).startswith(f"macOS doesn't let kitroll change the settings of {domain}. To allow it, ")
-    assert "Full Disk Access" in str(problem)
+    assert str(problem) == "kitroll needs Full Disk Access to change it"
     assert [command[-2] for command in mac.ran if "import" in command] == [DOCK]
     assert mac.here(domain) == {"stickyKey": True} and mac.here(DOCK) == {"autohide": True}
     assert [item.name for item in to_do(mac, folder)] == [f"setting {domain} reduceMotion"]

@@ -23,6 +23,8 @@ class Shelf:
         self.asked: list[list[str]] = []
         self.unsaved: dict[str, str] = {}
         self.unsure: dict[str, str] = {}  # what this Mac can't tell whether it has, and why
+        self.cant_read: list[str] = []  # what needs Full Disk Access to be read, by the names of items or groups
+        self.cant_change: list[str] = []  # and to be set
         self.first: dict[str, str] = {}  # what needs an edit of kitroll.toml first, and which
         self.whole = False  # whether its groups are only taken as a whole
         self.wanted: list[str] = []  # the items that it was asked what to close for, before the last apply
@@ -68,6 +70,9 @@ class Shelf:
 
     def gaps(self) -> dict[str, str]:
         return self.unsaved
+
+    def protected(self, items: Sequence[Item]) -> list[str]:
+        return [*self.cant_read, *(item.name for item in items if item.name in self.cant_change)]
 
     def why_unsure(self, item: Item) -> str | None:
         return self.unsure.get(item.name)
