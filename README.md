@@ -36,8 +36,9 @@ of your own, which can be empty.
 kitroll add https://github.com/you/my-macs.git
 ```
 
-It asks what this Mac is called, makes a folder for it in the repo, and saves what is on it now. List the config files
-you want to keep in `~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`.
+It asks what this Mac is called, and opens a list of what is on it in your editor. Delete the lines of what it shouldn't
+save. After a yes, the rest goes to a folder for this Mac in the repo. List the config files you want to keep in
+`~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`.
 
 **Set up this Mac from one in the repo,** such as one that was wiped, or a new one in place of an old one:
 

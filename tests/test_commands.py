@@ -14,7 +14,7 @@ from apples import tile
 from brew import INSTALL, Brew
 from bundles import install
 from defaults import from_xml
-from macs import SECRET, URL, GitHub, Machine
+from macs import SECRET, URL, GitHub, Machine, changing
 from shelf import Shelf
 
 from kitroll import all_parts, app_commands, cli, commands, machine_file, progress, waiting
@@ -89,21 +89,19 @@ def test_add_saves_the_first_mac(github: GitHub, desktop: Machine, capsys: Captu
 @pytest.mark.parametrize(("typed", "name"), [("\ny\n", "someones-mac-pro-2"), ("laptop\nyes\n", "laptop")])
 def test_add_asks_for_the_name_and_whether_to_add_it(typed: str, name: str, github: GitHub, desktop: Machine) -> None:
     """Return takes the computer's name, as a folder can have it."""
-    assert desktop.run("add", URL, typed=typed) == 0
+    assert desktop.run("add", URL, typed=typed, editor="true") == 0
     assert github.files(name).keys() == {"kitroll.toml", "checklist.toml"}
     asked = desktop.screen.getvalue()
+    assert "kitroll: waiting until you close the list in your editor\n" in asked
     assert "What is this Mac called? It is the name of its folder in the repo [someones-mac-pro-2] " in asked
     assert asked.endswith(f"Add this Mac to the settings repo as {name}, the first one in it? [y/N] ")
 
 
-@pytest.mark.parametrize("typed", ["y\n", None])
-def test_add_saves_a_later_mac_to_a_folder_of_its_own(
-    typed: str | None, github: GitHub, new: Machine, capsys: Capture
-) -> None:
+def test_add_saves_a_later_mac_to_a_folder_of_its_own(github: GitHub, new: Machine, capsys: Capture) -> None:
     github.edit("machines/attic/kitroll.toml", "")
     commits, desktops = github.commits(), github.files("desktop")
     new.brew.here = ['brew "tool"']
-    assert new.run("add", URL, "--name", "laptop", *([] if typed else ["--no-confirm"]), typed=typed) == 0
+    assert new.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     folder = new.home.repo / "machines/laptop"
     assert capsys.readouterr().out == (
         "==> To save\n"
@@ -114,9 +112,6 @@ def test_add_saves_a_later_mac_to_a_folder_of_its_own(
         "==> Saved laptop: a new Mac, 1 app, 2 system settings\n"
         f"    to keep config files too, list them in {folder / 'kitroll.toml'}, and run kitroll save\n"
     )
-    # The question names the Macs that are there, for somebody with more than one settings repo
-    question = "Add this Mac to the settings repo as laptop, next to attic, desktop? [y/N] "
-    assert new.screen.getvalue() == (question if typed else "")
     assert github.files("laptop").keys() == {"Brewfile", "checklist.toml", "kitroll.toml"}
     assert github.files("desktop") == desktops
     assert github.commits() == ["laptop: a new Mac, 1 app, 2 system settings", *commits]
@@ -127,13 +122,191 @@ def test_add_saves_a_later_mac_to_a_folder_of_its_own(
 
 def test_add_changes_nothing_without_a_yes(github: GitHub, new: Machine, capsys: Capture) -> None:
     before = github.commits()
-    assert new.run("add", URL, "--name", "laptop", typed="n\n") == 0
-    assert capsys.readouterr().out.endswith("==> Nothing was saved, and this Mac isn't set up\n")
-    assert nothing_left(new, before)
-    # Nobody is there to answer
-    for argv, option in ((["--name", "laptop"], "--no-confirm"), (["--no-confirm"], "--name")):
-        assert new.run("add", URL, *argv) == 1
-        assert f"or use {option}\n" in capsys.readouterr().err and nothing_left(new, before)
+    # The question names the Macs that are there, for somebody with more than one settings repo
+    question = "Add this Mac to the settings repo as laptop, next to desktop? [y/N] "
+    for typed, code in (("n\n", 0), ("\n", 0), ("", 1)):  # and Ctrl+D
+        assert new.run("add", URL, "--name", "laptop", typed=typed, editor="true") == code
+        said = "==> To save\n    2 system settings\n    kitroll.toml: new\n"
+        assert capsys.readouterr().out == said + ("" if code else f"{NOT_ADDED}\n")
+        assert question in new.screen.getvalue() and nothing_left(new, before)
+
+
+@pytest.mark.parametrize(
+    ("argv", "typed", "option"),
+    [
+        (["--name", "laptop"], None, "--no-confirm"),
+        (["--name", "laptop", "--quiet"], "y\n", "--no-confirm"),
+        (["--no-confirm"], None, "--name"),
+    ],
+)
+def test_add_needs_somebody_to_answer_or_the_option_to_use_instead(
+    argv: list[str], typed: str | None, option: str, github: GitHub, new: Machine, tmp_path: Path, capsys: Capture
+) -> None:
+    opened = tmp_path / "opened"
+    assert new.run("add", URL, *argv, typed=typed, editor=f"touch {opened}") == 1
+    assert f"or use {option}\n" in capsys.readouterr().err + new.screen.getvalue()
+    assert nothing_left(new, github.commits()) and not opened.exists()
+
+
+# The list of add in the editor
+
+
+NOT_ADDED = "==> Nothing was saved, and this Mac isn't set up"
+PRIVATE = "made-up-private-value"
+
+
+@pytest.fixture
+def adding(new: Machine) -> Machine:
+    """A new Mac with two command line tools and two apps that have settings."""
+    with_apps(new, viewer={"theme": PRIVATE, "wrapLines": True}, editor={"theme": "made-up-value"})
+    new.brew.here += ['brew "tool"', 'brew "other"']
+    return new
+
+
+def objects(github: GitHub) -> str:
+    """Everything in the settings repo, also what only an earlier commit has, or none."""
+    listed = github.git("cat-file", "--batch-all-objects", "--batch-check").splitlines()
+    names = [line.split()[0] for line in listed if line.split()[1] != "tree"]
+    return "".join(github.git("cat-file", "-p", name) for name in names)
+
+
+def test_add_opens_a_list_of_what_it_is_going_to_save(adding: Machine, tmp_path: Path) -> None:
+    seen = tmp_path / "seen"
+    assert adding.run("add", URL, "--name", "laptop", typed="n\n", editor=changing(f"tee {seen}")) == 0
+    lines = seen.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "# This is what kitroll found on this Mac and is going to save. Delete the"
+    assert lines[lines.index("") :] == [
+        "",
+        "# 4 apps",
+        "brew other",
+        "brew tool",
+        "cask editor",
+        "cask viewer",
+        "",
+        "# 3 app settings",
+        "setting com.example.editor  # 1 app setting",
+        "#     theme",
+        "setting com.example.viewer  # 2 app settings",
+        "#     theme, wrapLines",
+        "",
+        "# 2 system settings",
+        "system power_ac_sleep  # 0",
+        "system remote_login  # on",
+    ]
+
+
+def test_what_the_user_deletes_from_the_list_is_left_out_for_good(
+    github: GitHub, adding: Machine, capsys: Capture
+) -> None:
+    editor = changing("grep -v -e '^brew tool' -e '^setting com.example.viewer' -e '^system remote'")
+    assert adding.run("add", URL, "--name", "laptop", typed="y\n", editor=editor) == 0
+    folder = adding.home.repo / "machines/laptop"
+    assert capsys.readouterr().out == (
+        "==> To save\n"
+        "    3 apps, 1 app setting, 1 system setting\n"
+        "    kitroll.toml: new\n"
+        "==> Left out from now on, under skip in kitroll.toml\n"
+        "    brew tool\n"
+        "    setting com.example.viewer\n"
+        "    system remote_login\n"
+        "==> Saved laptop: a new Mac, 3 apps, 1 app setting, 1 system setting\n"
+        f"    to keep config files too, list them in {folder / 'kitroll.toml'}, and run kitroll save\n"
+    )
+    files = github.files("laptop")
+    assert files["Brewfile"] == 'brew "other"\ncask "editor"\ncask "viewer"\n'
+    assert files["checklist.toml"] == "[system]\npower_ac_sleep = 0\n"
+    choices = machine_file.read(folder / "kitroll.toml")
+    assert choices.skip == ("brew tool", "setting com.example.viewer", "system remote_login")
+    # No commit ever had it
+    assert "made-up-value" in objects(github) and PRIVATE not in objects(github)
+    # A later save leaves it out too, with what the app has by then
+    adding.defaults.set("com.example.viewer", {"theme": PRIVATE, "wrapLines": False, "showRuler": True})
+    assert adding.run("save", "--no-confirm") == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n"
+    assert PRIVATE not in objects(github)
+
+
+@pytest.mark.parametrize("command", ["true", "grep '^#'", "echo; echo '  # brew tool'"])
+def test_a_list_with_nothing_left_in_it_stops_add(
+    command: str, github: GitHub, adding: Machine, capsys: Capture
+) -> None:
+    before = github.commits()
+    assert adding.run("add", URL, "--name", "laptop", typed="y\n", editor=changing(command)) == 0
+    assert capsys.readouterr().out == f"{NOT_ADDED}\n"
+    assert "Add this Mac" not in adding.screen.getvalue() and nothing_left(adding, before)
+
+
+def test_a_line_that_isnt_in_the_list_is_named_and_the_users_changes_are_kept(
+    github: GitHub, adding: Machine, tmp_path: Path, capsys: Capture
+) -> None:
+    again = tmp_path / "again"
+    editor = changing(
+        f"if [ -e {again} ]; then grep -v {PRIVATE}; else touch {again}; echo {PRIVATE}; grep -v tool; fi"
+    )
+    assert adding.run("add", URL, "--name", "laptop", typed="\ny\n", editor=editor) == 0
+    out = capsys.readouterr().out
+    assert out.startswith(f"    !! line 1 isn't in the list: {PRIVATE}\n==> To save\n")
+    assert "Stop here, and lose what you changed in the list? [y/N] " in adding.screen.getvalue()
+    # Its first change is still there after the second
+    assert "tool" not in github.files("laptop")["Brewfile"]
+    assert "line 1 isn't in the list: ***\n" in adding.log() and PRIVATE not in adding.log()
+
+
+def test_the_user_can_give_up_on_a_list_with_an_unknown_line(github: GitHub, adding: Machine, capsys: Capture) -> None:
+    before = github.commits()
+    assert adding.run("add", URL, "--name", "laptop", typed="y\n", editor=changing("cat; echo brew tol")) == 0
+    out = capsys.readouterr().out
+    assert "isn't in the list: brew tol\n" in out and out.endswith(f"{NOT_ADDED}\n") and nothing_left(adding, before)
+
+
+def test_the_list_is_only_for_the_user_and_is_gone_afterwards(
+    adding: Machine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "temporary").mkdir()
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "temporary"))
+    monkeypatch.setattr("tempfile.tempdir", None)  # where it remembers the folder
+    seen = tmp_path / "seen"
+    editor = f'look() {{ ls -ld "$(dirname "$1")" > {seen}; echo "$1" >> {seen}; }}; look'
+    assert adding.run("add", URL, "--name", "laptop", typed="y\n", editor=editor) == 0
+    mode, path = seen.read_text(encoding="utf-8").splitlines()
+    assert mode.startswith("drwx------")
+    assert path.startswith(str(tmp_path / "temporary")) and not Path(path).parent.exists()
+    assert "made-up-value" not in adding.log() and PRIVATE not in adding.log()
+
+
+@pytest.mark.parametrize("code", [126, 127])
+def test_an_editor_that_doesnt_start_is_an_error(code: int, github: GitHub, adding: Machine) -> None:
+    before = github.commits()
+    assert adding.run("add", URL, "--name", "laptop", typed="y\n", editor=f"exit {code};") == 1
+    assert f"kitroll: error: your editor couldn't be started (exit {code})" in adding.screen.getvalue()
+    assert nothing_left(adding, before)
+
+
+def test_what_the_user_saved_counts_whatever_the_editor_ends_with(github: GitHub, adding: Machine) -> None:
+    """Apple's vi ends with 1 after any typo, also if the file was saved after it."""
+    editor = f'fail() {{ {changing("grep -v tool")} "$1"; return 1; }}; fail'
+    assert adding.run("add", URL, "--name", "laptop", typed="y\n", editor=editor) == 0
+    assert "tool" not in github.files("laptop")["Brewfile"]
+
+
+def test_a_secret_can_be_deleted_from_the_list_the_next_time(github: GitHub, adding: Machine) -> None:
+    """The list that the user changed is gone by then, and so is the new kitroll.toml."""
+    before = github.commits()
+    adding.defaults.set("com.example.viewer", {"theme": SECRET})
+    assert adding.run("add", URL, "--name", "laptop", typed="y\n", editor="true") == 1
+    error = adding.screen.getvalue()
+    assert "gitleaks found what looks like a secret, so nothing was saved" in error
+    assert "delete its line from the list" in error and nothing_left(adding, before)
+    editor = changing("grep -v com.example.viewer")
+    assert adding.run("add", URL, "--name", "laptop", typed="y\n", editor=editor) == 0
+    assert SECRET not in objects(github)
+
+
+def test_add_opens_no_editor_if_there_is_nothing_to_choose_from(new: Machine, tmp_path: Path) -> None:
+    at_defaults(new)
+    opened = tmp_path / "opened"
+    assert new.run("add", URL, "--name", "laptop", typed="y\n", editor=f"touch {opened};") == 0
+    assert new.home.repo.exists() and not opened.exists()
 
 
 @pytest.mark.parametrize("name", ["", "My Mac", "../desktop", "-x", "Desktop", "a/b", "café"])

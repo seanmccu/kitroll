@@ -55,7 +55,8 @@ folder of its own, so its own config files and its own kitroll. But it is the sa
 shared: change them to what the other Mac has before the scenario goes on with it. `several_macs.py` is an example.
 
 `world.kitroll(..., typed="n\n")` runs kitroll with somebody at a terminal who types that. Without `typed` nobody is
-there to answer, so a command that asks needs its option, such as `--no-confirm`.
+there to answer, so a command that asks needs its option, such as `--no-confirm`. For what a user does in their editor,
+set git's `core.editor` to a command: `choosing_what_to_save.py` is an example.
 
 After each scenario the test checks that the kitroll under test is what ran, that no planted secret is in the settings
 repo or a log, that no log has a line of a file that `world.write` wrote, and that no app was removed. It checks all

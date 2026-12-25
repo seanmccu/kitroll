@@ -111,6 +111,11 @@ class GitHub:
         return self.git("log", "--format=%s", "main").splitlines()
 
 
+def changing(command: str) -> str:
+    """An editor for Machine.run: this shell command gets the file, and what it prints is what the user saves."""
+    return f'change() {{ {{ {command}; }} < "$1" > "$1.new"; mv "$1.new" "$1"; }}; change'
+
+
 class Machine:
     """One Mac."""
 
@@ -141,8 +146,9 @@ class Machine:
         text = f"files = {json.dumps(names)}\nskip = {json.dumps(list(skip))}\n"
         (self.folder / "kitroll.toml").write_text(text, encoding="utf-8")
 
-    def run(self, *argv: str, typed: str | None = None) -> int:
-        """Run kitroll here. With typed, the user is at a terminal and types that."""
+    def run(self, *argv: str, typed: str | None = None, editor: str = "") -> int:
+        """Run kitroll here. With typed, the user is at a terminal and types that. editor is what they do in
+        their editor: a command for the shell, which gets the path of the file after it."""
         patch = self.github.monkeypatch
         patch.setenv("HOME", str(self.user))
         patch.setattr(apps, "APPLICATIONS", self.applications)
@@ -150,6 +156,8 @@ class Machine:
         patch.setattr(Programs, "desktop", self.desktop)
         with patch.context() as terminal:
             self.screen = Terminal()
+            if editor:
+                terminal.setenv("GIT_EDITOR", editor)
             if typed is not None:
                 terminal.setattr(sys, "stdin", Terminal(typed))
                 terminal.setattr(sys, "stderr", self.screen)

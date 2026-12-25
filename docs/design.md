@@ -60,6 +60,21 @@ settings repo as a new one, and `kitroll setup` sets up this Mac from one in the
   to pick a command.
 - **`add` names the Macs in the repo in its question.** Somebody with more than one settings repo sees there that it is
   the wrong one.
+- **What `add` saves is edited in the user's editor,** as a commit message is in git's. The first save has everything
+  that kitroll found, and it is the one to leave things out of: what was pushed once stays in the history.
+  - **A yes or no is too little for it.** Whoever finds one private name in 300 lines would have to answer no, find out
+    how `skip` works, and start over.
+  - **Numbers to pick, as in `compare`, are for taking a few things out of many.** Here most of it is wanted. A list
+    that is longer than the screen is hard to pick numbers from, and an editor can search in it.
+  - **A pull request would come too late:** what is on its branch is in the repo already.
+  - **What was deleted goes under `skip`,** or the next save would add it. It is one rule for all, and the file says so.
+  - **The names of an app's settings are comments under its line.** They are what shows that something private is in
+    there. A line for each would be hundreds of lines to go through for one that is wrong.
+  - **An unknown line is an error.** It can be a line that was changed by accident. Taken for a deleted one, it would
+    leave something out that nobody wanted to leave out.
+  - **There is one question after it.** Closing an editor isn't a yes: with `vi` it is what somebody does who wants out.
+    For the same reason the editor's exit code says nothing, unless it couldn't be started. Apple's `vi` ends with 1
+    after any typo, also if the file was saved after it.
 - **`setup` makes this Mac the one by that name.** There is one Mac for each name, so the name says all there is to say,
   and it asks nothing before the apply. It changes nothing in the repo, so nothing there can be lost.
 - **A new Mac that should be like another one is still a new one.** It starts with `add`, and takes what it wants with
@@ -96,8 +111,9 @@ what was chosen.
 - **The part says that its groups are only taken as a whole,** with a field of its items (`whole`), since the core knows
   no part by name. It is only about the list: `--take` and `skip` still take the name of one item.
 - **In the other commands such an app is one line too,** for what comes from the folder, leaves it or waits. Only what a
-  save adds is listed one by one, because that is where somebody can see that something private gets into the repo. The
-  commit's message and `status --json` have a line for each as well: they are a record, and not a list to read.
+  save adds is listed one by one, because that is where somebody can see that something private gets into the repo. In
+  [the list of `add`](#two-commands-to-start-with), the names under an app's line are for that. The commit's message and
+  `status --json` have a line for each as well: they are a record, and not a list to read.
 - **The answer is the go-ahead.** The list shows the old and the new value, so a second question would ask the same.
 - **The folder comes first, and then the Mac.** So the secret scan, the commit and the push, which can say no, come
   before anything on the Mac changes.

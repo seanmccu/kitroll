@@ -18,20 +18,23 @@ from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
 from kitroll.choosing import Choices
 from kitroll.compare import Comparison, Difference, counted, never_got, still_waiting
+from kitroll.editing import SaveList, edit
 from kitroll.errors import KitrollError
 from kitroll.home import Home
 from kitroll.lock import hold
 from kitroll.parts import Item, Part, Result
 from kitroll.progress import Progress
 from kitroll.report import Report
-from kitroll.runner import Runner
+from kitroll.runner import TerminalRunner
 from kitroll.settings import Settings, with_values
 from kitroll.settings_repo import MAC_FILE, SecretFound, SettingsRepo
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 EDITED = f"{MAC_FILE}: changed"  # the line about the user's own edit of it
+NEW_FILE = f"{MAC_FILE}: new"
 NO_CONFIRM = "--no-confirm"  # the option to use instead of an answer about a list
 APPLY_THIS = "Apply this to this Mac?"
+ADD_THIS = "Add this Mac to the settings repo"
 
 
 @dataclass(frozen=True)
@@ -41,7 +44,7 @@ class Kitroll:
     home: Home
     settings: Settings
     user: Path  # the user's home folder
-    runner: Runner
+    runner: TerminalRunner
     why_not_private: Callable[[str], str | None]
     report: Report
     progress: Progress
@@ -104,7 +107,9 @@ class Kitroll:
 
 def add(kitroll: Kitroll, url: str, name: str | None, *, no_confirm: bool) -> None:
     """Add this Mac to the settings repo as a new one, the first or a later one: give it a folder there, and save what
-    is on it now."""
+    is on it now, but for what the user takes out."""
+    if not no_confirm:
+        kitroll.asker.check(f"{ADD_THIS}?", NO_CONFIRM)
     with _draft(kitroll, url) as repo:
         macs = repo.macs()
         name = _new_name(kitroll, macs, url, name)
@@ -112,19 +117,57 @@ def add(kitroll: Kitroll, url: str, name: str | None, *, no_confirm: bool) -> No
         folder = repo.folder(name)
         if folder.exists():
             raise KitrollError(f"the settings repo has a folder for {name} that kitroll didn't make: remove it first")
-        files.replace(folder / MAC_FILE, machine_file.NEW_TEXT.encode(), 0o644)
+        files.replace(folder / MAC_FILE, machine_file.new_text([]).encode(), 0o644)
         with kitroll.progress.show("looking at this Mac"):
             found = kitroll.look(folder)
-        _show(kitroll.report, found, [f"{MAC_FILE}: new"])
-        # Somebody with several settings repos sees here whether this is the right one
-        where = f"next to {', '.join(macs)}" if macs else "the first one in it"
-        if not (no_confirm or kitroll.asker.yes(f"Add this Mac to the settings repo as {name}, {where}?", NO_CONFIRM)):
-            kitroll.report.heading("Nothing was saved, and this Mac isn't set up")
-            return
-        _save(kitroll, repo, name, found, [f"{MAC_FILE}: new"], what="a new Mac")
+        if no_confirm:
+            _show(kitroll.report, found, [NEW_FILE])
+        else:
+            left = _let_edit(kitroll, found, folder / MAC_FILE)
+            # Somebody with several settings repos sees here whether this is the right one
+            where = f"next to {', '.join(macs)}" if macs else "the first one in it"
+            if left is None or not kitroll.asker.yes(f"{ADD_THIS} as {name}, {where}?", NO_CONFIRM):
+                kitroll.report.heading("Nothing was saved, and this Mac isn't set up")
+                return
+            found = left
+        try:
+            _save(kitroll, repo, name, found, [NEW_FILE], what="a new Mac")
+        except SecretFound as e:
+            raise SecretFound(
+                e.where,
+                "Take it out on this Mac, or run this again without --no-confirm and delete its line from the list. If "
+                "it is no secret, add that line to .gitleaksignore in the settings repo, such as on GitHub, and run "
+                "this again",
+            ) from None
         _finish(kitroll, config, {})
         mac_file = kitroll.repo(kitroll.home.repo).folder(name) / MAC_FILE
         kitroll.report.item(f"to keep config files too, list them in {mac_file}, and run kitroll save")
+
+
+def _let_edit(kitroll: Kitroll, found: list[Comparison], mac_file: Path) -> list[Comparison] | None:
+    """Let the user delete what a new Mac shouldn't save, from a list in their editor. That goes under skip in this
+    kitroll.toml, and what this returns is without it. None if they left nothing, or gave up."""
+    report, listed = kitroll.report, SaveList(found)
+    text = listed.text
+    while listed.entries:
+        kitroll.note("waiting until you close the list in your editor")
+        text = edit(kitroll.runner, text)
+        if not (unknown := listed.unknown(text)):
+            break
+        for number, line in unknown:
+            report.warn(f"line {number} isn't in the list", line)
+        if kitroll.asker.yes("Stop here, and lose what you changed in the list?", NO_CONFIRM):
+            return None
+    left_out = listed.left_out(text)
+    if left_out and len(left_out) == len(listed.entries):
+        return None
+    files.replace(mac_file, machine_file.new_text([entry.name for entry in left_out]).encode(), 0o644)
+    gone = {item for entry in left_out for item in entry.items}
+    found = compare.only(found, lambda item: item not in gone)
+    _list(report, "To save", [(line, "") for line in (compare.summary(found), NEW_FILE) if line])
+    _list(report, f"Left out from now on, under skip in {MAC_FILE}", [(entry.name, "") for entry in left_out])
+    _problems(report, found)
+    return found
 
 
 def setup(kitroll: Kitroll, url: str, name: str | None, *, no_confirm: bool) -> None:
@@ -655,11 +698,6 @@ def _in_full(command: str) -> str:
     written out: with one, a command could look like another. Only the first line starts where those of a report do."""
     shown = "".join(c if c.isprintable() or c == "\n" else c.encode("unicode_escape").decode() for c in command)
     return shown.replace("\n", "\n" + " " * 8)
-
-
-def _there(change: Difference) -> tuple[str, str]:
-    """What another Mac has: the item, and its value apart."""
-    return change.name, change.here.shown if change.here else ""
 
 
 def _to_set(item: Item) -> str:

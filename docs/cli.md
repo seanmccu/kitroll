@@ -77,7 +77,8 @@ to anything else, such as what this Mac is called.
 | `<question> [<default>]` | a text. Only Return takes the default |
 | `<question> [numbers such as 3 5-8, or Return for none]` | any numbers from the list above it, and ranges of them. Only Return picks none |
 
-An answer that doesn't fit is asked again, also if only a part of it is wrong.
+An answer that doesn't fit is asked again, also if only a part of it is wrong. [`add`](#the-list-in-your-editor) also
+opens a list in your editor.
 
 Without an answer, the command stops there and exits with 1, and the error names the option to use instead. Only
 [`compare`](#compare) does without one in a script: it shows what differs, and that is no error.
@@ -172,24 +173,32 @@ own. It can be empty: then this is the first Mac in it.
 2. It asks what this Mac is called, which is the name of its folder in the repo. Return takes the computer's name.
    `--name` answers it, and so does `machine.name` in the [settings](#settings). A name has small letters, digits and
    dashes.
-3. It lists what it is going to save, and asks. The question names the Macs that the repo has, so that you see whether
-   it is the right one. With `--no-confirm` it doesn't ask.
-4. It saves this Mac, as [`kitroll save`](#save) does, with a [`kitroll.toml`](settings-repo.md#kitrolltoml) that has
-   every key explained and empty.
-5. It writes `repo.url` and `machine.name` to the settings file.
+3. It opens [a list of what it is going to save](#the-list-in-your-editor) in your editor. Delete the lines of what it
+   shouldn't save, save the file and close it.
+4. It says how much it saves and what you left out, and asks. The question names the Macs that the repo has, so that you
+   see whether it is the right one.
+5. It saves this Mac, as [`kitroll save`](#save) does, with a [`kitroll.toml`](settings-repo.md#kitrolltoml) that has
+   every key explained, and what you left out under `skip`.
+6. It writes `repo.url` and `machine.name` to the settings file.
 
 ```
 $ kitroll add https://github.com/you/my-macs.git --name laptop
+kitroll: waiting until you close the list in your editor
 ==> To save
+    2 apps, 1 setting, 14 app settings
     kitroll.toml: new
-    cask viewer: new
-    setting com.apple.dock tilesize: new: 36.0
+==> Left out from now on, under skip in kitroll.toml
+    cask viewer
+    setting com.example.viewer
 Add this Mac to the settings repo as laptop, next to desktop? [y/N] y
-==> Saved laptop: a new Mac, 1 app, 1 setting
+==> Saved laptop: a new Mac, 2 apps, 1 setting, 14 app settings
     to keep config files too, list them in /Users/you/.kitroll/repo/machines/laptop/kitroll.toml, and run kitroll save
 ```
 
 If it stops before the push, by an error or by a no, this Mac and the repo are as they were.
+
+**With `--no-confirm`** it opens no editor and doesn't ask: it prints the list, and saves all of it. Without a terminal
+it needs that option, and says so before it does anything.
 
 It refuses:
 
@@ -198,6 +207,39 @@ It refuses:
   already: kitroll never asks for a password;
 - a name that the repo has. If this Mac is that one, use [`kitroll setup`](#setup);
 - a Mac that is set up already.
+
+#### The list in your editor
+
+It has a line for each app and each setting, by the name that `skip` takes:
+
+```
+# 3 apps
+brew gh
+cask editor
+cask viewer
+
+# 1 setting
+setting com.apple.dock tilesize  # 36.0
+
+# 226 app settings
+setting com.example.editor  # 14 app settings
+#     fontSize, showRuler, tabWidth, theme, ...
+setting com.example.viewer  # 212 app settings
+#     ...
+```
+
+- **What you delete goes under `skip`** in this Mac's [`kitroll.toml`](settings-repo.md#kitrolltoml), so no later save
+  takes it either. To save it after all, take it out there. What you leave in the list is saved.
+- **The line of an app that isn't Apple's stands for all of its settings,** also those that it gets later. Their names
+  are under it, so that you see whether something in there is private.
+- **Lines that start with `#` don't count.** If you leave no other line, nothing is saved and this Mac isn't set up.
+- **A line that isn't in the list is an error,** such as one with a typo or another value: the values are only there to
+  read. It names the line, and opens the file again as you left it.
+- **It is the editor that git opens.** `git var GIT_EDITOR` shows which one, and without a choice it is `vi`: `dd`
+  deletes a line, `:wq` saves the file and closes it. One with a window of its own has to wait until you close the file:
+  `git config --global core.editor "code --wait"`.
+- **Only you can read the file,** and it is deleted once you close it. If the scan for secrets then stops the save, the
+  next `kitroll add` starts with the whole list again.
 
 ### setup
 

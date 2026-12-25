@@ -39,7 +39,9 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="kitroll", description=DESCRIPTION, allow_abbrev=False)
     _add_common_options(p)
     names = p.add_subparsers(title="commands", dest="command", metavar="<command>")
-    add = _add_command(names, "add", "add this Mac to the settings repo as a new one, with what is on it now")
+    add = _add_command(
+        names, "add", "add this Mac to the settings repo as a new one, with what is on it now but for what you take out"
+    )
     setup = _add_command(
         names,
         "setup",
@@ -55,7 +57,10 @@ def parser() -> argparse.ArgumentParser:
     )
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    for p_no_confirm, what in ((add, "save"), (setup, "apply"), (save, "save"), (apply, "apply")):
+    add.add_argument(
+        "--no-confirm", action="store_true", help="save all of what it lists, without an editor to take something out"
+    )
+    for p_no_confirm, what in ((setup, "apply"), (save, "save"), (apply, "apply")):
         p_no_confirm.add_argument("--no-confirm", action="store_true", help=f"{what} what it lists without asking")
     for p_runs in (save, apply):
         p_runs.add_argument(
