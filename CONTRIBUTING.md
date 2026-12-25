@@ -38,7 +38,8 @@ uv run --locked python tests/live run    # run them, on a Mac in a VM
 ```
 
 It changes the settings and apps of the Mac it runs on, so on one that isn't a VM, `run` stops with an error and changes
-nothing. CI runs it. How to use it and how to add a scenario is in [live-test](.agents/skills/live-test/SKILL.md).
+nothing. CI runs it, with a job of its own for `new-mac`, which takes Homebrew away. How to use it and how to add a
+scenario is in [live-test](.agents/skills/live-test/SKILL.md).
 
 CI (`.github/workflows/ci.yml`) runs the same checks on Linux and macOS, runs kitroll from its built wheel, and scans
 the whole history for secrets. It runs on every pull request into any branch, on every push to `main`, and weekly on
@@ -59,17 +60,22 @@ There is none yet. `.github/workflows/release.yml` only holds the name on PyPI: 
 nothing in it but the name and description. It uses trusted publishing, so no token is stored anywhere, and runs in the
 `pypi` environment. Releases from a `v*` tag come with 0.1.0.
 
+Until then, `setup.sh` installs kitroll at a commit on `main`, in its line `KITROLL=`. A change that a new Mac needs is
+only there once that line names a commit that has it, in a pull request after it.
+
 ## Layout
 
 | Path | What |
 |---|---|
 | `src/kitroll/` | the package; `cli.py` is the `kitroll` command, `defaults.toml` lists its own settings, and `macos-settings.toml` the macOS settings that it saves |
+| `setup.sh` | the one command for a new Mac. `tests/test_setup.py` tests it, and runs shellcheck on it |
 | `tests/` | its tests (pytest); `check_skills.py` checks the skills for coding agents |
 | `tests/live/` | the live test, on a Mac in a VM; `test_live.py` tests its own parts |
 | `.agents/skills/`, `.claude/skills/` | skills for coding agents working here: `live-test` |
 | `README.md` | what kitroll is; PyPI shows it too |
 | `docs/cli.md` | the command-line interface |
 | `docs/settings-repo.md` | the files in a user's settings repo |
+| `docs/new-mac.md` | the one command for a new Mac |
 | `docs/several-macs.md` | how to use kitroll with several Macs, with an example |
 | `docs/apps.md` | which apps and tools are saved, and how they are installed |
 | `docs/macos-settings.md` | which macOS settings are saved, and when they take effect |

@@ -18,6 +18,7 @@
   - Settings that need an administrator, such as Remote Login and power, are saved if you changed them, and `kitroll checklist` says what to do where a Mac differs ([#36](https://github.com/seanmccu/kitroll/pull/36), [#39](https://github.com/seanmccu/kitroll/pull/39))
   - `kitroll checklist` goes through what only you can do on a Mac, such as apps to download or to close, settings that need an administrator and your own `steps`, and opens the right place for each ([#68](https://github.com/seanmccu/kitroll/pull/68), [#69](https://github.com/seanmccu/kitroll/pull/69))
   - `kitroll restore-mac` restores a Mac from the repo, after it was wiped or on a new one in its place, and ends with the checklist ([#46](https://github.com/seanmccu/kitroll/pull/46), [#47](https://github.com/seanmccu/kitroll/pull/47), [#59](https://github.com/seanmccu/kitroll/pull/59), [#69](https://github.com/seanmccu/kitroll/pull/69))
+  - `setup.sh` sets up a new Mac with one command: it installs Homebrew, git and kitroll, signs in to GitHub and restores the Mac from your settings repo ([#67](https://github.com/seanmccu/kitroll/pull/67))
   - `kitroll compare` shows what differs from another Mac in the repo, and takes over what you choose ([#48](https://github.com/seanmccu/kitroll/pull/48))
   - `kitroll status` shows what differs, what waits for an apply and what isn't saved ([#28](https://github.com/seanmccu/kitroll/pull/28))
   - `kitroll config` shows the settings and where each came from ([#20](https://github.com/seanmccu/kitroll/pull/20))
