@@ -1,6 +1,6 @@
-"""A stand-in for the programs that say what an administrator set on a Mac, for the tests. The home folder has what they
-print, so that it stays from one command to the next. Of what kitroll saves, two settings aren't at their default: the
-Mac never sleeps, and Remote Login is on."""
+"""A stand-in for the programs that say what an administrator set on a Mac, and which system extensions it has, for the
+tests. The home folder has what they print, so that it stays from one command to the next. Of what kitroll saves, two
+settings aren't at their default: the Mac never sleeps, and Remote Login is on. It has no system extension."""
 
 import json
 from collections.abc import Mapping, Sequence
@@ -12,6 +12,7 @@ NAME = "scutil --get ComputerName"
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate"
 POWER = "pmset -g custom"
 SERVICES = "launchctl print-disabled system"
+EXTENSIONS = "systemextensionsctl list"
 
 
 def services(*lines: str) -> str:
@@ -25,6 +26,7 @@ PRINTS = {
     FIREWALL: "Firewall is disabled. (State = 0)\n",
     POWER: "AC Power:\n Sleep On Power Button 1\n standby 0\n displaysleep         10\n sleep                0\n",
     SERVICES: services('"com.apple.ftpd" => disabled', '"com.openssh.sshd" => enabled'),
+    EXTENSIONS: "0 extension(s)\n",
 }
 
 

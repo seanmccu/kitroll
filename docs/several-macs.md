@@ -151,8 +151,9 @@ Apply this to this Mac? [y/N]
 ```
 
 - **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
-- **A yes brings everything back.** After a no, `kitroll apply` does it later. A save before that takes nothing out of
-  the folder: what this Mac doesn't have yet waits.
+- **A yes brings everything back that kitroll can.** Then it goes through [the checklist](checklist.md) with you, for
+  what only you can do. After a no, `kitroll apply` does it later. A save before that takes nothing out of the folder:
+  what this Mac doesn't have yet waits.
 - **A new Mac in place of an old one is the same.** A name is for one Mac: if you keep using the old one too, the new
   one gets a name of its own, with `kitroll add-mac`.
 

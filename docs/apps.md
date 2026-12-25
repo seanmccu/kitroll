@@ -31,7 +31,7 @@ kitroll looks in `/Applications` and one folder deeper for apps that Homebrew di
 | The app | kitroll |
 |---|---|
 | has a cask | saves it as that cask, so the next Mac gets it from Homebrew. The app on this Mac stays as it is |
-| has no cask | saves its name, as `app com.example.viewer`. On the next Mac, downloading it is left to you, and it waits until it is there |
+| has no cask | saves its name, as `app com.example.viewer`. On the next Mac, downloading it is left to you: it is a step of [the checklist](checklist.md), and waits until it is there |
 | is from the App Store | leaves it to `mas`. Without that, `kitroll status` says to install it |
 
 - **An app doesn't say where it came from,** so write down the page to download it from. `kitroll status` names the apps
@@ -63,7 +63,8 @@ yours, or add it to `skip`.
 - **One app that fails doesn't stop the others.** It waits for the next apply, and kitroll shows what Homebrew said.
 - **It may ask for the administrator's password.** Apps that come as an installer package need it, and so do apps from
   the App Store. Without a terminal nobody can answer, so those fail and wait.
-- **For the App Store, somebody has to be signed in.** If not, its apps wait, and the rest goes on.
+- **For the App Store, somebody has to be signed in.** If not, its apps wait, and the rest goes on. As long as one
+  waits, to sign in is the first step of [the checklist](checklist.md), which opens the App Store.
 
 ## Versions aren't pinned
 
