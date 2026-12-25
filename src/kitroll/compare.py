@@ -181,10 +181,13 @@ def apply(
     waiting: Path,
     on_result: Callable[[Result], None],
     wanted: Callable[[str], bool] = lambda _: True,
-) -> None:
+) -> list[Comparison]:
     """Make this Mac match its folder, but for what only this Mac has. on_result gets what came of each item that
     kitroll can do. waiting is the file of the waiting list, which has what is left after it. With wanted, only those
-    items are done, by name. The others stay as they are, and what of them waits still does, for the same reason."""
+    items are done, by name. The others stay as they are, and what of them waits still does, for the same reason.
+
+    Returns the comparisons as they are after it. That is without another look at this Mac, which takes long and runs
+    the user's commands again."""
     left = never_got(comparisons)
     todo: list[tuple[Part, list[Item]]] = []
     for comparison in comparisons:
@@ -203,6 +206,18 @@ def apply(
                 on_result(result)
     finally:
         waiting_list.write(waiting, left)
+    return [_after(comparison, left, wanted) for comparison in comparisons]
+
+
+def _after(found: Comparison, left: Mapping[str, str], wanted: Callable[[str], bool]) -> Comparison:
+    """A comparison after an apply of the wanted items, with what waits then. The others differ as before."""
+    waits = {item.name: left[item.name] for item in found.saved if item.name in left}
+    differences = tuple(
+        replace(d, waiting=d.name in waits)
+        for d in found.differences
+        if d.name in waits or not (d.for_apply and wanted(d.name))
+    )
+    return replace(found, differences=differences, waiting=waits, unsure=())
 
 
 def _results(part: Part, items: Sequence[Item]) -> Iterator[Result]:

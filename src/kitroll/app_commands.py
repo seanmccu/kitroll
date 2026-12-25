@@ -13,7 +13,7 @@ from kitroll import approved, files, toml_file
 from kitroll.app_settings import installed
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
-from kitroll.parts import Commands, Item, Result, Step
+from kitroll.parts import Commands, Item, Place, Result, Step
 from kitroll.runner import CommandFailed, Hidden, Runner, TimedOut
 from kitroll.saved_settings import DATA
 
@@ -105,8 +105,11 @@ class AppCommands:
                 self._run(item.name, "apply", app.apply, file)
             self._check(item.name, app)
         except KitrollError as e:
-            path = _path(self._folder, _identifier(item))
-            raise KitrollError(f"{e}. To import it by hand, the file is {path}", unlogged=e.unlogged) from None
+            raise KitrollError(f"{e}. {self._by_hand(_identifier(item))}", unlogged=e.unlogged) from None
+
+    def _by_hand(self, identifier: str) -> str:
+        """How the reason ends for an import that failed, and for nothing else that keeps one waiting."""
+        return f"To import it by hand, the file is {_path(self._folder, identifier)}"
 
     def _check(self, name: str, app: App) -> None:
         """Whether the app has something else than before its import. One that asks about it on the screen can import
@@ -134,6 +137,22 @@ class AppCommands:
         if done.returncode != 0:
             # Only what it printed as an error: on standard output, there can be a part of the file
             raise CommandFailed(f"its {what} command", f"exit {done.returncode}", done.stderr)
+
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
+        """An import that failed fails again, so it is left to the user. The others only need an apply: once the app is
+        here, once its commands are approved, or because none has come to them yet."""
+        here, new = installed(), self._new()
+        return {
+            item.name: self._import_step(identifier, here[identifier].name)
+            for item, why in waits
+            if (identifier := _identifier(item)) in here
+            and item.name not in new
+            and why.endswith(self._by_hand(identifier))
+        }
+
+    def _import_step(self, identifier: str, name: str) -> Step:
+        about = f"in the app itself, since kitroll couldn't. The file is {_path(self._folder, identifier)}"
+        return Step(f"import the settings of {name}", about, Place(name, identifier, app=True))
 
     def load(self, folder: Path) -> list[Item]:
         self._folder = folder

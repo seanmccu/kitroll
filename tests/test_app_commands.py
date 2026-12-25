@@ -2,6 +2,7 @@
 ones that only touch files in the test's own home folder."""
 
 import json
+import shutil
 import stat
 import tomllib
 from collections.abc import Callable, Sequence
@@ -12,9 +13,10 @@ from bundles import install
 
 from kitroll import app_commands, approved
 from kitroll.app_commands import AppCommands
-from kitroll.compare import Comparison, compare, gaps, still_waiting, store
+from kitroll.compare import INTERRUPTED, Comparison, compare, gaps, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
+from kitroll.parts import Place, Step
 from kitroll.runner import SubprocessRunner
 
 VIEWER, EDITOR = "com.example.viewer", "com.example.editor"
@@ -195,6 +197,33 @@ def test_an_import_that_reports_no_error_counts_only_if_the_app_exports_somethin
     says = f"its apply command reported no error, but {why}. To import it by hand, the file is {mac.saved}"
     assert str(problem) == says and "made-up" not in logged()
     assert problem and problem.unlogged == (":\nmade-up-problem" if "problem" in save else "")
+
+
+@pytest.mark.parametrize("apply", ["false", "true"])  # the second one reports no error, and imports nothing
+def test_an_import_that_failed_is_left_to_a_person_as_long_as_it_would_fail_again(apply: str, mac: Mac) -> None:
+    mac.apps = {VIEWER: App(save=PAIR.save, apply=apply)}
+    mac.approve()
+    mac.save()
+    (mac.home / "made-up.db").write_bytes(b"other")
+    (problem,) = mac.apply().values()
+    (item,) = mac.look().saved
+
+    def to_do(why: str) -> Step | None:
+        part = mac.part()
+        part.load(mac.folder)
+        return part.to_do([(item, why)]).get(EXPORT)
+
+    about = f"in the app itself, since kitroll couldn't. The file is {mac.saved}"
+    assert to_do(str(problem)) == Step("import the settings of Viewer", about, Place("Viewer", VIEWER, app=True))
+    # None of these says that an import failed
+    for why in ("", INTERRUPTED, app_commands.NOT_APPROVED, app_commands.NOT_HERE, "taken from laptop"):
+        assert to_do(why) is None
+    # With another command it may work, once somebody has approved that
+    mac.apps = {VIEWER: PAIR}
+    assert to_do(str(problem)) is None
+    mac.apps = {VIEWER: App(save=PAIR.save, apply=apply)}
+    shutil.rmtree(mac.applications / "Viewer.app")
+    assert to_do(str(problem)) is None
 
 
 def test_an_import_runs_also_if_the_app_has_nothing_to_export_yet(mac: Mac) -> None:

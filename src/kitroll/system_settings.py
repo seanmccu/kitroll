@@ -112,6 +112,9 @@ class SystemSettings:
         """Nothing: every item has a step, so the core gives this none."""
         return iter(())
 
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
+        return {}
+
     def load(self, folder: Path) -> list[Item]:
         checklist = folder / CHECKLIST
         values = (toml_file.read(checklist) or {}).get(SYSTEM, {})

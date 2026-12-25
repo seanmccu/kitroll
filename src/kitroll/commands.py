@@ -16,7 +16,7 @@ from pathlib import Path
 from kitroll import approved, compare, files, full_disk_access, machine_file, waiting
 from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
-from kitroll.checklist import Entry, entries
+from kitroll.checklist import APPLY, Entry, entries, needs_access
 from kitroll.choosing import Choices
 from kitroll.compare import Comparison, Difference, counted, never_got, still_waiting
 from kitroll.editing import SaveList, edit
@@ -54,6 +54,11 @@ class Kitroll:
     asker: Asker
     note: Callable[[str], None]  # says something about the run
     on_terminal: bool  # whether the report goes to one, for a question that is about what it has just said
+
+    @property
+    def can_go_through(self) -> bool:
+        """Whether somebody is there to go through the checklist: they have to see a step to answer what it asks."""
+        return self.asker.can_ask and self.on_terminal
 
     def repo(self, path: Path) -> SettingsRepo:
         return SettingsRepo(path, self.runner, self.why_not_private)
@@ -188,7 +193,14 @@ def restore_mac(kitroll: Kitroll, url: str, name: str | None, *, no_confirm: boo
         # Before the apply, so that it is there after a no, Ctrl+C or an error too
         kitroll.report.item("to do the rest later, run kitroll apply")
         folder = kitroll.repo(kitroll.home.repo).folder(name)  # the clone isn't where the draft was
-        _apply_folder(kitroll, folder, no_confirm=no_confirm, approve=False)
+        left = _apply_folder(kitroll, folder, no_confirm=no_confirm, approve=False)
+    # Only now, when another kitroll can run: a step can be to run kitroll apply
+    if left is None:
+        return
+    if kitroll.can_go_through and not no_confirm:
+        _go_through(kitroll, _steps(kitroll, left, machine_file.read(folder / MAC_FILE).steps))
+    else:
+        _left_to_you(kitroll, left)
 
 
 @contextmanager
@@ -321,15 +333,31 @@ def checklist(kitroll: Kitroll) -> None:
     with kitroll.progress.show("looking at this Mac"):
         found = kitroll.look(folder)
     _problems(kitroll.report, found)
-    _full_disk_access(kitroll, found)
-    _go_through(kitroll, entries(found, machine_file.read(folder / MAC_FILE).steps))
+    if not needs_access(found):  # or it is a step
+        _full_disk_access(kitroll, found)
+    _go_through(kitroll, _steps(kitroll, found, machine_file.read(folder / MAC_FILE).steps))
+
+
+def _steps(kitroll: Kitroll, found: Sequence[Comparison], own: Sequence[str] = ()) -> list[Entry]:
+    """The checklist for what differs, with the user's own steps."""
+    names = needs_access(found)
+    return entries(found, own, full_disk_access.steps(kitroll.runner, names) if names else ())
+
+
+def _left_to_you(kitroll: Kitroll, found: Sequence[Comparison]) -> None:
+    """How a command that applies ends in place of the checklist: with how many steps are on it. Not if the only one is
+    another apply, since what failed was listed as waiting for that. The user's own steps don't count: kitroll can't
+    tell whether they are done, so every apply would name them again."""
+    steps = _steps(kitroll, found)
+    if any(step.todo != APPLY for step in steps):
+        are = "is" if len(steps) == 1 else "are"
+        kitroll.report.heading(f"{counted(len(steps), 'step')} {are} left to you: run kitroll checklist")
 
 
 def _go_through(kitroll: Kitroll, steps: Sequence[Entry]) -> None:
     """Show these steps. At a terminal, wait after each one until the user goes on, and open what it is about if they
     want that."""
     report = kitroll.report
-    asks = kitroll.asker.can_ask and kitroll.on_terminal
     if not steps:
         report.heading("Nothing is left to you")
     for number, step in enumerate(steps, 1):
@@ -340,7 +368,7 @@ def _go_through(kitroll: Kitroll, steps: Sequence[Entry]) -> None:
             report.heading(f"{at}: {_in_full(step.todo)}")
         for text, value in step.lines:
             report.item(_in_full(text), value)
-        if asks and not _goes_on(kitroll, step.opens):
+        if kitroll.can_go_through and not _goes_on(kitroll, step.opens):
             return
 
 
@@ -349,11 +377,11 @@ def _goes_on(kitroll: Kitroll, place: Place | None) -> bool:
     if place is None:
         return kitroll.asker.letter("Go on?", "Return or n is the next step, q stops", "nq", at_end="q") != "q"
     hint = "Return opens it, n is the next step, q stops"
-    answer = kitroll.asker.letter(f"Open {place.name}?", hint, "nq", at_end="q")
+    answer = kitroll.asker.letter(f"Open {_in_full(place.name)}?", hint, "nq", at_end="q")
     if not answer:
         try:
-            # -u, or a file with the same name as the address would be opened
-            kitroll.runner.run(["open", "-u", place.address], timeout=OPEN_SECONDS)
+            # With neither, a file with the same name as the address would be opened
+            kitroll.runner.run(["open", "-b" if place.app else "-u", place.address], timeout=OPEN_SECONDS)
         except KitrollError as e:
             kitroll.report.warn(f"it didn't open, so do this step by hand: {e}", e.unlogged.lstrip(":\n"))
     return answer != "q"
@@ -387,11 +415,14 @@ def apply(kitroll: Kitroll, *, no_confirm: bool, approve: bool) -> None:
         repo, name = _set_up(kitroll)
         with kitroll.progress.show("pulling the settings repo"):
             repo.pull(name)
-        _apply_folder(kitroll, repo.folder(name), no_confirm=no_confirm, approve=approve)
+        left = _apply_folder(kitroll, repo.folder(name), no_confirm=no_confirm, approve=approve)
+        if left is not None:
+            _left_to_you(kitroll, left)
 
 
-def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: bool) -> None:
-    """List what this Mac's folder would change on it, ask, and do it."""
+def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: bool) -> Sequence[Comparison] | None:
+    """List what this Mac's folder would change on it, ask, and do it. Returns what differs after it, or None after a
+    no."""
     report = kitroll.report
     kitroll.ask_to_run(folder, no_confirm=no_confirm, approve=approve)
     with kitroll.progress.show("looking at this Mac"):
@@ -399,7 +430,6 @@ def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: 
     wanted = [difference for c in found for difference in c.differences if difference.for_apply]
     changes = [change for change in wanted if not change.step]
     _list(report, "To apply", [line for c in found for line in _to_apply(c)])
-    _left_to_you(report, wanted)
     _list(report, "Only on this Mac, and not saved", [line for c in found for line in _only_here(c)])
     _problems(report, found)
     _full_disk_access(kitroll, found, {change.name for change in changes})
@@ -408,17 +438,17 @@ def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: 
         waiting.write(
             kitroll.home.waiting, never_got(found) | {change.name: change.step.text for change in wanted if change.step}
         )
-        return
+        return found
     _to_close(report, found, {change.name for change in changes})
     if not (no_confirm or kitroll.asker.yes(APPLY_THIS, NO_CONFIRM)):
         report.heading("Nothing was applied")
-        return
-    _apply(kitroll, found, wanted)
+        return None
+    return _apply(kitroll, found, wanted)
 
 
-def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Difference]) -> None:
+def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Difference]) -> Sequence[Comparison]:
     """Get these of the differences on this Mac, after a backup of what that replaces, and say what came of each. What
-    is left to a person only waits then."""
+    is left to a person only waits then. Returns what differs after it."""
     report = kitroll.report
     changing = {change.name for change in wanted if not change.step}
     backup = _back_up(kitroll.home, found, changing)
@@ -447,12 +477,14 @@ def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Diffe
 
     # Homebrew runs sudo for some apps, which asks at the terminal by itself
     with kitroll.progress.show("applying, which may ask for your password", still=True):
-        compare.apply(found, kitroll.home.waiting, came_of, {change.name for change in wanted}.__contains__)
+        names = {change.name for change in wanted}
+        left = compare.apply(found, kitroll.home.waiting, came_of, names.__contains__)
     if failed:
         report.heading("Failed, and waiting for the next apply")
     for failure, problem in failed.items():
         _fail(report, failure, problem)
     _list(report, "Sign out and in again, for these to take effect", [(name, "") for name in later])
+    return left
 
 
 def compare_with(kitroll: Kitroll, other: str | None, take: Sequence[str]) -> None:
@@ -556,8 +588,7 @@ def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Co
         found = kitroll.look(folder)
     _problems(kitroll.report, [c for c in found if any(item.name in taken for item in c.saved)])
     wanted = [change for c in found for change in c.differences if change.for_apply and change.name in taken]
-    _left_to_you(kitroll.report, wanted)
-    _apply(kitroll, found, wanted)
+    _left_to_you(kitroll, _apply(kitroll, found, wanted))
 
 
 def _back_up(home: Home, found: Sequence[Comparison], changing: Collection[str]) -> Path | None:
@@ -720,12 +751,6 @@ def _list(report: Report, heading: str, lines: Sequence[tuple[str, str]]) -> Non
         report.heading(heading)
     for text, value in lines:
         report.item(text, value)
-
-
-def _left_to_you(report: Report, wanted: Sequence[Difference]) -> None:
-    """What a person has to do for this Mac to get what its folder has."""
-    lines = [(f"{d.name}: {d.step.text}", d.saved.to_set) for d in wanted if d.saved and d.step]
-    _list(report, "Left to you", lines)
 
 
 def _not_saved(report: Report, gaps: Mapping[str, str]) -> None:

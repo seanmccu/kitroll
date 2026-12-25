@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 
 from kitroll import files, toml_file
 from kitroll.errors import KitrollError, SettingsError
-from kitroll.parts import Commands, Item, Result
+from kitroll.parts import Commands, Item, Result, Step
 
 FOLDER = "files"
 FINDERS_OWN = ".DS_Store"  # Finder leaves one in every folder that somebody opens
@@ -138,6 +138,9 @@ class ConfigFiles:
                 yield Result(item.name, KitrollError(f"it can't be written: {e.strerror or e}"))
             else:
                 yield Result(item.name)
+
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
+        return {}
 
     def load(self, folder: Path) -> list[Item]:
         root = folder / FOLDER

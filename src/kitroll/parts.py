@@ -22,6 +22,7 @@ class Place:
     # starts those. So the part that has it checks it first
     address: str
     then: str = ""  # what to do there before the next step, such as to close a window that is in the way of it
+    app: bool = False  # whether the address is the identifier of an app on this Mac, to open that
 
 
 def pane(address: str, then: str = "") -> Place:
@@ -40,6 +41,7 @@ class Step:
     todo: str  # such as "download Viewer"
     about: str = ""  # the rest of the sentence, such as "from https://example.com/download"
     opens: Place | None = None  # where to do it. None if there is nothing to open, such as for a command to run
+    then_apply: bool = False  # whether an apply can get the item after it. Without that, the person does all of it
 
     @property
     def text(self) -> str:
@@ -116,6 +118,12 @@ class Part(Protocol):
         """Get these items on this Mac, and say what came of each as soon as it's known. They come from load, all in one
         call, since some programs do them all at once. One that fails doesn't stop the others. Items with a step aren't
         among them."""
+        ...
+
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
+        """What a person has to do for items that an apply couldn't get, by the names of those, such as closing an app.
+        They are items without a step of their own that wait, each with why, as the waiting list has it. One that only
+        needs another apply has no step here. Called only after a read that worked."""
         ...
 
     def load(self, folder: Path) -> Sequence[Item]:

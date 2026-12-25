@@ -28,6 +28,8 @@ class Shelf:
         self.first: dict[str, str] = {}  # what needs an edit of kitroll.toml first, and which
         self.whole = False  # whether its groups are only taken as a whole
         self.wanted: list[str] = []  # the items that it was asked what to close for, before the last apply
+        self.by_hand: dict[str, Step] = {}  # what a person has to do for an item that waits
+        self.told: list[tuple[str, str]] = []  # what waits, and why, as it was told for the last checklist
         self.runs: Mapping[str, Commands] = {}  # what it runs from kitroll.toml, by the name of the item it is for
 
     def _item(self, name: str, value: str) -> Item:
@@ -60,6 +62,10 @@ class Shelf:
             else:
                 self.mac[item.name] = str(item.value)
                 yield Result(item.name)
+
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> dict[str, Step]:
+        self.told = [(item.name, why) for item, why in waits]
+        return {name: self.by_hand[name] for name, _ in self.told if name in self.by_hand}
 
     def load(self, folder: Path) -> list[Item]:
         file = folder / f"{self.noun}.json"
