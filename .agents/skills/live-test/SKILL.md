@@ -19,9 +19,10 @@ that, also not by calling a scenario another way.
 
 ## Run it
 
-CI's job `live` runs every scenario against the wheel it builds: on each pull request into `main`, and weekly on `main`.
-Pushes and pull requests into other branches skip it. For any other branch, push it and start the live test by hand,
-with one scenario or, without `-f`, with all of them:
+CI's job `live` runs the scenarios against the wheel it builds: on each pull request into `main`, and weekly on `main`.
+`new-mac` needs a Mac of its own, so it is in a job next to it. Pushes and pull requests into other branches skip both.
+For any other branch, push it and start the live test by hand, with one scenario or, without `-f`, with all that can
+share a Mac:
 
 ```
 gh workflow run live.yml --ref <branch> -f scenario=<scenario>
@@ -33,7 +34,7 @@ In a VM of your own, `uv run --locked python tests/live run` tests this checkout
 
 | Option | What it does |
 |---|---|
-| `--only <scenario>` | runs only this one. Can be repeated |
+| `--only <scenario>` | runs only this one. Can be repeated. One that needs a Mac of its own runs only this way: it takes Homebrew away |
 | `--kitroll <wheel>` | tests the kitroll in a wheel, such as one that `uv build --wheel` makes, in place of this checkout's |
 | `--keep` | keeps each scenario's folder, also if it passed |
 
@@ -70,7 +71,8 @@ Macs that the scenario made.
 1. **Write a module in `tests/live/scenarios`,** with a docstring that says what it checks and a function
    `run(world, results)`. `config_files.py` is an example. Nothing else has to name it.
 2. **Set up its own start,** and rely on nothing that another scenario left. They run one after the other on one Mac and
-   share its settings and apps.
+   share its settings and apps. If the others can't go on after it, it needs a Mac of its own: put `ALONE = True` in the
+   module, and say in the pull request that CI needs a job for it.
 3. **Check what kitroll did, not what it printed:** the Mac, the settings repo and `status --json`. The text on the
    screen can change in any version.
 4. **Check that a second `save` and `apply` find nothing to do.**

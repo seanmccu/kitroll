@@ -5,11 +5,13 @@ import json
 import os
 import pty
 import re
+import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from copy import copy
 from dataclasses import dataclass
@@ -67,6 +69,7 @@ class Kitroll:
     command: Path
     package: Path  # the folder that its code has to come from
     about: str  # what it is, for the report
+    source: Path = ROOT  # what uv can install it from: a wheel or a checkout
 
     @property
     def version(self) -> str:
@@ -94,7 +97,7 @@ def install(wheel: Path, folder: Path) -> Kitroll:
     # Without the settings of the project this runs in
     subprocess.run([uv, "--no-config", "venv", "--quiet", "--python", sys.executable, str(venv)], check=True)
     subprocess.run([uv, "--no-config", "pip", "install", "--quiet", "--python", str(python), str(wheel)], check=True)
-    return Kitroll(python.with_name("kitroll"), venv, f"the wheel {wheel.name}")
+    return Kitroll(python.with_name("kitroll"), venv, f"the wheel {wheel.name}", wheel.resolve())
 
 
 class Stopped(Exception):
@@ -119,6 +122,7 @@ class World:
 
     def __init__(self, kitroll: Kitroll) -> None:
         self._kitroll = kitroll
+        self.source = kitroll.source
         self.folder = Path(tempfile.mkdtemp(prefix="kitroll-live-", dir=os.environ.get("RUNNER_TEMP")))
         self.server = GitServer(self.folder / "server")
         self.url = self.server.url
@@ -260,21 +264,48 @@ class World:
 
 
 def at_a_terminal(
-    command: Sequence[str], typed: str, *, env: Mapping[str, str], cwd: Path
+    command: Sequence[str],
+    typed: str,
+    *,
+    env: Mapping[str, str],
+    cwd: Path,
+    seconds: float = KITROLL_SECONDS,
+    until: Callable[[], bool] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run this with somebody at the terminal, who types this and then Ctrl+D. What the terminal shows counts as its
-    standard error."""
+    standard error. It may take this many seconds. Once until says so, the terminal's window is closed, which ends all
+    that runs in it."""
     ours, theirs = pty.openpty()
     os.write(ours, f"{typed}\x04".encode())
     with tempfile.TemporaryFile() as out:
-        process = subprocess.Popen(command, env=env, cwd=cwd, stdin=theirs, stdout=out, stderr=theirs)
+        process = subprocess.Popen(
+            command, env=env, cwd=cwd, stdin=theirs, stdout=out, stderr=theirs, start_new_session=True
+        )
         os.close(theirs)
-        late = Timer(KITROLL_SECONDS, process.kill)
+
+        def end(how: signal.Signals) -> None:
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, how)
+
+        late = Timer(seconds, end, [signal.SIGKILL])
         late.start()
         shown = b""
-        with suppress(OSError):  # how Linux says that the program has ended
-            while text := os.read(ours, 4096):
+        # Until it has ended, and not until nothing has the terminal open: what it left running may keep that
+        while True:
+            ended = process.poll() is not None  # before the look at the terminal, or its last words could be lost
+            if until and until():
+                until = None
+                end(signal.SIGHUP)
+            if select.select([ours], [], [], 0 if ended else 0.1)[0]:
+                try:
+                    text = os.read(ours, 4096)
+                except OSError:  # how Linux says that nothing has it open any more
+                    text = b""
+                if not text:
+                    break
                 shown += text
+            elif ended:
+                break
         code = process.wait()
         late.cancel()
         os.close(ours)
