@@ -163,6 +163,9 @@ class AppCommands:
     def gaps(self) -> Mapping[str, str]:
         return self._unsure | self._not_here
 
+    def protected(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()
+
     def why_unsure(self, item: Item) -> str | None:
         return self._unsure.get(item.name)
 

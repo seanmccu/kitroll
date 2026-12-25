@@ -16,6 +16,7 @@ from kitroll import apps, preferences
 from kitroll.app_rules import SHORTCUTS, left_out
 from kitroll.casks import App, Cask, apps_in, find_cask
 from kitroll.errors import KitrollError
+from kitroll.full_disk_access import STARTED_BY
 from kitroll.machine_file import MachineFile
 from kitroll.parts import Commands, Item, Result, on_screen
 from kitroll.runner import Runner
@@ -24,8 +25,6 @@ from kitroll.saved_settings import IDENTIFIER, is_apples, load_apps, store_apps,
 
 KIND = "setting"
 LINE = 60  # how long a value can be to be shown
-# What macOS sets for an app and all that the app starts, such as a shell. It isn't documented
-STARTED_BY = "__CFBundleIdentifier"
 PLACES = 3  # how many places to look in are named for an app, at most. Few apps have more
 
 _log = logging.getLogger(__name__)
@@ -38,6 +37,7 @@ class AppSettings:
         """casks gives all of Homebrew's own. They are only for the gaps, so without them the rest works."""
         self._home, self._runner, self._choices, self._casks = home, runner, choices, casks
         self._unsure: dict[str, str] = {}  # the apps that the last read couldn't read, by the group of their items
+        self._protected: set[str] = set()  # and those of them that macOS protects
         self._refused: dict[str, str] = {}  # and those that it didn't try to
         self._empty: dict[str, App] = {}  # and those where nothing counted as chosen, by their identifier
         self._saved: Mapping[str, object] = {}  # what the Mac's folder that was loaded last has, by identifier
@@ -46,7 +46,7 @@ class AppSettings:
         return {}
 
     def read(self) -> list[Item]:
-        self._unsure, self._refused, self._empty = {}, {}, {}
+        self._unsure, self._protected, self._refused, self._empty = {}, set(), {}, {}
         items = []
         for identifier, app in installed().items():
             if not IDENTIFIER.fullmatch(identifier):
@@ -65,8 +65,10 @@ class AppSettings:
         """The settings of an app that count as chosen."""
         try:
             here = preferences.read(self._runner, identifier)
-        except KitrollError as e:  # such as Protected
+        except KitrollError as e:
             self._unsure[_group(identifier)] = str(e)
+            if isinstance(e, preferences.Protected):
+                self._protected.add(_group(identifier))
             return {}
         chosen = {}
         for name, value in without_home(here).items():
@@ -145,6 +147,11 @@ class AppSettings:
         """The places that are on this Mac. This opens none of them: macOS could ask on the screen whether it may."""
         found = (path for place in places for path in sorted(glob(place.removeprefix("~/"), root_dir=self._home)))
         return [f"~/{path}" for path in found]
+
+    def protected(self, items: Sequence[Item]) -> list[str]:
+        wanted = {item.group: _split(item)[0] for item in items}
+        cant_change = {group for group, identifier in wanted.items() if not preferences.can_write(identifier)}
+        return sorted(self._protected | cant_change)
 
     def why_unsure(self, item: Item) -> str | None:
         return self._unsure.get(item.group)

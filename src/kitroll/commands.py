@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from kitroll import approved, compare, files, machine_file, waiting
+from kitroll import approved, compare, files, full_disk_access, machine_file, waiting
 from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
 from kitroll.choosing import Choices
@@ -121,6 +121,7 @@ def add_mac(kitroll: Kitroll, url: str, name: str | None, *, no_confirm: bool) -
         files.replace(folder / MAC_FILE, machine_file.new_text([]).encode(), 0o644)
         with kitroll.progress.show("looking at this Mac"):
             found = kitroll.look(folder)
+        _full_disk_access(kitroll, found)
         if no_confirm:
             _show(kitroll.report, found, [NEW_FILE])
         else:
@@ -257,6 +258,7 @@ def save(kitroll: Kitroll, *, no_confirm: bool, approve: bool) -> None:
         _show(kitroll.report, found, by_hand)
         # Somebody who has just added a command wants to know whether it works. Later, status says so
         _not_saved(kitroll.report, {name: why for name, why in compare.gaps(found, ()).items() if name in new})
+        _full_disk_access(kitroll, found)
         if not by_hand and not any(difference.for_save for c in found for difference in c.differences):
             kitroll.report.heading("Nothing to save")
             with kitroll.progress.show("pushing to the settings repo"):
@@ -280,7 +282,8 @@ def status(kitroll: Kitroll) -> None:
     _show(kitroll.report, seen.found, seen.by_hand)
     if not seen.by_hand and not any(comparison.differences or comparison.problem for comparison in seen.found):
         kitroll.report.ok("this Mac and its folder are the same")
-    _not_saved(kitroll.report, seen.gaps)
+    protected = _full_disk_access(kitroll, seen.found)
+    _not_saved(kitroll.report, {name: advice for name, advice in seen.gaps.items() if name not in protected})
 
 
 def status_json(kitroll: Kitroll) -> str:
@@ -289,6 +292,10 @@ def status_json(kitroll: Kitroll) -> str:
     for problem in (comparison.problem for comparison in seen.found if comparison.problem):
         raise problem
     changes = [difference for c in seen.found for difference in c.differences if difference.for_save]
+    gaps = dict(seen.gaps)
+    if protected := compare.protected(seen.found, ()):
+        how = full_disk_access.how_to_turn_on(kitroll.runner)
+        gaps |= {name: f"{gaps[name]}: {how}" for name in protected if name in gaps}
     return json.dumps(
         {
             "machine": seen.name,
@@ -297,7 +304,7 @@ def status_json(kitroll: Kitroll) -> str:
             "to_save": [{"name": MAC_FILE, "change": "changed"} for _ in seen.by_hand]
             + [{"name": change.name, "change": _kind(change)} for change in changes],
             "waiting": [{"name": name, "why": why} for name, why in still_waiting(seen.found).items()],
-            "not_saved": [{"name": name, "advice": advice} for name, advice in seen.gaps.items()],
+            "not_saved": [{"name": name, "advice": advice} for name, advice in gaps.items()],
         },
         indent=2,
     )
@@ -346,6 +353,7 @@ def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: 
     _left_to_you(report, wanted)
     _list(report, "Only on this Mac, and not saved", [line for c in found for line in _only_here(c)])
     _problems(report, found)
+    _full_disk_access(kitroll, found, {change.name for change in changes})
     if not changes:
         report.heading("Nothing to apply")
         waiting.write(kitroll.home.waiting, never_got(found) | {change.name: change.step for change in wanted})
@@ -436,9 +444,9 @@ def _choose(
     _list(report, f"To take these, first edit {mac_file}", [(f"{name}: {text}", "") for name, text in first.items()])
     _list(report, f"On this Mac, and not on {other}", [line for c in found for line in _only_here(c)])
     _problems(report, found)
-    taken: set[str] = set()
+    taken = {item for name in take for item in _named(found, first, name, other, mac_file)}
+    _full_disk_access(kitroll, found, taken if take else offered)
     if take:
-        taken = taken.union(*(_named(found, first, name, other, mac_file) for name in take))
         _to_close(report, found, taken)
     elif kitroll.asker.can_ask:
         _to_close(report, found, offered)
@@ -640,6 +648,19 @@ def _to_close(report: Report, found: Sequence[Comparison], names: Collection[str
         report.heading("Close these first, or their settings will wait")
     for line in lines:
         report.warn(line)
+
+
+def _full_disk_access(kitroll: Kitroll, found: Sequence[Comparison], wanted: Collection[str] = ()) -> Collection[str]:
+    """Say what needs Full Disk Access and how to turn it on, if anything does, and return the names of that. To call
+    once in a run: after a look at this Mac, and before a question, since somebody may want to turn it on first. wanted
+    has the names of what an apply is about to set."""
+    protected = compare.protected(found, wanted)
+    if protected:
+        kitroll.report.heading("Full Disk Access")
+        kitroll.report.warn(f"skipped without Full Disk Access: {', '.join(protected)}")
+        kitroll.report.warn(full_disk_access.how_to_turn_on(kitroll.runner))
+        kitroll.report.warn(full_disk_access.what_it_allows())
+    return protected
 
 
 def _list(report: Report, heading: str, lines: Sequence[tuple[str, str]]) -> None:

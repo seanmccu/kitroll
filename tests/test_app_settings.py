@@ -14,10 +14,11 @@ from defaults import Defaults
 from desktop import Desktop
 
 from kitroll import preferences
-from kitroll.app_settings import STARTED_BY, AppSettings
+from kitroll.app_settings import AppSettings
 from kitroll.casks import Cask
 from kitroll.compare import Comparison, compare, gaps, still_waiting, store
 from kitroll.errors import KitrollError
+from kitroll.full_disk_access import STARTED_BY
 from kitroll.machine_file import App, MachineFile
 from kitroll.parts import Item
 from kitroll.runner import Completed
@@ -211,7 +212,7 @@ def test_a_protected_app_stays_in_the_folder_and_is_a_gap(mac: Mac, folder: Path
     mac.protect(VIEWER)
     waits = save(mac, folder)
     assert waits.keys() == {f"setting {VIEWER} tabs", f"setting {VIEWER} theme"}
-    assert all("Full Disk Access" in why for why in waits.values())
+    assert set(waits.values()) == {"kitroll needs Full Disk Access to read it"}
     assert (folder / "settings.toml").read_text() == (
         f'["{EDITOR}"]\ntheme = "light"\n\n["{VIEWER}"]\ntabs = true\ntheme = "dark"\n'
     )
@@ -219,6 +220,22 @@ def test_a_protected_app_stays_in_the_folder_and_is_a_gap(mac: Mac, folder: Path
     # Closing it wouldn't help
     mac.desktop.running.append(mac.applications / "Viewer.app")
     assert apply(mac, folder) == ([], waits)
+
+
+def test_each_app_that_needs_full_disk_access_is_named_once(mac: Mac, folder: Path) -> None:
+    mac.install("Viewer", VIEWER, {"theme": "dark", "tabs": True})
+    mac.install("Editor", EDITOR, {"theme": "dark", "tabs": True})
+    save(mac, folder)
+    part = part_of(mac)
+    items = part.load(folder)
+    part.read()
+    assert len(items) == 4 and part.protected(items) == []
+    mac.protect(VIEWER)
+    mac.protect_from_changes(EDITOR)
+    # What can be read counts only for an apply that is about to set it
+    part.read()
+    assert part.protected([]) == [f"setting {VIEWER}"]
+    assert part.protected(items) == [f"setting {EDITOR}", f"setting {VIEWER}"]
 
 
 def test_an_app_whose_settings_cant_be_read_doesnt_stop_the_others(mac: Mac, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -234,7 +251,7 @@ def test_an_app_whose_settings_cant_be_read_doesnt_stop_the_others(mac: Mac, mon
     monkeypatch.setattr(preferences, "read", fails)
     part = part_of(mac)
     assert [item.group for item in part.read()] == [f"setting {EDITOR}"]
-    assert part.gaps() == {f"setting {VIEWER}": "plutil failed (exit 1)"}
+    assert part.gaps() == {f"setting {VIEWER}": "plutil failed (exit 1)"} and part.protected([]) == []
     monkeypatch.setattr(preferences, "read", read)
     assert len(part.read()) == 2 and part.gaps() == {}
 

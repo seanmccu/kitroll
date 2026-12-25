@@ -98,6 +98,7 @@ differs, `kitroll apply` says what to do.
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
 | [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and why to close your apps first |
+| [safari.md](https://github.com/seanmccu/kitroll/blob/main/docs/safari.md) | what Full Disk Access is for, how to turn it on, and what works without it |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) | how to use kitroll with several Macs, with an example |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |

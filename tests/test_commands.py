@@ -1007,6 +1007,17 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
 # macOS settings
 
 
+def needs_access(*names: str) -> str:
+    """What a command says if these need Full Disk Access, in a terminal that isn't known."""
+    return (
+        "==> Full Disk Access\n"
+        f"    !! skipped without Full Disk Access: {', '.join(names)}\n"
+        "    !! to turn it on for the app that kitroll runs in, such as Terminal, open System Settings > Privacy & "
+        "Security > Full Disk Access. Then quit that app and open it again\n"
+        "    !! everything that runs in that app can then read your mail, messages and the like\n"
+    )
+
+
 def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_are_only_on_the_screen(
     github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
@@ -1043,9 +1054,10 @@ def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_ar
         "    setting com.apple.screencapture location: new: ~/made-up-shots\n"
         "==> Only on this Mac, and not saved\n"
         "    setting com.apple.dock magnification\n"
+        f"{needs_access('setting com.apple.screencapture')}"
         f"==> What this replaces is in {backup}\n"
     )
-    assert "    FAIL setting com.apple.screencapture location: macOS doesn't let kitroll read" in out
+    assert "    FAIL setting com.apple.screencapture location: kitroll needs Full Disk Access to read it\n" in out
     # Once, at the end, and only for what was set now
     assert out.endswith(
         "==> Sign out and in again, for these to take effect\n    setting NSGlobalDomain InitialKeyRepeat\n"
@@ -1871,6 +1883,125 @@ def test_a_compare_names_the_apps_to_close_and_lists_an_app_in_one_line(
     assert laptop.run("apply", "--no-confirm") == 0
     assert f"    ok setting {VIEWER}: 200 app settings\n" in capsys.readouterr().out
     assert laptop.defaults.here(VIEWER) == many.defaults.here(VIEWER) | {"width": 1, "height": 2}
+
+
+# Full Disk Access
+
+TEXTEDIT, ACCESSIBILITY = "com.apple.TextEdit", "com.apple.universalaccess"
+READ = "kitroll needs Full Disk Access to read it"
+
+
+@pytest.fixture
+def guarded(github: GitHub, saved: Machine, capsys: Capture) -> Machine:
+    """A Mac with settings in the repo that macOS doesn't let kitroll read any more, and a changed config file."""
+    with_apps(saved, viewer={"theme": "dark"})
+    saved.defaults.set(TEXTEDIT, {"RichText": False})
+    saved.defaults.set(ACCESSIBILITY, {"reduceMotion": True})
+    assert saved.run("save", "--no-confirm") == 0
+    for domain in (TEXTEDIT, VIEWER):
+        saved.defaults.protect(domain)
+    saved.write(".zprofile", "changed\n")
+    capsys.readouterr()
+    return saved
+
+
+NEED_ACCESS = needs_access(f"setting {TEXTEDIT}", f"setting {VIEWER}")
+WAITING = f"==> Waiting for an apply\n    setting {TEXTEDIT} RichText: {READ}\n    setting {VIEWER} theme: {READ}\n"
+
+
+def test_a_save_says_once_what_needs_full_disk_access_and_saves_the_rest(
+    github: GitHub, guarded: Machine, capsys: Capture
+) -> None:
+    before = github.files("desktop")["settings.toml"]
+    assert guarded.run("save", "--no-confirm") == 0
+    assert capsys.readouterr().out == (
+        f"==> To save\n    file .zprofile: changed\n{WAITING}{NEED_ACCESS}==> Saved desktop: 1 config file\n"
+    )
+    files = github.files("desktop")
+    assert files["files/.zprofile"] == "changed\n" and files["settings.toml"] == before
+    assert guarded.run("save", "--quiet") == 0
+    assert capsys.readouterr().out == NEED_ACCESS.partition("\n")[2]
+
+
+def test_an_apply_says_once_what_needs_full_disk_access_and_applies_the_rest(guarded: Machine, capsys: Capture) -> None:
+    guarded.defaults.set(ACCESSIBILITY, {})
+    guarded.defaults.protect_from_changes(ACCESSIBILITY)  # it can be read all the same
+    assert guarded.run("apply", "--no-confirm") == 1
+    out = capsys.readouterr().out
+    names = [f"setting {domain}" for domain in (TEXTEDIT, ACCESSIBILITY, VIEWER)]
+    assert out.count("Privacy & Security") == 1 and f"{needs_access(*names)}==> What this replaces is in " in out
+    assert out.endswith(
+        "==> Failed, and waiting for the next apply\n"
+        f"    FAIL setting {TEXTEDIT} RichText: {READ}\n"
+        f"    FAIL setting {ACCESSIBILITY} reduceMotion: kitroll needs Full Disk Access to change it\n"
+        f"    FAIL setting {VIEWER} theme: {READ}\n"
+    )
+    assert (guarded.user / ".zprofile").read_text() == "export A=1\n"
+    # It waits from here on, so the other commands count it too
+    assert guarded.run("status") == 0 and needs_access(*names) in capsys.readouterr().out
+
+
+def test_status_names_what_needs_full_disk_access_only_in_that_message(guarded: Machine, capsys: Capture) -> None:
+    guarded.write(".vimrc")
+    assert guarded.run("status") == 0
+    assert capsys.readouterr().out == (
+        "==> desktop, last saved just now\n"
+        f"==> To save\n    file .zprofile: changed\n{WAITING}{NEED_ACCESS}"
+        "==> Seen, not saved\n"
+        "    !! file .gitconfig: to keep it, add it to files in kitroll.toml\n"
+        "    !! file .vimrc: to keep it, add it to files in kitroll.toml\n"
+    )
+    # Scripts get the advice with each name
+    assert guarded.run("status", "--json") == 0
+    out = capsys.readouterr().out
+    how = NEED_ACCESS.splitlines()[2].removeprefix("    !! ")
+    assert json.loads(out)["not_saved"][2:] == [
+        {"name": f"setting {domain}", "advice": f"{READ}: {how}"} for domain in (TEXTEDIT, VIEWER)
+    ]
+    # And what is left out on purpose needs nothing
+    guarded.keep(".zprofile", skip=[f"setting {TEXTEDIT}", f"setting {VIEWER}"])
+    assert guarded.run("status") == 0 and "Full Disk Access" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [["add-mac", URL, "--name", "other"], ["restore-mac", URL], ["save"], ["apply"], ["compare", "laptop"]],
+    ids=lambda argv: argv[0],
+)
+def test_what_needs_full_disk_access_is_said_before_any_question(
+    argv: list[str], github: GitHub, guarded: Machine, capsys: Capture
+) -> None:
+    mac = guarded
+    if argv[0] in ("add-mac", "restore-mac"):
+        mac = with_apps(Machine(github, "new"), viewer={})
+        for domain in (TEXTEDIT, VIEWER):
+            mac.defaults.protect(domain)
+    elif argv[0] == "compare":
+        laptop = Machine(github, "laptop")
+        laptop.defaults.set("com.apple.dock", {"autohide": True})
+        assert laptop.run("add-mac", URL, "--name", "laptop", "--no-confirm") == 0
+    capsys.readouterr()
+    # Nobody answers the first question, and an editor that doesn't start is where add-mac stops
+    assert mac.run(*argv, typed="", editor="exit 127;") == 1
+    assert capsys.readouterr().out.count(NEED_ACCESS) == 1
+
+
+def test_a_compare_looks_twice_and_says_once_what_needs_full_disk_access(
+    github: GitHub, guarded: Machine, capsys: Capture
+) -> None:
+    laptop = Machine(github, "laptop")
+    assert laptop.run("add-mac", URL, "--name", "laptop", "--no-confirm") == 0
+    laptop.defaults.protect(TEXTEDIT)
+    laptop.defaults.set(ACCESSIBILITY, {})
+    laptop.defaults.protect_from_changes(ACCESSIBILITY)
+    capsys.readouterr()
+    # Only what is taken counts of what can be read and not changed
+    assert laptop.run("compare", "desktop", "--take", f"setting {TEXTEDIT}") == 1
+    out = capsys.readouterr().out
+    assert out.count("==> Full Disk Access") == 1 and needs_access(f"setting {TEXTEDIT}") in out
+    assert out.endswith(f"    FAIL setting {TEXTEDIT} RichText: {READ}\n")
+    assert laptop.run("compare", "desktop") == 0
+    assert needs_access(f"setting {TEXTEDIT}", f"setting {ACCESSIBILITY}") in capsys.readouterr().out
 
 
 # Any part

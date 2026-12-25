@@ -149,6 +149,9 @@ class Apps:
     def gaps(self) -> dict[str, str]:
         return self._gaps
 
+    def protected(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()
+
     def why_unsure(self, item: Item) -> str | None:
         programs = ASKED.get(_kind(item), ())
         if not programs or any(shutil.which(program) for program in programs):

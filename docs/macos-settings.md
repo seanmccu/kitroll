@@ -33,9 +33,8 @@ They are in `settings.toml` and `data/`, in this Mac's folder in the
   another name. kitroll doesn't make the folder.
 - **Dark is saved only if you chose it.** On Auto, macOS turns it on and off by itself, so only Auto is saved. With
   Dark, `settings.toml` also says that Auto is off.
-- **macOS protects some domains,** such as TextEdit's. To read those, the app that kitroll runs in needs Full Disk
-  Access. Without it, `kitroll status` names the domain, and what is saved of it already stays and waits. The settings
-  for accessibility can be read without it, but not changed: an apply says so and goes on with the others.
+- **macOS protects some domains,** such as TextEdit's. To read those, the app that kitroll runs in needs
+  [Full Disk Access](safari.md). The settings for accessibility can be read without it, but not changed.
 
 ## Settings that hold several things
 
@@ -701,7 +700,7 @@ Spoken Content, in the settings for accessibility.
 
 ### `com.apple.universalaccess`
 
-Accessibility. To apply these, the app that kitroll runs in needs Full Disk Access.
+Accessibility. To apply these, the app that kitroll runs in needs [Full Disk Access](safari.md).
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|

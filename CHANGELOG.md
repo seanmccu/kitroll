@@ -14,6 +14,7 @@
   - An app that keeps its settings to itself can export and import them, with two commands in `kitroll.toml` that kitroll runs once you approve them, and it checks that an import worked ([#55](https://github.com/seanmccu/kitroll/pull/55), [#60](https://github.com/seanmccu/kitroll/pull/60))
   - `kitroll apply` never quits an app: it names the ones to close before it asks, and the settings of one that is running wait ([#56](https://github.com/seanmccu/kitroll/pull/56))
   - `kitroll status` names the apps that it found no settings of, with where to look for them ([#57](https://github.com/seanmccu/kitroll/pull/57))
+  - Without Full Disk Access, kitroll says once in each run what it skips, which app needs the access and how to turn it on ([#63](https://github.com/seanmccu/kitroll/pull/63))
   - Settings that need an administrator, such as Remote Login and power, are saved if you changed them, and `kitroll apply` says what to do where a Mac differs ([#36](https://github.com/seanmccu/kitroll/pull/36), [#39](https://github.com/seanmccu/kitroll/pull/39))
   - `kitroll restore-mac` restores a Mac from the repo, after it was wiped or on a new one in its place ([#46](https://github.com/seanmccu/kitroll/pull/46), [#47](https://github.com/seanmccu/kitroll/pull/47), [#59](https://github.com/seanmccu/kitroll/pull/59))
   - `kitroll compare` shows what differs from another Mac in the repo, and takes over what you choose ([#48](https://github.com/seanmccu/kitroll/pull/48))
