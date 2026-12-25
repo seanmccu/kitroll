@@ -113,6 +113,9 @@ class SystemSettings:
     def gaps(self) -> dict[str, str]:
         return {}
 
+    def protected(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()
+
     def why_unsure(self, item: Item) -> str | None:
         return None
 
