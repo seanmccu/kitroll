@@ -27,29 +27,40 @@ you choose it.
 ## Start
 
 It needs [Homebrew](https://brew.sh), git, signed in to where your repos are, and
-[gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save. Make an empty private repo,
-and give kitroll its URL:
+[gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save. And it needs a private repo
+of your own, which can be empty.
+
+**Add this Mac to the settings repo as a new one,** such as your first Mac:
 
 ```
-kitroll init https://github.com/you/my-macs.git
+kitroll add-mac https://github.com/you/my-macs.git
 ```
 
-It asks what this Mac is called, and makes a folder for it in the repo. List the config files you want to keep in
-`~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`. Then:
+It asks what this Mac is called, and opens a list of what is on it in your editor. Delete the lines of what it shouldn't
+save. After a yes, the rest goes to a folder for this Mac in the repo. List the config files you want to keep in
+`~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`.
+
+**Restore a Mac from the repo,** after it was wiped, or on a new one in its place:
+
+```
+kitroll restore-mac https://github.com/you/my-macs.git --name desktop
+```
+
+It takes over that Mac's name and folder, lists what that has, and brings it to this Mac after a yes. For a new Mac that
+is only much like another one, add it and take over what you choose.
+[docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
+
+From then on:
 
 | Command | What it does |
 |---|---|
 | `kitroll status` | shows what differs, what waits for an apply and what isn't saved |
 | `kitroll save` | saves what changed on this Mac to the repo |
 | `kitroll apply` | changes this Mac to what the repo has |
-| `kitroll join` | adds another Mac to the repo, or sets up one again that is in it |
 | `kitroll compare` | shows what differs from another Mac in the repo, and takes over what you choose |
 
 `save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
-
-**A second Mac** starts with `kitroll join` and the same URL, as a copy of the first one or as it is now.
-[docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
 
 **Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
 apps that are there as they are.

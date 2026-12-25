@@ -1,6 +1,7 @@
 """Running programs, and the log's line for each. The program is always this Python."""
 
 import fcntl
+import signal
 import sys
 import time
 from collections.abc import Callable
@@ -118,6 +119,28 @@ def test_a_program_that_is_stopped_can_clean_up_first(tmp_path: Path) -> None:
     with pytest.raises(CommandFailed):
         SubprocessRunner().run(python(code, str(tmp_path / "cleaned")), timeout=3)
     assert (tmp_path / "cleaned").exists()
+
+
+def test_what_a_program_with_the_terminal_prints_isnt_in_kitrolls_output(
+    capfd: pytest.CaptureFixture[str], logged: Logged
+) -> None:
+    """kitroll's output can go to a file or another program, and an editor has to be seen anyway."""
+    code = "print('drawn'); sys.exit(3)"
+    assert SubprocessRunner().hand_over([*python(code), Hidden(SECRET)]) == 3
+    assert capfd.readouterr() == ("", "drawn\n")
+    assert "***: exit 3 after" in logged() and SECRET not in logged()
+
+
+def test_ctrl_c_is_for_the_program_that_has_the_terminal() -> None:
+    """And so is the signal that the connection dropped: kitroll goes on, and takes away what it left."""
+    before = [signal.getsignal(each) for each in (signal.SIGINT, signal.SIGHUP)]
+    code = (
+        "import signal; time.sleep(0.5); "  # until kitroll waits
+        "os.kill(os.getppid(), signal.SIGINT); os.kill(os.getppid(), signal.SIGHUP); "
+        "sys.exit(signal.getsignal(signal.SIGHUP) != signal.SIG_DFL)"
+    )
+    assert SubprocessRunner().hand_over(python(code)) == 0
+    assert [signal.getsignal(each) for each in (signal.SIGINT, signal.SIGHUP)] == before
 
 
 def test_a_program_with_a_time_limit_has_no_terminal_to_ask_on() -> None:

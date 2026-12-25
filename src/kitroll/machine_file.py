@@ -1,7 +1,7 @@
 """kitroll.toml, the one file in a Mac's folder of the settings repo that the user edits: what to save of the Mac beyond
 what kitroll finds, and what not to. docs/settings-repo.md has its keys."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -13,7 +13,7 @@ from kitroll.saved_settings import IDENTIFIER, is_apples
 LISTS = ("files", "skip", "steps")
 APP_KEYS = ("download", "save", "apply")
 
-# The text of a new one. Reading it gives an empty MachineFile
+# The text of a new one with nothing in it. Reading it gives an empty MachineFile
 NEW_TEXT = """\
 # What kitroll can't find out about this Mac by itself. You edit this file, and kitroll writes the others in its folder.
 # Everything is optional. More about each key:
@@ -36,6 +36,14 @@ steps = []
 # save = '''viewer --export "$KITROLL_FILE"'''
 # apply = '''viewer --import "$KITROLL_FILE"'''
 """
+
+
+def new_text(skip: Sequence[str]) -> str:
+    """The text of a new one that has these names under skip."""
+    if not skip:
+        return NEW_TEXT
+    listed = "".join(f"    {toml_file.quote(name)},\n" for name in skip)
+    return NEW_TEXT.replace("\nskip = []\n", f"\nskip = [\n{listed}]\n")
 
 
 @dataclass(frozen=True)

@@ -38,3 +38,10 @@ def test_a_write_that_fails_leaves_the_old_file_and_nothing_else(
     with pytest.raises(OSError, match="no space left"):
         files.replace(path, b"new")
     assert path.read_bytes() == b"old" and list(tmp_path.iterdir()) == [path]
+
+
+def test_a_throwaway_file_is_only_for_the_user_and_is_gone_afterwards() -> None:
+    with files.throwaway("name") as path:
+        path.write_text("x", encoding="utf-8")
+        assert path.name == "name" and path.parent.stat().st_mode & 0o777 == 0o700
+    assert not path.parent.exists()

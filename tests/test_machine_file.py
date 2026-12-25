@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from kitroll.errors import SettingsError
-from kitroll.machine_file import APP_KEYS, LISTS, NEW_TEXT, App, MachineFile, read
+from kitroll.machine_file import APP_KEYS, LISTS, NEW_TEXT, App, MachineFile, new_text, read
 
 
 @pytest.fixture
@@ -61,6 +61,14 @@ def test_the_settings_of_an_app_that_has_commands_are_left_out_as_if_under_skip(
 def test_a_new_file_is_empty(path: Path) -> None:
     path.write_text(NEW_TEXT, encoding="utf-8")
     assert read(path) == MachineFile()
+
+
+def test_a_new_file_can_have_names_under_skip(path: Path) -> None:
+    names = ["cask viewer", 'setting com.example.viewer "a\\b"']
+    path.write_text(new_text(names), encoding="utf-8")
+    assert read(path) == MachineFile(skip=tuple(names))
+    assert new_text(["cask viewer"]) == NEW_TEXT.replace("skip = []", 'skip = [\n    "cask viewer",\n]')
+    assert new_text([]) == NEW_TEXT
 
 
 def test_a_new_file_has_every_key_and_its_example_works(path: Path) -> None:

@@ -39,17 +39,26 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="kitroll", description=DESCRIPTION, allow_abbrev=False)
     _add_common_options(p)
     names = p.add_subparsers(title="commands", dest="command", metavar="<command>")
-    init = _add_command(names, "init", "save the first Mac to a settings repo that has none yet")
-    join = _add_command(names, "join", "add this Mac to a settings repo that has others, or set up one of those again")
-    for p_new in (init, join):
-        p_new.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
-        p_new.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
-    start = join.add_mutually_exclusive_group()
-    start.add_argument("--copy", metavar="MAC", help="give this Mac a new folder, with what this other one has")
-    start.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
+    add_mac = _add_command(names, "add-mac", "add this Mac to the settings repo as a new one, and save what is on it")
+    restore_mac = _add_command(
+        names,
+        "restore-mac",
+        "make this Mac one that the settings repo has, and apply what it has. For a Mac that was wiped, or a new one "
+        "in its place",
+    )
+    for p_url in (add_mac, restore_mac):
+        p_url.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
+    add_mac.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
+    restore_mac.add_argument(
+        "--name",
+        help="which Mac in the repo this one is. Not needed if there is only one. Nothing in the repo changes",
+    )
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    for p_no_confirm, what in ((init, "save"), (save, "save"), (apply, "apply")):
+    add_mac.add_argument(
+        "--no-confirm", action="store_true", help="save all of what it lists, without an editor to take something out"
+    )
+    for p_no_confirm, what in ((restore_mac, "apply"), (save, "save"), (apply, "apply")):
         p_no_confirm.add_argument("--no-confirm", action="store_true", help=f"{what} what it lists without asking")
     for p_runs in (save, apply):
         p_runs.add_argument(
@@ -58,12 +67,6 @@ def parser() -> argparse.ArgumentParser:
             help="show the commands in kitroll.toml that are new on this Mac or have changed, and run them without "
             "asking, now and from then on. --no-confirm doesn't approve them",
         )
-    join.add_argument(
-        "--no-confirm",
-        action="store_true",
-        help="without asking, take over the folder of the Mac by that name, or with --copy or --as-is save all that "
-        "it lists",
-    )
     compare = _add_command(
         names,
         "compare",
@@ -208,10 +211,10 @@ def run(
         asker=asker,
         note=lambda text: None if args.quiet else _message(progress, text),
     )
-    if args.command == "init":
-        commands.init(kitroll, args.url, args.name, no_confirm=args.no_confirm)
-    elif args.command == "join":
-        commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, no_confirm=args.no_confirm)
+    if args.command == "add-mac":
+        commands.add_mac(kitroll, args.url, args.name, no_confirm=args.no_confirm)
+    elif args.command == "restore-mac":
+        commands.restore_mac(kitroll, args.url, args.name, no_confirm=args.no_confirm)
     elif args.command == "save":
         commands.save(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "apply":

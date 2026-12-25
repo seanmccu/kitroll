@@ -6,9 +6,7 @@ A command runs only once the user has seen and approved it on this Mac (approved
 ever logged."""
 
 import logging
-import tempfile
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
 from pathlib import Path
 
 from kitroll import approved, files, toml_file
@@ -73,7 +71,7 @@ class AppCommands:
         return approved.new(self._approvals, self.commands())
 
     def _export(self, name: str, app: App) -> bytes:
-        with _throwaway() as file:
+        with files.throwaway(FILE) as file:
             self._run(name, "save", app.save, file)
             content = file.read_bytes() if file.is_file() else b""
         if not content:  # also an empty one: an app that has settings writes something
@@ -99,7 +97,7 @@ class AppCommands:
             yield Result(item.name, problem)
 
     def _import(self, item: Item, app: App) -> None:
-        with _throwaway() as file:  # a copy, so that no command can change the settings repo
+        with files.throwaway(FILE) as file:  # a copy, so that no command can change the settings repo
             file.write_bytes(_content(item))
             try:
                 self._run(item.name, "apply", app.apply, file)
@@ -157,13 +155,6 @@ class AppCommands:
 
     def needs_first(self, item: Item) -> str | None:
         return self._missing(_identifier(item))
-
-
-@contextmanager
-def _throwaway() -> Iterator[Path]:
-    """A path for a file in a folder that only the user can read, and that is gone afterwards with all that is in it."""
-    with tempfile.TemporaryDirectory(prefix="kitroll-", ignore_cleanup_errors=True) as folder:
-        yield Path(folder) / FILE
 
 
 def _pair(app: App) -> Commands:
