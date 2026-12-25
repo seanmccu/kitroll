@@ -71,8 +71,9 @@ This prints an app's identifier: `osascript -e 'id of app "Viewer"'`.
 
 ### Some apps that were tried
 
-Each was tried on 24 December 2026, in a virtual Mac with one display: its settings were saved, deleted and applied, and
-then looked for in the app itself. Nobody signed in, entered a license or agreed to any terms there.
+All but CotEditor and VS Code were tried on 24 December 2026, in a virtual Mac with one display: their settings were
+saved, deleted and applied, and then looked for in the app itself. Nobody signed in, entered a license or agreed to any
+terms there.
 
 | App | Identifier | What keeps its settings | On a new Mac |
 |---|---|---|---|
