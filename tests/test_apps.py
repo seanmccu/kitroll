@@ -13,7 +13,7 @@ from kitroll.casks import read_casks
 from kitroll.compare import apply, compare, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
-from kitroll.parts import Item, Result
+from kitroll.parts import Item, Place, Result, Step
 
 # One of each form that Homebrew writes
 LINES = {
@@ -219,14 +219,48 @@ def test_a_download_says_where_from_and_status_asks_for_a_missing_page(brew: Bre
     part = part_of(brew)
     (item,) = part.read()
     assert (item.name, item.shown) == ("app com.example.player", "Player")
-    assert item.step == "download Player. kitroll.toml doesn't say from where"
+    assert item.step == Step("download Player", "from a page that kitroll.toml doesn't name")
     assert part.gaps() == {
         "app com.example.player": "Homebrew doesn't have Player, so only its name is saved. Add the page to get it "
         'from, as download under [app."com.example.player"] in kitroll.toml'
     }
     page = "https://example.com/player"
     part = part_of(brew, MachineFile(apps={"com.example.player": App(download=page)}))
-    assert part.read()[0].step == f"download Player from {page}" and part.gaps() == {}
+    (item,) = part.read()
+    assert item.step == Step("download Player", f"from {page}", Place("this page", page)) and part.gaps() == {}
+    assert item.step.text == f"download Player from {page}" and item.to_set == ""
+
+
+@pytest.mark.parametrize(
+    ("address", "opens"),
+    [
+        ("https://example.com/download?os=mac#latest", True),
+        ("HTTP://127.0.0.1:8000", True),
+        ("https://example.com/ü", True),
+        ("example.com/download", False),
+        ("/Applications/Viewer.app", False),
+        ("file:///Applications/Viewer.app", False),
+        ("x-apple.systempreferences:com.apple.Network-Settings.extension", False),
+        ("viewer://https://example.com", False),
+        ("-a Viewer https://example.com", False),
+        ("https:", False),
+        ("https:/Applications/Viewer.app", False),
+        ("https:///Applications/Viewer.app", False),
+        ("https://example.com /Applications/Viewer.app", False),
+        ("https://example.com\n", False),
+        ("https://example.com/\x1b[8m", False),
+        ("https://example.com/\u202egpj.exe", False),  # what is after it is shown from right to left
+    ],
+)
+def test_only_a_web_page_is_opened_and_any_address_is_shown(
+    address: str, opens: bool, brew: Brew, tmp_path: Path
+) -> None:
+    """kitroll.toml can come from another Mac or from GitHub, and open would start an app."""
+    (tmp_path / "checklist.toml").write_text('[download]\n"com.example.player" = "Player"\n')
+    part = part_of(brew, MachineFile(apps={"com.example.player": App(download=address)}))
+    (item,) = part.load(tmp_path)
+    assert item.step and item.step.text == f"download Player from {address}".rstrip()
+    assert item.step.opens == (Place("this page", address) if opens else None)
 
 
 def test_an_app_that_cant_be_named_isnt_saved(brew: Brew, applications: Path) -> None:

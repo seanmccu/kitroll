@@ -215,9 +215,20 @@ def test_on_a_mac_that_differs_it_waits_for_a_person(mac: System, tmp_path: Path
 def test_every_step_says_where_and_never_the_value() -> None:
     """A step is logged, and in the output of status --json."""
     for name, setting in SETTINGS.items():
-        by_hand = re.match(r"run sudo pmset -[bcu] \w+ with this value \(", setting.step)
-        assert "System Settings > " in setting.step or by_hand, name
+        by_hand = re.match(r"run sudo pmset -[bcu] \w+ with this value \(", setting.step.text)
+        assert "System Settings > " in setting.step.text or by_hand, name
+        assert (setting.step.opens is None) == bool(by_hand), name
     assert len(SETTINGS) == 4 + len(SOURCES) * len(POWER)
+
+
+def test_a_step_opens_the_pane_of_system_settings_that_has_the_setting() -> None:
+    address = "x-apple.systempreferences:com.apple."
+    assert {name: s.step.opens and s.step.opens.address for name, s in SETTINGS.items() if s.step.opens} == {
+        "firewall": f"{address}Network-Settings.extension",
+        "firewall_block_all": f"{address}Network-Settings.extension",
+        "remote_login": f"{address}Sharing-Settings.extension?Services_RemoteLogin",
+        "screen_sharing": f"{address}Sharing-Settings.extension?Services_ScreenSharing",
+    }
 
 
 def test_the_docs_have_every_setting_and_the_defaults() -> None:
@@ -272,6 +283,8 @@ def test_a_setting_that_kitroll_doesnt_know(mac: System, written: Callable[[str]
         "system filevault": NOT_KNOWN,
         "system remote_login": SETTINGS["remote_login"].step,
     }
+    # Nobody has to set the value of one that this kitroll doesn't know
+    assert [item.to_set for item in part.load(folder)] == ["", "", "on"]
     # A Mac that never got it leaves it there. On one that has nothing to wait for, it goes
     store(compare([part], folder, [], None), folder)
     text = (folder / "checklist.toml").read_text()

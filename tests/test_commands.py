@@ -991,7 +991,10 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
     new = take_over(github, "new")
     assert new.run("apply", "--no-confirm") == 0
     out = capsys.readouterr().out
-    assert "==> Left to you\n    app com.example.player: download Player. " in out
+    assert (
+        "==> Left to you\n    app com.example.player: download Player from a page that kitroll.toml doesn't name\n"
+        in out
+    )
     assert new.brew.here == ['cask "viewer"']
     # It waits until somebody has done it, and a save leaves it in the repo until then
     assert new.run("save", "--no-confirm") == 0

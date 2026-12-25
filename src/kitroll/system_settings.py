@@ -12,17 +12,19 @@ from pathlib import Path
 
 from kitroll import files, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import NOT_KNOWN, Commands, Item, Result, on_screen
+from kitroll.parts import NOT_KNOWN, Commands, Item, Result, Step, on_screen, pane
 from kitroll.runner import Runner
 
 CHECKLIST, SYSTEM = "checklist.toml", "system"  # the file, and the table in it
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
+# Where System Settings has them, from macOS 27.2.1's own files. They have no address for the firewall in its pane
+NETWORK, SHARING = "com.apple.Network-Settings.extension", "com.apple.Sharing-Settings.extension"
 
 
 @dataclass(frozen=True)
 class Setting:
     type: type
-    step: str  # what a person does to set it
+    step: Step  # what a person does to set it
     defaults: tuple[object, ...] = (False,)  # what macOS has if nobody chose a value
 
 
@@ -47,14 +49,23 @@ POWER: dict[str, tuple[str, tuple[int, ...], tuple[int, ...], tuple[int, ...]]] 
 }
 # Each setting by its name in the file
 SETTINGS = {
-    "firewall": Setting(bool, "set the firewall in System Settings > Network > Firewall"),
+    "firewall": Setting(bool, Step("set the firewall", "in System Settings > Network > Firewall", pane(NETWORK))),
     "firewall_block_all": Setting(
-        bool, "set Block all incoming connections in System Settings > Network > Firewall > Options"
+        bool,
+        Step("set Block all incoming connections", "in System Settings > Network > Firewall > Options", pane(NETWORK)),
     ),
-    "remote_login": Setting(bool, "set Remote Login in System Settings > General > Sharing"),
-    "screen_sharing": Setting(bool, "set Screen Sharing in System Settings > General > Sharing"),
+    "remote_login": Setting(
+        bool,
+        Step("set Remote Login", "in System Settings > General > Sharing", pane(f"{SHARING}?Services_RemoteLogin")),
+    ),
+    "screen_sharing": Setting(
+        bool,
+        Step("set Screen Sharing", "in System Settings > General > Sharing", pane(f"{SHARING}?Services_ScreenSharing")),
+    ),
 } | {
-    f"power_{source}_{name}": Setting(int, f"run sudo pmset {option} {name} with this value ({about})", default)
+    f"power_{source}_{name}": Setting(
+        int, Step(f"run sudo pmset {option} {name}", f"with this value ({about})"), default
+    )
     for name, (about, *defaults) in POWER.items()
     for (source, option), default in zip(SOURCES.values(), defaults, strict=True)
 }

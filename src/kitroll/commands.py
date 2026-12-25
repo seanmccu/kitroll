@@ -356,7 +356,9 @@ def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: 
     _full_disk_access(kitroll, found, {change.name for change in changes})
     if not changes:
         report.heading("Nothing to apply")
-        waiting.write(kitroll.home.waiting, never_got(found) | {change.name: change.step for change in wanted})
+        waiting.write(
+            kitroll.home.waiting, never_got(found) | {change.name: change.step.text for change in wanted if change.step}
+        )
         return
     _to_close(report, found, {change.name for change in changes})
     if not (no_confirm or kitroll.asker.yes(APPLY_THIS, NO_CONFIRM)):
@@ -609,7 +611,7 @@ def _waiting(found: Comparison) -> Iterable[tuple[str, str]]:
     """The lines for what waits for an apply, each with why."""
     saved = {item.name: item for item in found.saved}
     lines = _lines([(saved[name], why) for name, why in found.waiting.items()], found.part.noun)
-    return dict.fromkeys((line, _to_set(saved[name])) for name, line in lines.items())
+    return dict.fromkeys((line, saved[name].to_set) for name, line in lines.items())
 
 
 def _to_apply(found: Comparison) -> Iterable[tuple[str, str]]:
@@ -673,8 +675,8 @@ def _list(report: Report, heading: str, lines: Sequence[tuple[str, str]]) -> Non
 
 def _left_to_you(report: Report, wanted: Sequence[Difference]) -> None:
     """What a person has to do for this Mac to get what its folder has."""
-    items = [change.saved for change in wanted if change.saved and change.step]
-    _list(report, "Left to you", [(f"{item.name}: {item.step}", _to_set(item)) for item in items])
+    lines = [(f"{d.name}: {d.step.text}", d.saved.to_set) for d in wanted if d.saved and d.step]
+    _list(report, "Left to you", lines)
 
 
 def _not_saved(report: Report, gaps: Mapping[str, str]) -> None:
@@ -720,12 +722,6 @@ def _in_full(command: str) -> str:
     written out: with one, a command could look like another. Only the first line starts where those of a report do."""
     shown = "".join(c if c.isprintable() or c == "\n" else c.encode("unicode_escape").decode() for c in command)
     return shown.replace("\n", "\n" + " " * 8)
-
-
-def _to_set(item: Item) -> str:
-    """The value that a person has to set for an item that is left to them, to show after what they have to do. An item
-    without a value, such as an app to download, has none to set."""
-    return item.shown if item.step and item.value is not None else ""
 
 
 def _saved_when(last_saved: datetime | None) -> str:

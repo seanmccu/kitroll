@@ -8,13 +8,47 @@ from typing import Protocol
 
 from kitroll.errors import KitrollError
 
-# The step for a setting in the folder that a part doesn't know. The folder can come from a Mac with a newer kitroll, or
-# from before the setting was taken out
-NOT_KNOWN = "update kitroll, since this version doesn't know the setting"
-
 # What an item has kitroll run of what somebody wrote in kitroll.toml: what each command is for, such as save, and the
 # command
 Commands = Sequence[tuple[str, str]]
+
+
+@dataclass(frozen=True)
+class Place:
+    """What macOS can open for a step, such as a web page or a pane of System Settings."""
+
+    name: str  # what the question calls it, such as "this page"
+    # As macOS's open takes it. It is logged. One that isn't from kitroll itself could name a file or an app, and open
+    # starts those. So the part that has it checks it first
+    address: str
+
+
+def pane(address: str) -> Place:
+    """A pane of System Settings, by the identifier that macOS has for it, and perhaps a ? and a place in the pane."""
+    return Place("System Settings", f"x-apple.systempreferences:{address}")
+
+
+@dataclass(frozen=True)
+class Step:
+    """What a person has to do for an item. It is logged, and it is in the output of status --json, so it never has the
+    item's value in it: the screen shows that after it.
+
+    The checklist has one step for all items that open the same place, or else that have the same todo. So items that
+    belong together, such as the apps that need the same permission, have the same todo and differ in about."""
+
+    todo: str  # such as "download Viewer"
+    about: str = ""  # the rest of the sentence, such as "from https://example.com/download"
+    opens: Place | None = None  # where to do it. None if there is nothing to open, such as for a command to run
+
+    @property
+    def text(self) -> str:
+        """All of it on one line."""
+        return f"{self.todo} {self.about}".rstrip()
+
+
+# The step for a setting in the folder that a part doesn't know. The folder can come from a Mac with a newer kitroll, or
+# from before the setting was taken out
+NOT_KNOWN = Step("update kitroll", "since this version doesn't know the setting")
 
 
 @dataclass(frozen=True)
@@ -28,12 +62,16 @@ class Item:
     value: object = field(default=None, repr=False)
     shown: str = field(default="", repr=False)  # the value on the screen, for one that fits on a line
     group: str = ""  # the name of several items together, such as all settings of an app. skip takes it too
-    # What a person has to do to get this on a Mac, for what kitroll can't do. It is logged, and it is in the output of
-    # status --json, so it never has the value in it: the screen shows that after it
-    step: str = ""
+    step: Step | None = None  # what a person has to do to get this on a Mac, for what kitroll can't do
     # Whether a list to choose from has only one line for the group, and none for each item in it. For a group that can
     # have hundreds, which nobody goes through one by one. It is the same for all items of a group
     whole: bool = False
+
+    @property
+    def to_set(self) -> str:
+        """The value that a person has to set, to show after the step. Empty for an item that has none to set, such as
+        an app to download or a setting that this kitroll doesn't know."""
+        return self.shown if self.step not in (None, NOT_KNOWN) and self.value is not None else ""
 
 
 @dataclass(frozen=True)
