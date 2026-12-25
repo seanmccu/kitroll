@@ -327,6 +327,12 @@ to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the
   do, such as import the file by hand.
 - **An import also runs if the export failed on this Mac.** An app that was never opened may have nothing to export, and
   that is the Mac that needs the import. It can't be undone from a backup then.
+- **An import counts only if the app exports something else after it.** BetterTouchTool asks on the screen whether to
+  import, and without an answer its command ends with 0 and imports nothing. Taken for done, the next save would put
+  what the app still has in place of what was saved. A check in kitroll means that no command has to do it itself.
+- **That check compares with the export before the import, and not with what was saved.** An app may write a file that
+  it imported a little differently. The price is a second apply for an app whose export has something of its own Mac in
+  it: the app has all of it already, so nothing changes, and it counts as failed. The command can take that out.
 - **Each command has a minute, and no terminal.** macOS can ask on the screen whether one app may control another, and
   on a Mac without one nobody sees that. So the error after a minute says that this can be it.
 - **Only what a command printed as an error is shown,** and never logged. On standard output there can be a part of the

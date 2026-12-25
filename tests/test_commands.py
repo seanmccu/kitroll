@@ -2193,6 +2193,38 @@ def test_an_import_that_fails_waits_with_the_file_and_shows_what_the_app_said(
     assert file.read_text() == "made-up-value"
 
 
+def test_an_import_that_did_nothing_waits_so_that_a_save_leaves_what_was_saved(
+    github: GitHub, exported: Machine, capsys: Capture
+) -> None:
+    """As with an app that asks about it on the screen, where nobody answers."""
+    exported.write("made-up.db", "other")
+    add_commands(exported, apply="true")
+    capsys.readouterr()
+    assert exported.run("apply", "--no-confirm", "--approve-commands") == 1
+    file = f"data/{VIEWER}/export"
+    why = "its apply command reported no error, but the app still exports what it did before. To import it by hand"
+    assert f"    FAIL {EXPORT}: {why}, the file is {exported.folder / file}\n" in capsys.readouterr().out
+    assert exported.run("save", "--no-confirm") == 0
+    assert f"==> Waiting for an apply\n    {EXPORT}: {why}" in capsys.readouterr().out
+    assert github.files("desktop")[file] == "made-up-value"
+    # Once the app has it, however it got there, nothing waits
+    exported.write("made-up.db", "made-up-value")
+    assert exported.run("save", "--no-confirm") == 0 and waiting.read(exported.home.waiting) == {}
+
+
+def test_deleting_an_export_that_waits_lets_the_next_save_take_what_the_app_has(
+    github: GitHub, exported: Machine
+) -> None:
+    """The way out that docs/app-settings.md has for an export that is never the same on two Macs."""
+    exported.write("made-up.db", "other")
+    waiting.write(exported.home.waiting, {EXPORT: "its import failed"})
+    file = f"data/{VIEWER}/export"
+    assert exported.run("save", "--no-confirm") == 0 and github.files("desktop")[file] == "made-up-value"
+    github.edit(f"machines/desktop/{file}", None)
+    assert exported.run("save", "--no-confirm") == 0 and github.files("desktop")[file] == "other"
+    assert waiting.read(exported.home.waiting) == {}
+
+
 def test_an_export_that_works_again_is_saved_with_what_the_app_has_by_then(exported: Machine, capsys: Capture) -> None:
     add_commands(exported, save="false")
     assert exported.run("save", typed="y\ny\n") == 0

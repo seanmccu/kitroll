@@ -219,8 +219,8 @@ This pair hasn't been tried yet.
 - **The file is in a new folder that only you can read,** and that is deleted afterwards with all that is in it. So a
   command can put other files next to it, such as one with the ending that the app wants:
   `cp "$KITROLL_FILE" "$KITROLL_FILE.json" && viewer --import "$KITROLL_FILE.json"`.
-- **`save` runs each time that kitroll looks at this Mac:** in `status`, `save`, `apply` and `compare`. So it should
-  only read the app's settings.
+- **`save` runs each time that kitroll looks at this Mac:** in `status`, `save`, `apply` and `compare`, and once more
+  after each import. So it should only read the app's settings.
 - **kitroll never quits or starts the app for it.** Whether the app has to be open or closed for its export and its
   import depends on the app. kitroll doesn't check it, so look in the app's own documentation, and write it in a comment
   at the pair.
@@ -250,7 +250,8 @@ Run these on this Mac, now and from then on? [y/N]
 ### When a command fails
 
 A command fails if it ends with another exit code than 0, or takes longer than 60 seconds. `save` also fails if it
-leaves no file, or an empty one. Only this one app is left alone then:
+leaves no file, or an empty one. And `apply` also fails if the app didn't take the file:
+[kitroll checks that](#how-kitroll-checks-an-import). Only this one app is left alone then:
 
 | What failed | What happens |
 |---|---|
@@ -266,6 +267,18 @@ leaves no file, or an empty one. Only this one app is left alone then:
 - **`apply` runs also if `save` fails on this Mac.** An app that was never opened may have nothing to export. There is
   nothing of it in the backup then.
 
+### How kitroll checks an import
+
+Some apps report no error when they imported nothing, such as one that asks about it on the screen, where nobody
+answers. The next save would then put what the app still has in place of what you saved. So after each import, kitroll
+runs `save` once more:
+
+- **It has to work, and to differ from what the app exported before.** Otherwise the item waits, a save leaves what is
+  in the settings repo, and the reason says what kitroll knows.
+- **If the app had nothing to export before,** as on a new Mac, it is enough that it has something now.
+- **An app that takes its settings only once it is started again** waits until then. Start it again, and the next
+  `status`, `save` or `apply` finds that it has them.
+
 ### If an export is never the same
 
 Some apps write the date of the export in it, or an ID that is new each time. Then every save finds a change. kitroll
@@ -277,6 +290,13 @@ save = '''viewer --export "$KITROLL_FILE.json" && sed '/"exportedAt"/d' "$KITROL
 
 To find out what differs, export twice and compare the files with `diff`. If the file is a zip archive, unpack it there:
 an archive has the time of each file in it.
+
+- **If it differs each time, kitroll also can't tell whether an import worked.** It then looks as if it did.
+- **Take out what belongs to one Mac too,** such as an ID of the Mac or how often the app was started. Otherwise the
+  export on another Mac is never the same as the one that is saved. A second apply there changes nothing, so it counts
+  as failed, and what you change in the app isn't saved any more.
+- **If an export waits and the app has what you want,** delete `data/<identifier>/export` in this Mac's folder on
+  GitHub. The next save adds what the app exports now.
 
 ## Apps that macOS protects
 
