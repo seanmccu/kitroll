@@ -46,5 +46,8 @@ def _entry(steps: Sequence[tuple[Step, str]]) -> Entry:
     todos = dict.fromkeys(step.todo for step, _ in steps)
     # With several things to do in one place, each line says which one it is about
     lines = dict.fromkeys((step.about if step.about and len(todos) == 1 else step.text, value) for step, value in steps)
-    todo = " and ".join(todos)
-    return Entry(todo, tuple(line for line in lines if line != (todo, "")), steps[0][0].opens)
+    todo, opens = " and ".join(todos), steps[0][0].opens
+    shown = [line for line in lines if line != (todo, "")]
+    if opens and opens.then:
+        shown.append((opens.then, ""))
+    return Entry(todo, tuple(shown), opens)

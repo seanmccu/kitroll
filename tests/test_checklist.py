@@ -11,7 +11,7 @@ from kitroll.errors import KitrollError
 from kitroll.parts import NOT_KNOWN, Item, Place, Step, pane
 
 PAGE = Place("this page", "https://example.com/download")
-ACCESS, SHARING = pane("made-up.privacy?access"), pane("made-up.sharing")
+ACCESS, SHARING = pane("made-up.privacy?access"), pane("made-up.sharing", "then close it")
 
 
 def left(*items: Item) -> Comparison:
@@ -35,8 +35,12 @@ def test_steps_that_open_the_same_place_are_one_and_stay_in_the_order_of_the_par
         Entry("download Viewer", ((f"from {PAGE.address}", ""),), PAGE),
         Entry("allow Access", (("for Viewer", "on"), ("for Editor", "on")), ACCESS),
         Entry("allow Another", (("for Editor", "on"),), pane("made-up.privacy?another")),
-        # Two things to do in one place: each value has what it is for
-        Entry("set A and set C", (("set A in Sharing", "on"), ("set C in Sharing > More", "7")), SHARING),
+        # Two things to do in one place: each value has what it is for, and what to do there at the end comes once
+        Entry(
+            "set A and set C",
+            (("set A in Sharing", "on"), ("set C in Sharing > More", "7"), ("then close it", "")),
+            SHARING,
+        ),
         Entry("run made-up-command", (("with this value", "5"),)),
         Entry(own="Clone your repos"),
         Entry(own="Enter the license"),

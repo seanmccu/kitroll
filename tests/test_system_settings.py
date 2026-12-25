@@ -224,11 +224,17 @@ def test_every_step_says_where_and_never_the_value() -> None:
 def test_a_step_opens_the_pane_of_system_settings_that_has_the_setting() -> None:
     address = "x-apple.systempreferences:com.apple."
     assert {name: s.step.opens and s.step.opens.address for name, s in SETTINGS.items() if s.step.opens} == {
-        "firewall": f"{address}Network-Settings.extension",
-        "firewall_block_all": f"{address}Network-Settings.extension",
+        "firewall": f"{address}Network-Settings.extension?Firewall",
+        "firewall_block_all": f"{address}Network-Settings.extension?Firewall",
         "remote_login": f"{address}Sharing-Settings.extension?Services_RemoteLogin",
         "screen_sharing": f"{address}Sharing-Settings.extension?Services_ScreenSharing",
     }
+
+
+def test_a_step_that_opens_a_sheet_says_to_close_it() -> None:
+    """Until then the next step opens nothing, and nothing says so."""
+    says = {name for name, s in SETTINGS.items() if s.step.opens and "Done" in s.step.opens.then}
+    assert says == {"remote_login", "screen_sharing"}
 
 
 def test_the_docs_have_every_setting_and_the_defaults() -> None:

@@ -14,6 +14,7 @@ Open this page? [Return opens it, n is the next step, q stops]
 Go on? [Return or n is the next step, q stops]
 ==> Step 3 of 4: set Remote Login
     in System Settings > General > Sharing: on
+    then close it with Done: until then, no other pane opens
 Open System Settings? [Return opens it, n is the next step, q stops] n
 ==> Step 4 of 4: Clone your repos
 Go on? [Return or n is the next step, q stops]
@@ -65,5 +66,8 @@ Never write a secret there, such as the license itself: the file is in the setti
   from another Mac or from GitHub, and any other address could start an app. It is shown, and not opened.
 - **It opens on the Mac's own screen,** also if you are connected with SSH. With a remote desktop you see it.
 - **If it doesn't open,** the step says so, and has all you need to do it by hand.
-- **The addresses of the panes are from macOS 27.** It has none for the firewall, so that step opens Network, which has
-  it. On another macOS a step can open another pane. The text says where to go.
+- **The addresses of the panes are for macOS 27,** where each was opened once. The one for the firewall opens Network,
+  with Firewall one click away. On another macOS a pane can have another name, or a step can open another pane. The text
+  says where to go.
+- **Remote Login and Screen Sharing open in a sheet,** a window over the pane. Close it with Done before you go on: while
+  it is open, macOS opens no other pane, and doesn't say so. kitroll can't see it, so the step says it.

@@ -17,8 +17,11 @@ from kitroll.runner import Runner
 
 CHECKLIST, SYSTEM = "checklist.toml", "system"  # the file, and the table in it
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
-# Where System Settings has them, from macOS 27.2.1's own files. They have no address for the firewall in its pane
-NETWORK, SHARING = "com.apple.Network-Settings.extension", "com.apple.Sharing-Settings.extension"
+# Where System Settings has them. Each was opened on macOS 27.2.1. The one for the firewall opens Network, which has it
+NETWORK, SHARING = "com.apple.Network-Settings.extension?Firewall", "com.apple.Sharing-Settings.extension"
+# Each service opens in a sheet over Sharing. While one is open, no other address does anything, and open still ends
+# with 0
+CLOSE = "then close it with Done: until then, no other pane opens"
 
 
 @dataclass(frozen=True)
@@ -56,11 +59,19 @@ SETTINGS = {
     ),
     "remote_login": Setting(
         bool,
-        Step("set Remote Login", "in System Settings > General > Sharing", pane(f"{SHARING}?Services_RemoteLogin")),
+        Step(
+            "set Remote Login",
+            "in System Settings > General > Sharing",
+            pane(f"{SHARING}?Services_RemoteLogin", CLOSE),
+        ),
     ),
     "screen_sharing": Setting(
         bool,
-        Step("set Screen Sharing", "in System Settings > General > Sharing", pane(f"{SHARING}?Services_ScreenSharing")),
+        Step(
+            "set Screen Sharing",
+            "in System Settings > General > Sharing",
+            pane(f"{SHARING}?Services_ScreenSharing", CLOSE),
+        ),
     ),
 } | {
     f"power_{source}_{name}": Setting(

@@ -1640,7 +1640,8 @@ STEPS = (
     "    set Block all incoming connections in System Settings > Network > Firewall > Options: on\n",
     "==> Step 3 of 6: run sudo pmset -c sleep\n"
     f"    with this value (minutes until the Mac sleeps: 0 is never): {MINUTES}\n",
-    "==> Step 4 of 6: set Remote Login\n    in System Settings > General > Sharing: on\n",
+    "==> Step 4 of 6: set Remote Login\n    in System Settings > General > Sharing: on\n"
+    "    then close it with Done: until then, no other pane opens\n",
     f"==> Step 5 of 6: {OWN}\n",
     "==> Step 6 of 6: Clone your repos,\n        and \\x1b[8mbuild them\n",
 )

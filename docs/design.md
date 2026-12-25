@@ -446,6 +446,8 @@ come after those. [checklist.md](checklist.md) says what is on it.
 - **Items that open the same place are one step,** so nobody opens a pane twice. The place counts with what is after the
   `?` in its address: Remote Login and Screen Sharing are in one pane, and each has its own address there. Items that
   open nothing are one step if they have the same thing to do.
+- **A place can have something to do before the next step** (`Place.then`). macOS opens nothing while a sheet is open in
+  System Settings, and `open` still ends with 0. So kitroll can't tell, and the step has to say to close it.
 - **The order is that of the parts.** Apps come before settings there already, and a later step can need an app.
 - **It compares this Mac with its folder each time,** and doesn't go by the waiting list. So a step is gone as soon as
   somebody has done it. What kitroll can't tell stays on the list: a step too many costs a moment, and a missing one is

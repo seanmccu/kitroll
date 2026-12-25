@@ -21,11 +21,12 @@ class Place:
     # As macOS's open takes it. It is logged. One that isn't from kitroll itself could name a file or an app, and open
     # starts those. So the part that has it checks it first
     address: str
+    then: str = ""  # what to do there before the next step, such as to close a window that is in the way of it
 
 
-def pane(address: str) -> Place:
+def pane(address: str, then: str = "") -> Place:
     """A pane of System Settings, by the identifier that macOS has for it, and perhaps a ? and a place in the pane."""
-    return Place("System Settings", f"x-apple.systempreferences:{address}")
+    return Place("System Settings", f"x-apple.systempreferences:{address}", then)
 
 
 @dataclass(frozen=True)
