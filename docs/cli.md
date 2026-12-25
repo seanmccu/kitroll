@@ -7,8 +7,8 @@ the same pull request. Why kitroll works the way it does is in [design.md](desig
 
 | Command | What it does | What it changes |
 |---|---|---|
-| [`kitroll add`](#add) | adds this Mac to the settings repo as a new one, with what is on it now | the settings repo, `~/.kitroll` |
-| [`kitroll setup`](#setup) | sets up this Mac from one in the settings repo: it takes over that one's name and folder, and gets what it has | this Mac, `~/.kitroll` |
+| [`kitroll add-mac`](#add-mac) | adds this Mac to the settings repo as a new one, and saves what is on it | the settings repo, `~/.kitroll` |
+| [`kitroll restore-mac`](#restore-mac) | makes this Mac one that the settings repo has, and applies what it has. For a Mac that was wiped, or a new one in its place | this Mac, `~/.kitroll` |
 | [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
 | [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
 | [`kitroll compare`](#compare) | shows what differs from another Mac in the settings repo, asks what to take, and gets it | this Mac, and its folder in the settings repo |
@@ -77,8 +77,8 @@ to anything else, such as what this Mac is called.
 | `<question> [<default>]` | a text. Only Return takes the default |
 | `<question> [numbers such as 3 5-8, or Return for none]` | any numbers from the list above it, and ranges of them. Only Return picks none |
 
-An answer that doesn't fit is asked again, also if only a part of it is wrong. [`add`](#the-list-in-your-editor) also
-opens a list in your editor.
+An answer that doesn't fit is asked again, also if only a part of it is wrong. [`add-mac`](#the-list-in-your-editor)
+also opens a list in your editor.
 
 Without an answer, the command stops there and exits with 1, and the error names the option to use instead. Only
 [`compare`](#compare) does without one in a script: it shows what differs, and that is no error.
@@ -136,8 +136,8 @@ what it is:
 
 An app that only exports its settings itself has [two commands](app-settings.md#a-pair-of-commands) in this Mac's
 `kitroll.toml`. They run only once you have approved them on this Mac. `save` and `apply` are for that, and
-[`setup`](#setup), since it ends with an apply: they show in full those that are new here or have changed, and ask,
-before they look at the Mac:
+[`restore-mac`](#restore-mac), since it ends with an apply: they show in full those that are new here or have changed,
+and ask, before they look at the Mac:
 
 ```
 ==> New or changed commands in kitroll.toml
@@ -160,14 +160,14 @@ In a command, a character that can't be seen is written out, such as `\x1b`.
 
 ## The commands
 
-### add
+### add-mac
 
 ```
-kitroll add <repo-url> [--name NAME] [--no-confirm]
+kitroll add-mac <repo-url> [--name NAME] [--no-confirm]
 ```
 
-Adds this Mac to the settings repo as a new one, with what is on it now. The settings repo is a private git repo of your
-own. It can be empty: then this is the first Mac in it.
+Adds this Mac to the settings repo as a new one, and saves what is on it. The settings repo is a private git repo of
+your own. It can be empty: then this is the first Mac in it.
 
 1. It clones the repo to `~/.kitroll/repo`.
 2. It asks what this Mac is called, which is the name of its folder in the repo. Return takes the computer's name.
@@ -182,7 +182,7 @@ own. It can be empty: then this is the first Mac in it.
 6. It writes `repo.url` and `machine.name` to the settings file.
 
 ```
-$ kitroll add https://github.com/you/my-macs.git --name laptop
+$ kitroll add-mac https://github.com/you/my-macs.git --name laptop
 kitroll: waiting until you close the list in your editor
 ==> To save
     2 apps, 1 setting, 14 app settings
@@ -205,7 +205,7 @@ It refuses:
 - a repo that is public, or that it can't tell is private. That is checked again before every push;
 - a URL that isn't an HTTPS or SSH one, or that has a user name, password or token in it. git has to be signed in
   already: kitroll never asks for a password;
-- a name that the repo has. If this Mac is that one, use [`kitroll setup`](#setup);
+- a name that the repo has. If this Mac is that one, use [`kitroll restore-mac`](#restore-mac);
 - a Mac that is set up already.
 
 #### The list in your editor
@@ -239,18 +239,19 @@ setting com.example.viewer  # 212 app settings
   deletes a line, `:wq` saves the file and closes it. One with a window of its own has to wait until you close the file:
   `git config --global core.editor "code --wait"`.
 - **Only you can read the file,** and it is deleted once you close it. If the scan for secrets then stops the save, the
-  next `kitroll add` starts with the whole list again.
+  next `kitroll add-mac` starts with the whole list again.
 
-### setup
+### restore-mac
 
 ```
-kitroll setup <repo-url> [--name NAME] [--no-confirm]
+kitroll restore-mac <repo-url> [--name NAME] [--no-confirm]
 ```
 
-Sets up this Mac from one in the settings repo: it becomes that Mac, with its name and its folder, and gets what that
-has. It is for a Mac that was wiped, and for a new one in place of an old one.
+Makes this Mac one that the settings repo has, with its name and its folder, and applies what that has. It is for a Mac
+that was wiped, or a new one in its place. It doesn't undo an apply: what one replaced is in `~/.kitroll/backup`, and no
+command puts that back.
 
-1. It clones the repo, as [`add`](#add) does.
+1. It clones the repo, as [`add-mac`](#add-mac) does.
 2. `--name` says which Mac of the repo this one is, and so does `machine.name` in the [settings](#settings). Without
    either, it takes the only Mac in the repo, and says so. If there are several, it stops, and lists them with when each
    was last saved.
@@ -258,7 +259,7 @@ has. It is for a Mac that was wiped, and for a new one in place of an old one.
 4. It goes on as [`kitroll apply`](#apply) does: it lists what it would change on this Mac, asks, and does it.
 
 ```
-$ kitroll setup https://github.com/you/my-macs.git --name desktop
+$ kitroll restore-mac https://github.com/you/my-macs.git --name desktop
 ==> This Mac is set up as desktop
     to do the rest later, run kitroll apply
 ==> To apply
@@ -273,7 +274,8 @@ Apply this to this Mac? [y/N] y
 ```
 
 - **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
-- **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with [`add`](#add).
+- **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with
+  [`add-mac`](#add-mac).
 - **After a no, or if the apply is stopped, this Mac is set up all the same.** What wasn't applied waits for
   [`kitroll apply`](#apply), and a save before that leaves it in the folder.
 - **With `--no-confirm` it applies what it lists without asking.** Without a terminal it needs that option, and says so
@@ -284,7 +286,7 @@ Apply this to this Mac? [y/N] y
 
 If it stops before it says that this Mac is set up, this Mac is as it was.
 
-It refuses the same repos, URLs and Macs as `add`, and a name that the repo doesn't have.
+It refuses the same repos, URLs and Macs as `add-mac`, and a name that the repo doesn't have.
 
 ### save
 
@@ -580,7 +582,7 @@ The settings file is this Mac's own. It is never synced.
 |---|---|
 | `config.toml` | the [settings](#settings) |
 | `repo/` | the clone of the [settings repo](settings-repo.md) |
-| `repo.new/` | the clone while `add` or `setup` is working on it |
+| `repo.new/` | the clone while `add-mac` or `restore-mac` is working on it |
 | `backup/` | what each [apply](#apply) and [compare](#compare) replaced, in a folder for each |
 | `approved.json` | which [commands in `kitroll.toml`](#commands-in-kitrolltoml) may run on this Mac: a hash of them for each app, and not their text |
 | `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |

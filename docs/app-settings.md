@@ -140,8 +140,8 @@ No rule is right about every app. **Left out, though you may have chosen it.** S
 - state with a name that doesn't say so, such as which pane was open. It shows up as a change that you didn't make;
 - a secret with fewer than 20 characters, or a number, under a name that says nothing.
 
-So look at the list before the first save of an app. [`kitroll add`](cli.md#the-list-in-your-editor) opens it in your
-editor, with the names of an app's settings under its line, and what you delete there is never saved. A later
+So look at the list before the first save of an app. [`kitroll add-mac`](cli.md#the-list-in-your-editor) opens it in
+your editor, with the names of an app's settings under its line, and what you delete there is never saved. A later
 [`kitroll save`](cli.md#save) lists each new setting before it asks. Two more things stand behind the rules:
 [gitleaks](https://github.com/gitleaks/gitleaks) scans every save, and the settings repo has to be private.
 

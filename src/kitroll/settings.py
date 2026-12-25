@@ -106,7 +106,8 @@ def load(home: Home, environ: Mapping[str, str], config: Path | None = None) -> 
 
 
 def with_values(settings: Settings, values: Mapping[str, str]) -> str | None:
-    """The text of the settings file with these values in it, for add and setup. None if it has them already."""
+    """The text of the settings file with these values in it, for a Mac that is being set up. None if it has them
+    already."""
     found = {setting.key: setting for setting in settings.all}
     if problems := [
         f"{_where(found[key], settings.file)} is set, to something else than this command says. Take one of them out"

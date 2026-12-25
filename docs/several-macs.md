@@ -10,16 +10,16 @@ over on another.
 
 ## Which command
 
-`kitroll add` adds this Mac to the settings repo as a new one. `kitroll setup` sets up this Mac from one in the repo.
+`kitroll add-mac` adds this Mac to the settings repo as a new one. `kitroll restore-mac` makes it one that the repo has.
 Both take the repo's URL:
 
 | This Mac | Command |
 |---|---|
-| is the first one, or one more | [`kitroll add`](cli.md#add) gives it a folder of its own, with what is on it now |
-| is one that the repo has: it was wiped, or takes the place of an old one | [`kitroll setup`](cli.md#setup) gives it that one's name and folder, and gets what it has |
+| is the first one, or one more | [`kitroll add-mac`](cli.md#add-mac) gives it a folder of its own, with what is on it now |
+| is one that the repo has: it was wiped, or takes the place of an old one | [`kitroll restore-mac`](cli.md#restore-mac) gives it that one's name and folder, and gets what it has |
 
-A new Mac that should be much like another one is one more: it starts with `kitroll add`, and takes what you want from
-the other one with [`kitroll compare`](cli.md#compare).
+A new Mac that should be much like another one is one more: it starts with `kitroll add-mac`, and takes what you want
+from the other one with [`kitroll compare`](cli.md#compare).
 
 ## Set up the laptop like the desktop
 
@@ -28,7 +28,7 @@ The desktop is in the repo already. It has no screen, and is always on. The lapt
 what you delete from [the list](cli.md#the-list-in-your-editor) that opens:
 
 ```
-kitroll add https://github.com/you/my-macs.git --name laptop
+kitroll add-mac https://github.com/you/my-macs.git --name laptop
 ```
 
 **Then copy what you want of the desktop's `kitroll.toml`,** by hand: `kitroll compare` doesn't bring that file along.
@@ -136,10 +136,10 @@ Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 
 
 If the Mac still works, save it before you wipe it, and look at what `kitroll status` lists as seen and not saved.
 
-Then set it up again:
+Then make it the desktop again:
 
 ```
-$ kitroll setup https://github.com/you/my-macs.git --name desktop
+$ kitroll restore-mac https://github.com/you/my-macs.git --name desktop
 ==> This Mac is set up as desktop
     to do the rest later, run kitroll apply
 ==> To apply
@@ -153,7 +153,7 @@ Apply this to this Mac? [y/N]
 - **A yes brings everything back.** After a no, `kitroll apply` does it later. A save before that takes nothing out of
   the folder: what this Mac doesn't have yet waits.
 - **A new Mac in place of an old one is the same.** A name is for one Mac: if you keep using the old one too, the new
-  one gets a name of its own, with `kitroll add`.
+  one gets a name of its own, with `kitroll add-mac`.
 
 ## Remove a Mac that nobody uses
 

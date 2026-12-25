@@ -66,7 +66,7 @@ def check(world: World, results: Results) -> None:
     subprocess.run(["defaults", "write", IDENTIFIER, "NSUserKeyEquivalents", "-dict", *pairs(SHORTCUTS)], check=True)
     change(ITS_IDENTIFIER, {"theme": "made-up-dark"})
     start(APP)
-    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
     saved = tomllib.loads(world.saved("settings.toml"))
     results.check("a save has what was chosen, and nothing else", saved.get(IDENTIFIER) == IN_THE_FILE, str(saved))
     data = plistlib.loads(world.saved(f"data/{IDENTIFIER}.plist").encode() or plistlib.dumps({}))

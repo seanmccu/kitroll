@@ -47,21 +47,24 @@ question whether it is for all Macs or for one, and a wrong answer spreads a cha
 
 ## A Mac is set up once all of it worked
 
-`add` and `setup` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a
-Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run again. The
-apply at the end of `setup` comes after that step. If it fails or is stopped, `kitroll apply` goes on with it.
+`add-mac` and `restore-mac` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last
+step. So a Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run
+again. The apply at the end of `restore-mac` comes after that step. If it fails or is stopped, `kitroll apply` goes on
+with it.
 
 ## Two commands to start with
 
-Somebody who starts kitroll on a Mac wants one of two things, and each is a command: `kitroll add` adds this Mac to the
-settings repo as a new one, and `kitroll setup` sets up this Mac from one in the repo.
+Somebody who starts kitroll on a Mac wants one of two things, and each is a command: `kitroll add-mac` adds this Mac to
+the settings repo as a new one, and `kitroll restore-mac` makes it one that the repo has.
 
+- **Both names say that they are about a whole Mac.** `setup` sounded like setting up kitroll itself, and `add` like
+  adding an app or a file.
 - **The first Mac isn't a case of its own.** It is added like every later one, so nobody has to know what the repo has
   to pick a command.
-- **`add` names the Macs in the repo in its question.** Somebody with more than one settings repo sees there that it is
-  the wrong one.
-- **What `add` saves is edited in the user's editor,** as a commit message is in git's. The first save has everything
-  that kitroll found, and it is the one to leave things out of: what was pushed once stays in the history.
+- **`add-mac` names the Macs in the repo in its question.** Somebody with more than one settings repo sees there that it
+  is the wrong one.
+- **What `add-mac` saves is edited in the user's editor,** as a commit message is in git's. The first save has
+  everything that kitroll found, and it is the one to leave things out of: what was pushed once stays in the history.
   - **A yes or no is too little for it.** Whoever finds one private name in 300 lines would have to answer no, find out
     how `skip` works, and start over.
   - **Numbers to pick, as in `compare`, are for taking a few things out of many.** Here most of it is wanted. A list
@@ -75,23 +78,23 @@ settings repo as a new one, and `kitroll setup` sets up this Mac from one in the
   - **There is one question after it.** Closing an editor isn't a yes: with `vi` it is what somebody does who wants out.
     For the same reason the editor's exit code says nothing, unless it couldn't be started. Apple's `vi` ends with 1
     after any typo, also if the file was saved after it.
-- **`setup` makes this Mac the one by that name.** There is one Mac for each name, so the name says all there is to say,
-  and it asks nothing before the apply. It changes nothing in the repo, so nothing there can be lost.
-- **A new Mac that should be like another one is still a new one.** It starts with `add`, and takes what it wants with
-  [`compare`](#taking-something-from-another-mac). That `setup` gives it a copy of the other one's folder was built and
-  taken out again: it needs a question to tell the two cases apart, and a second way to leave things out.
-- **With several Macs and no name, `setup` stops and lists them.** It doesn't ask: the name is as short as an answer,
-  and the command is then the same in a script.
-- **`add` never takes over a folder.** A name that the repo has is an error, which names `setup`.
-- **`setup` goes on to the apply.** What the other Mac has is what somebody runs it for. It is the code of
+- **`restore-mac` makes this Mac the one by that name.** There is one Mac for each name, so the name says all there is
+  to say, and it asks nothing before the apply. It changes nothing in the repo, so nothing there can be lost.
+- **A new Mac that should be like another one is still a new one.** It starts with `add-mac`, and takes what it wants
+  with [`compare`](#taking-something-from-another-mac). That `restore-mac` gives it a copy of the other one's folder was
+  built and taken out again: it needs a question to tell the two cases apart, and a second way to leave things out.
+- **With several Macs and no name, `restore-mac` stops and lists them.** It doesn't ask: the name is as short as an
+  answer, and the command is then the same in a script.
+- **`add-mac` never takes over a folder.** A name that the repo has is an error, which names `restore-mac`.
+- **`restore-mac` goes on to the apply.** What the other Mac has is what somebody runs it for. It is the code of
   `kitroll apply`, with the same list and question, so there is one apply and not two.
 - **It says how to go on later before the apply starts,** since nothing after that is sure to be shown: the question can
   be answered with a no, and the run can be stopped or lose its connection.
-- **Without a terminal, `setup` checks at its start that it can do without its question.** Otherwise a script would
-  leave a Mac that is set up, and has nothing applied.
-- **After `setup` there is no waiting list at first,** so everything in the folder that differs [waits](#what-waits)
-  until the apply. It removes a list that an earlier setup left. That one could say that nothing waits, and the next
-  save would empty the folder.
+- **Without a terminal, `restore-mac` checks at its start that it can do without its question.** Otherwise a script
+  would leave a Mac that is set up, and has nothing applied.
+- **After `restore-mac` there is no waiting list at first,** so everything in the folder that differs
+  [waits](#what-waits) until the apply. It removes a list that is there from an earlier time. That one could say that
+  nothing waits, and the next save would empty the folder.
 
 ## Taking something from another Mac
 
@@ -112,8 +115,8 @@ what was chosen.
   no part by name. It is only about the list: `--take` and `skip` still take the name of one item.
 - **In the other commands such an app is one line too,** for what comes from the folder, leaves it or waits. Only what a
   save adds is listed one by one, because that is where somebody can see that something private gets into the repo. In
-  [the list of `add`](#two-commands-to-start-with), the names under an app's line are for that. The commit's message and
-  `status --json` have a line for each as well: they are a record, and not a list to read.
+  [the list of `add-mac`](#two-commands-to-start-with), the names under an app's line are for that. The commit's message
+  and `status --json` have a line for each as well: they are a record, and not a list to read.
 - **The answer is the go-ahead.** The list shows the old and the new value, so a second question would ask the same.
 - **The folder comes first, and then the Mac.** So the secret scan, the commit and the push, which can say no, come
   before anything on the Mac changes.
@@ -355,8 +358,8 @@ is its own.
 - **`--no-confirm` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A
   command that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an
   option of its own, `--approve-commands`, which says what it does.
-- **Only `save` and `apply` approve,** also the apply that `setup` ends with. They are what runs a pair for its purpose,
-  and whoever starts them expects a question. The other commands run only what was approved.
+- **Only `save` and `apply` approve,** also the apply that `restore-mac` ends with. They are what runs a pair for its
+  purpose, and whoever starts them expects a question. The other commands run only what was approved.
 - **An approval counts until a command changes.** One for each run would have to stand in every script, and then it says
   no more than `--no-confirm`.
 - **With `--approve-commands` they are shown too,** also with `--quiet`. That is the line about it that a log of a

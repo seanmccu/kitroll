@@ -253,10 +253,10 @@ def test_a_scenario_can_answer_what_kitroll_asks_at_the_terminal(world: World, t
     asks.chmod(0o755)
     laptop = World(Kitroll(asks, tmp_path, ""))
     try:
-        assert laptop.kitroll("setup", typed="no\n") == "setup: no\n"
+        assert laptop.kitroll("restore-mac", typed="no\n") == "restore-mac: no\n"
         assert "Really? [y/N]\n" in (laptop.folder / "kitroll.txt").read_text()
-        with pytest.raises(Stopped, match="kitroll setup had to work"):
-            laptop.kitroll("setup", typed="no\nand more\n")
+        with pytest.raises(Stopped, match="kitroll restore-mac had to work"):
+            laptop.kitroll("restore-mac", typed="no\nand more\n")
     finally:
         laptop.close(keep=False)
 
