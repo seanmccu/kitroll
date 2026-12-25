@@ -107,8 +107,8 @@ itself.
 - **Only these are restarted,** and only for a setting that changed: Dock, Finder, ControlCenter, SystemUIServer and
   WindowManager. A restart of Finder stops a copy that it is making, so wait with the apply until that is done.
 - **No other app is restarted,** since it could have unsaved work, and kitroll itself often runs in Terminal. An app has
-  the setting once you open it again. An app that isn't Apple's is quit only for
-  [its own settings](app-settings.md#what-an-apply-does), and the apply names it before.
+  the setting once you open it again. Those of an app that isn't Apple's are set only
+  [while it is closed](app-settings.md#close-your-apps-first).
 - **Some need you to sign out and in again.** An apply names them at its end.
 
 ## Left off the list

@@ -68,8 +68,8 @@ Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to rep
   says which one is meant.
 - **`join` asks before it takes over a folder, and Return is a no.** Two Macs in use that share a folder undo each
   other's saves, and kitroll can't tell whether the other one is still in use.
-- **`--copy` or `--as-is` with a name that the repo has is an error,** also with `--yes`. They say that the folder is a
-  new one, so a script never takes over another Mac's by accident.
+- **`--copy` or `--as-is` with a name that the repo has is an error,** also with `--no-confirm`. They say that the
+  folder is a new one, so a script never takes over another Mac's by accident.
 - **A Mac that takes over a folder, or starts as a copy, has no waiting list at first,** so everything in the folder
   that differs [waits](#what-waits). `join` removes a list that an earlier setup left. That one could say that nothing
   waits, and the next save would empty the folder.
@@ -171,10 +171,10 @@ the rest, without knowing any part by name:
    the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
 
 It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
-can [take one from another](#taking-something-from-another-mac), what getting items on this Mac interrupts, such as an
-app that has to quit for it, and [which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And
-it names its own gaps: what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under `skip`
-is left out on purpose, so it isn't one.
+can [take one from another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get
+items, and [which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps:
+what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose,
+so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
   at once, so an interface for one item at a time would only fit config files and settings.
@@ -272,16 +272,21 @@ rules, and what they get wrong.
   `defaults`, and an app can write anything there, such as a path. `status` names it.
 - **An app that can't be read doesn't stop the others,** other than a part that can't read this Mac. Its settings wait
   and `status` names it, so nothing looks like it was removed.
+- **An app without a setting is named too,** by `status`, or somebody would find out only on the next Mac. Where to look
+  comes from what Homebrew's cask removes with the app, since kitroll knows no app's folders. Nothing in those places is
+  saved without being listed: next to the settings there can be a database, a license or a sign-in.
 - **`~` stands for the home folder in every value,** other than in macOS's settings, where a list says which ones hold a
   path. Here nothing says so, and an app that gets a folder of another account doesn't find it. Only the shortcuts for
   menu items are left as they are, since `~` is the Option key there.
-- **An app that runs is quit while its settings are set.** It has them in memory, and writes its own over the new ones.
-  All of one app's settings are set in one go, so it is closed only for a moment, and it is started again whatever
-  happens in between (`running.py`).
-- **Only an app that was named before the question is quit.** The answer is a yes to that list. One that was opened
-  since waits, and so does the app that kitroll runs in, which would take kitroll with it.
-- **An app that couldn't be started again is a failure,** although its settings are set. Only this says what to do, and
-  it can be the way to reach the Mac.
+- **kitroll never quits or starts an app.** That is up to whoever uses it. The app can have unsaved work, or be the VPN
+  or the remote desktop server that the connection to the Mac goes through.
+- **The settings of an app that runs wait.** It has its own in memory, and many apps write all of them as they quit.
+  That would undo what was set, and the next save would take the old values for a change.
+- **An apply looks twice for what runs** (`running.py`): before the question, to name the apps to close, and right
+  before it sets the settings of each app. So somebody can close one and then say yes, and one that its installer has
+  just started is left alone. If kitroll can't tell what runs, it sets no app's settings.
+- **A save doesn't look.** It takes what each app has stored so far. What one stores only as it quits is in the next
+  save.
 
 ## An app can export its settings itself
 
@@ -327,13 +332,13 @@ is its own.
   waits. `skip` is the place for a no that stays.
 - **Without somebody to ask, it is a no, and not an error.** A script that saves a Mac would otherwise stop because of
   one app.
-- **`--yes` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A command
-  that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an option
-  of its own, `--approve-commands`, which says what it does.
+- **`--no-confirm` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A
+  command that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an
+  option of its own, `--approve-commands`, which says what it does.
 - **Only `save` and `apply` approve.** They are what runs a pair for its purpose, and whoever starts them expects a
   question. The other commands run only what was approved.
 - **An approval counts until a command changes.** One for each run would have to stand in every script, and then it says
-  no more than `--yes`.
+  no more than `--no-confirm`.
 - **With `--approve-commands` they are shown too,** also with `--quiet`. That is the line about it that a log of a
   script has.
 - **Characters that can't be seen are written out.** Otherwise a command could hide a part of itself from whoever reads

@@ -28,7 +28,7 @@ def lines(listed: Choices) -> list[Line]:
 
 def pick(listed: Choices, typed: str) -> set[str]:
     asker = Asker(Terminal(f"{typed}\n"), Terminal().write, Progress(None))
-    return listed.ask(asker, "Which of these?", "--yes")
+    return listed.ask(asker, "Which of these?", "--no-confirm")
 
 
 FILES = [Item("file .vimrc", "x"), Item("file .zprofile", "x")]
@@ -115,4 +115,4 @@ def test_the_numbers_of_a_long_list_are_aligned() -> None:
 
 def test_an_empty_list_asks_nothing() -> None:
     nobody = Asker(None, Terminal().write, Progress(None))
-    assert lines(choices([])) == [] and choices([]).ask(nobody, "Which of these?", "--yes") == set()
+    assert lines(choices([])) == [] and choices([]).ask(nobody, "Which of these?", "--no-confirm") == set()

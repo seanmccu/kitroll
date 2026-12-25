@@ -21,34 +21,34 @@ def run(world: World, results: Results) -> None:
     world.brew("install", "--quiet", "--cask", CASK)
     before = world.installed()
 
-    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    world.kitroll("init", world.url, "--name", MAC, "--no-confirm")
     results.check("a save puts a formula and an app in the Brewfile", saved(world) >= LINES)
 
     world.brew("uninstall", "--quiet", FORMULA)
     world.brew("uninstall", "--quiet", "--cask", CASK)
     gone = {change["name"] for change in world.status()["to_save"]}
     results.check("status sees that both are gone", gone == {f"brew {FORMULA}", f"cask {CASK}"}, str(gone))
-    world.kitroll("apply", "--yes")
+    world.kitroll("apply", "--no-confirm")
     results.check("an apply installs both again", {FORMULA, CASK} <= world.installed() and APP.is_dir())
     lost = before - world.installed()
     results.check("an apply uninstalls nothing", not lost, ", ".join(sorted(lost)))
 
     commits = world.commits()
-    world.kitroll("save", "--yes")
-    world.kitroll("apply", "--yes")
+    world.kitroll("save", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     results.check("a second save and apply find nothing to do", nothing, str(status))
 
     world.brew("uninstall", "--quiet", FORMULA)
     add_to_the_repo(world, f'cask "{MADE_UP}"')
-    world.kitroll("apply", "--yes", fails=True)
+    world.kitroll("apply", "--no-confirm", fails=True)
     results.check("one that Homebrew doesn't have doesn't stop the others", FORMULA in world.installed())
     waits = [item["name"] for item in world.status()["waiting"]]
     results.check("the one that failed waits", waits == [f"cask {MADE_UP}"], str(waits))
 
     world.brew("uninstall", "--quiet", "--cask", CASK)
-    world.kitroll("save", "--yes")
+    world.kitroll("save", "--no-confirm")
     left = saved(world)
     results.check("a removed app leaves the repo with the next save", f'cask "{CASK}"' not in left)
     results.check("the one that failed stays in the repo", f'cask "{MADE_UP}"' in left)

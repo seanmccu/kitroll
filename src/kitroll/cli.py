@@ -1,13 +1,11 @@
 """The kitroll command. Only this module prints; the rest of the package returns values."""
 
 import argparse
-import errno
 import json
 import logging
 import os
 import platform
 import shlex
-import signal
 import sys
 import traceback
 from collections.abc import Sequence
@@ -27,8 +25,6 @@ from kitroll.settings import Setting, Settings, Source, debug_wanted, env_name, 
 
 # The exit code when the user stops kitroll with Ctrl+C, as shells have it
 STOPPED = 130
-# Why nothing can be printed any more: the terminal is gone, or the program that kitroll's output goes to
-GONE = (errno.EIO, errno.EPIPE)
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
@@ -53,17 +49,17 @@ def parser() -> argparse.ArgumentParser:
     start.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    for p_yes, what in ((init, "save"), (save, "save"), (apply, "apply")):
-        p_yes.add_argument("--yes", action="store_true", help=f"{what} what it lists without asking")
+    for p_no_confirm, what in ((init, "save"), (save, "save"), (apply, "apply")):
+        p_no_confirm.add_argument("--no-confirm", action="store_true", help=f"{what} what it lists without asking")
     for p_runs in (save, apply):
         p_runs.add_argument(
             approved.OPTION,
             action="store_true",
             help="show the commands in kitroll.toml that are new on this Mac or have changed, and run them without "
-            "asking, now and from then on. --yes doesn't",
+            "asking, now and from then on. --no-confirm doesn't approve them",
         )
     join.add_argument(
-        "--yes",
+        "--no-confirm",
         action="store_true",
         help="without asking, take over the folder of the Mac by that name, or with --copy or --as-is save all that "
         "it lists",
@@ -133,10 +129,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     home = find(os.environ)
     args.verbose = args.verbose or debug_wanted(os.environ)
     progress = _progress(args)
-    # A connection to this Mac can drop, also because of what kitroll does to it. Every command then goes on to its end:
-    # none is better cut off halfway, and one that has a question gets no answer to it. The programs that kitroll runs
-    # inherit this
-    hangup = signal.signal(signal.SIGHUP, signal.SIG_IGN)
     run_log = RunLog(home.logs, args.command, trace=sys.stderr if args.verbose else None)
     system = f"Python {platform.python_version()}, {platform.platform()}"
     _log.info(f"kitroll {__version__}, {system}: {shlex.join(['kitroll', *argv])}")
@@ -144,8 +136,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         _message(progress, run_log.problem, "warning")
     try:
         code = _run_command(args, home, progress)
-    except KeyboardInterrupt as e:  # which can say what is left to do
-        _message(progress, f"stopped: {e}" if str(e) else "stopped")
+    except KeyboardInterrupt:
+        _message(progress, "stopped")
         code = STOPPED
     except Exception as e:  # a bug: the log says where, or without one the screen
         _log.exception("an error nobody expected")
@@ -158,7 +150,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         _message(progress, f"the log is {run_log.path}")
     _log.info(f"exit {code}")
     run_log.close()
-    signal.signal(signal.SIGHUP, hangup)
     return code
 
 
@@ -218,13 +209,13 @@ def run(
         note=lambda text: None if args.quiet else _message(progress, text),
     )
     if args.command == "init":
-        commands.init(kitroll, args.url, args.name, yes=args.yes)
+        commands.init(kitroll, args.url, args.name, no_confirm=args.no_confirm)
     elif args.command == "join":
-        commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, yes=args.yes)
+        commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, no_confirm=args.no_confirm)
     elif args.command == "save":
-        commands.save(kitroll, yes=args.yes, approve=args.approve_commands)
+        commands.save(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "apply":
-        commands.apply(kitroll, yes=args.yes, approve=args.approve_commands)
+        commands.apply(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "compare":
         commands.compare_with(kitroll, args.mac, args.take)
     elif args.json:
@@ -264,12 +255,10 @@ def _question(text: str) -> None:
 
 
 def _print(text: str, stream: TextIO, end: str = "\n") -> None:
-    """Print, if there is still somebody to print for. The log gets its line either way."""
+    """Print. A program that has stopped reading, as in kitroll apply | head -1, is no reason to stop halfway."""
     try:
         print(text, end=end, file=stream, flush=True)
-    except OSError as e:
-        if e.errno not in GONE:
-            raise
+    except BrokenPipeError:
         # The stream keeps what it couldn't write, and would fail with it again at the end
         nowhere = os.open(os.devnull, os.O_WRONLY)
         os.dup2(nowhere, stream.fileno())

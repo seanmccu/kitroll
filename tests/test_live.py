@@ -92,7 +92,7 @@ def test_a_run_goes_on_after_a_failure_and_reports_every_scenario(
         raise ValueError("a bug in the scenario")
 
     def stops(world: World, _: Results) -> None:
-        world.kitroll("save", "--yes")  # this Mac isn't set up
+        world.kitroll("save", "--no-confirm")  # this Mac isn't set up
 
     def skips(_: World, __: Results) -> None:
         raise Skip("nobody is signed in to the App Store")

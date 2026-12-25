@@ -24,14 +24,14 @@ steps.
 
 ## Tests never change the Mac they run on
 
-kitroll changes a Mac's settings, installs apps, and quits and starts them. Its tests run on the maintainer's own Mac
-too, so they never write a real setting, and never install, update, remove, quit or start an app.
+kitroll changes a Mac's settings and installs apps. Its tests run on the maintainer's own Mac too, so they never write a
+real setting, and never install, update, remove, quit or start an app.
 
 - **A throwaway home folder isn't enough.** `defaults` reads and writes the real account's settings, whatever `HOME`
   says.
 - **Tests give the code a fake** in place of `defaults`, `brew`, `mas` and any other program that reads or changes the
-  Mac. They do use real files and real git repos, in temporary folders. `conftest.py` puts a `defaults`,
-  `env`, `killall`, `open` and `osascript` that only fail in front of the real ones, for a test that forgets.
+  Mac. They do use real files and real git repos, in temporary folders. `conftest.py` puts a `defaults`, a `killall`
+  and an `osascript` that only fail in front of the real ones, for a test that forgets.
 - **The live test runs only in a VM.** It uses the real programs, so it refuses any other Mac. Don't work around that.
 - **Don't try a change out on the Mac you work on** with a command that writes a setting, installs something or quits an
   app. Ask the maintainer first.

@@ -25,10 +25,9 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Home:
 
 @pytest.fixture(scope="session")
 def refusing(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A folder with programs that only fail, in place of those that change settings, and quit or start apps. env can
-    start one of the real ones, since it can take away the PATH."""
+    """A folder with a defaults, a killall and an osascript that only fail."""
     folder = tmp_path_factory.mktemp("refusing")
-    for name in ("defaults", "env", "killall", "open", "osascript"):
+    for name in ("defaults", "killall", "osascript"):
         (folder / name).write_text(f"#!/bin/sh\necho 'no test may run {name}' >&2\nexit 1\n", encoding="utf-8")
         (folder / name).chmod(0o755)
     return folder
@@ -36,8 +35,8 @@ def refusing(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(autouse=True)
 def no_real_settings(refusing: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """For every test, and every program that one starts: the real ones work on the account and the screen of whoever
-    runs the tests, whatever HOME says. A test that needs them has the stand-ins in defaults.py and desktop.py."""
+    """For every test, and every program that one starts: the real three work on the account of whoever runs the tests,
+    whatever HOME says. A test that needs them has the stand-ins in defaults.py and desktop.py."""
     monkeypatch.setenv("PATH", f"{refusing}{os.pathsep}{os.environ['PATH']}")
 
 

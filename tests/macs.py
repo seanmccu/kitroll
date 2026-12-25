@@ -11,7 +11,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import defaults
-import desktop
 import pytest
 from brew import Brew
 from defaults import Defaults
@@ -19,7 +18,7 @@ from desktop import Desktop
 from system import System
 from terminal import Terminal
 
-from kitroll import apps, cli, preferences, running
+from kitroll import apps, cli, preferences
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
 
@@ -52,8 +51,8 @@ class Programs(SubprocessRunner):
             return Brew(Path(os.environ["HOME"])).run(args, input=input, env=env, check=check)
         if args[0] in defaults.PROGRAMS:
             return Defaults(Path(os.environ["HOME"])).run(args, input=input, check=check)
-        if args[0] in desktop.PROGRAMS:
-            return self.desktop.run(args, input=input, timeout=timeout, check=check)
+        if args[0] == "osascript":
+            return self.desktop.run(args, input=input, timeout=timeout)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
         assert cwd is not None
         staged = super().run(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=d"], env=env, cwd=cwd)
@@ -147,8 +146,6 @@ class Machine:
         patch.setattr(apps, "APPLICATIONS", self.applications)
         patch.setattr(preferences, "HOME", self.user)
         patch.setattr(Programs, "desktop", self.desktop)
-        patch.setattr(running, "time", self.desktop)
-        patch.delenv(running.STARTED_BY, raising=False)  # this may run in an app
         with patch.context() as terminal:
             self.screen = Terminal()
             if typed is not None:
@@ -158,7 +155,7 @@ class Machine:
 
     def take_over(self) -> None:
         """Set this Mac up with the folder that the repo has for its name. Nothing was applied yet."""
-        assert self.run("join", URL, "--name", self.name, "--yes", "--quiet") == 0
+        assert self.run("join", URL, "--name", self.name, "--no-confirm", "--quiet") == 0
 
     def log(self) -> str:
         return "".join(path.read_text(encoding="utf-8") for path in self.home.logs.glob("*.log"))

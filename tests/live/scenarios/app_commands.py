@@ -1,6 +1,6 @@
 """kitroll save has an app export its settings with the command in kitroll.toml, and kitroll apply has it import them
-again. A command that is new or has changed isn't run before the user approves it, which --yes doesn't, and one that
-fails waits.
+again. A command that is new or has changed isn't run before the user approves it, which --no-confirm doesn't, and one
+that fails waits.
 
 The app is made here. It keeps its settings in a file of its own, and has a command line that exports and imports
 them, as many apps do."""
@@ -38,26 +38,28 @@ def run(world: World, results: Results) -> None:
 
 def check(world: World, results: Results) -> None:
     make()
-    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    world.kitroll("init", world.url, "--name", MAC, "--no-confirm")
     commands(world, SAVE, APPLY)
     settings = world.write(DATABASE, CHOSEN)
-    world.kitroll("save", "--yes")
+    world.kitroll("save", "--no-confirm")
     status = world.status()
     named = ITEM in {gap["name"] for gap in status["not_saved"]}
-    results.check("before an approval, save --yes and status only name the app", named and not ran(world), str(status))
-    world.kitroll("save", "--yes", "--approve-commands")
+    results.check(
+        "before an approval, save --no-confirm and status only name the app", named and not ran(world), str(status)
+    )
+    world.kitroll("save", "--no-confirm", "--approve-commands")
     results.check("a save has what the app exported", exported(world) == f"made-up-format-1\n{CHOSEN}", exported(world))
 
     world.write(DATABASE, OTHER)
-    world.kitroll("apply", "--yes")
+    world.kitroll("apply", "--no-confirm")
     here = settings.read_text(encoding="utf-8")
     results.check("an apply has the app import it", here == CHOSEN, here)
     backups = list((world.home / ".kitroll/backup").glob(f"*/data/{IDENTIFIER}/export"))
     kept = [path.read_text(encoding="utf-8") for path in backups]
     results.check("what the app had before is in the backup", kept == [f"made-up-format-1\n{OTHER}"], str(kept))
     commits = world.commits()
-    world.kitroll("save", "--yes")
-    world.kitroll("apply", "--yes")
+    world.kitroll("save", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     results.check("a second save and apply find nothing to do", nothing, str(status))
@@ -65,24 +67,24 @@ def check(world: World, results: Results) -> None:
     mark = world.home / "it-ran"
     commands(world, f"touch '{mark}'; {SAVE}", APPLY)
     world.write(DATABASE, OTHER)
-    world.kitroll("save", "--yes")
+    world.kitroll("save", "--no-confirm")
     waits = {item["name"] for item in world.status()["waiting"]}
-    results.check("a command that changed isn't run with --yes", ITEM in waits and not mark.exists(), str(waits))
-    world.kitroll("save", "--yes", "--approve-commands")
+    results.check("a command that changed isn't run with --no-confirm", ITEM in waits and not mark.exists(), str(waits))
+    world.kitroll("save", "--no-confirm", "--approve-commands")
     saved = exported(world)
     results.check("it is run once approved", mark.exists() and saved == f"made-up-format-1\n{OTHER}", saved)
 
     mark.unlink()
     commands(world, SAVE, f"touch '{mark}'; exit 3  # made-up-problem")
     world.write(DATABASE, CHOSEN)
-    world.kitroll("apply", "--yes", fails=True)
-    results.check("an import that changed isn't run with --yes", not mark.exists())
-    world.kitroll("apply", "--yes", "--approve-commands", fails=True)
+    world.kitroll("apply", "--no-confirm", fails=True)
+    results.check("an import that changed isn't run with --no-confirm", not mark.exists())
+    world.kitroll("apply", "--no-confirm", "--approve-commands", fails=True)
     why = {item["name"]: item["why"] for item in world.status()["waiting"]}.get(ITEM, "it doesn't wait")
     file = world.home / f".kitroll/repo/machines/{MAC}/data/{IDENTIFIER}/export"
     says = mark.exists() and "exit 3" in why and str(file) in why and file.is_file()
     results.check("an import that fails waits, and the reason says where the file is", says, why)
-    world.kitroll("save", "--yes")
+    world.kitroll("save", "--no-confirm")
     results.check("a save leaves what waits", exported(world) == f"made-up-format-1\n{OTHER}", exported(world))
 
 

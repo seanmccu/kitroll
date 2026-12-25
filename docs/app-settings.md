@@ -5,6 +5,20 @@ rules on this page are the same for every app. A change to them changes this pag
 
 Those of macOS and of Apple's own apps are another list, in [macos-settings.md](macos-settings.md).
 
+## Close your apps first
+
+**Quit the apps that you want to keep the settings of before a save or an apply.** kitroll never quits or starts one.
+
+- **Before a save,** because some apps store a change only as they quit. A save takes what each app has stored so far,
+  and doesn't check whether it runs.
+- **Before an apply,** because an app that runs has its own settings in memory, and many write them all as they quit.
+  That would undo what was set. So the settings of an app that runs wait, and [the apply](#what-an-apply-does) names it
+  before it asks.
+
+Closing an app's window isn't enough. Quit it from its menu, or from its icon in the menu bar. Some apps refuse to quit
+when macOS asks them to, and quit only from their own menu. An app with [a pair of commands](#a-pair-of-commands) can
+have to be open instead: that depends on the app.
+
 ## The ways to keep an app's settings
 
 | The app keeps its settings | What you do |
@@ -15,21 +29,50 @@ Those of macOS and of Apple's own apps are another list, in [macos-settings.md](
 
 ### Which one an app needs
 
-1. **Look at what a save takes.** `kitroll status` lists each setting of an app by its name, the first time that the app
-   is saved. If you find what you set in the app there, you are done.
-2. **If it isn't there, look at what was left out.** Run `kitroll status --verbose`, and look for lines such as
-   `com.example.viewer: windowStyle isn't saved: the app's own state`. [What is left out](#what-is-left-out) says why.
-3. **If the app isn't listed at all, or only with things you never set, look for a file.** Common places are a folder in
-   `~/.config`, one with a dot in front in the home folder, and `~/Library/Application Support/<app>`. A text file that
-   changes when you change a setting is the one to list. Never list a database or a whole folder.
-4. **If there is none, look for an export that a command can start:** a command-line tool that comes with the app, or
-   what the app offers to AppleScript (File > Open Dictionary in Script Editor). If there is only one in the app's
+[Quit the app](#close-your-apps-first), and look at what `kitroll status` says of it:
+
+1. **It lists each setting by its name,** the first time that the app is saved. If you find what you set in the app
+   there, you are done. If not, `kitroll status --verbose` has [what was left out](#what-is-left-out), in lines such as
+   `com.example.viewer: windowStyle isn't saved: the app's own state`.
+2. **It says `no settings of Viewer found`,** or lists only things that you never set. Then look for a file. A text file
+   that changes when you change a setting is the one to list. Never list a database or a whole folder.
+   [Where to look](#where-to-look) has the places.
+3. **There is no such file.** Look for an export that a command can start: a command-line tool that comes with the app,
+   or what the app offers to AppleScript (File > Open Dictionary in Script Editor). If there is only one in the app's
    menus, export and import by hand.
+4. **There is nothing to keep,** or no way to. Add the app to `skip` in [`kitroll.toml`](settings-repo.md#kitrolltoml),
+   by the name in the line, or `status` names it each time:
+
+   ```toml
+   skip = ["setting com.example.viewer"]
+   ```
 
 This prints an app's identifier: `osascript -e 'id of app "Viewer"'`.
 
-These were looked at on one Mac, on 24 December 2026. It was only a look at what is saved: setting them on another Mac
-hasn't been tried yet with these apps.
+### Where to look
+
+`kitroll status` names the apps that it found no settings of, and up to three places where they can be:
+
+```
+==> Seen, not saved
+    !! setting com.example.editor: no settings of Editor found. If the app can export them, add a pair of commands to kitroll.toml
+    !! setting com.example.viewer: no settings of Viewer found. Look for a config file in ~/Library/Application Support/Viewer
+```
+
+- **They come from Homebrew,** which has a list of what belongs to each app that it can install. kitroll names only what
+  is there on this Mac, without caches, logs and the like. That is a hint: not every place has settings in it.
+- **An app can have no place,** if Homebrew doesn't have the app, or has it only in somebody's tap. Then look for a
+  folder with the app's name in `~/.config`, in `~/Library/Application Support`, or with a dot in front in your home
+  folder.
+- **`~/Library/Containers/<identifier>`** has all files of an app that macOS keeps in a sandbox. kitroll names it if
+  there is no other place. To save a file in there, kitroll can need [Full Disk Access](#apps-that-macos-protects).
+- **An app isn't named** once a file in one of its places is under `files`, or once it has a pair of commands. Also not
+  while the settings repo has settings of it: those are listed as what they are, such as waiting for an apply.
+
+### Some apps that were looked at
+
+This was on one Mac, on 24 December 2026. It was only a look at what is saved: setting them on another Mac hasn't been
+tried yet with these apps.
 
 | App | Identifier | What keeps its settings |
 |---|---|---|
@@ -105,47 +148,41 @@ So look at the list before you say yes to the first save of an app. Two more thi
 It sets what the folder has, and leaves the app's other settings as they are. An app that has all of it already isn't
 touched. One that was never opened on this Mac has the settings when it starts for the first time.
 
-- **An app that runs is quit for that moment, and started again.** Otherwise it would write its own settings over the
-  new ones, at the latest when it quits. That goes for menu bar apps and apps without a window too. It starts behind the
-  others, without the documents that were open, unless it opens those again itself.
-- **It names them before it asks,** also with `--yes` and `--quiet`:
+- **It names the apps to close before it asks,** also with `--no-confirm` and `--quiet`:
 
   ```
   ==> To apply
       setting com.example.editor theme: light -> dark
       setting com.example.viewer: 212 app settings
-  ==> Running now
-      !! Viewer: quits while its settings are set, and is started again
+  ==> Close these first, or their settings will wait
+      !! Viewer is running
   Apply this to this Mac? [y/N]
   ```
 
-  To leave an app alone, answer no and add it to `skip`. No other app is quit, also not one that you open after that
-  list: its settings wait.
-- **It needs no permission from macOS** to quit an app, and asks nothing on the screen.
+  Close them and answer yes, and they get their settings in the same apply. An app that has all of its settings already
+  isn't named.
+- **It looks again right before it sets an app's settings,** and leaves the app alone if it runs then. That goes for
+  menu bar apps and apps without a window too.
+- **It starts no app.** Open them again yourself, and they have the settings.
 
 The settings of an app wait, and the others go on, if:
 
 | Why | What to do |
 |---|---|
 | the app isn't on this Mac | nothing, if the same apply couldn't install it either: the next one tries both again. Otherwise install it, and apply again |
-| kitroll runs in it, such as in the terminal that you use. The list before the question says so | run kitroll in another terminal, or over SSH |
-| it didn't quit within 60 seconds. It can be asking about unsaved changes, or something starts it again at once | quit it yourself, and apply again. kitroll never forces an app to quit |
+| it is running. It can also be one that the apply has just installed: some installers start their app | close it, and apply again |
+| it is running, and kitroll runs in it, such as in the terminal that you use | close it, and run kitroll in another terminal or over SSH |
+| kitroll can't tell which apps are running | apply again. The reason says what failed |
 | macOS protects its settings | see [below](#apps-that-macos-protects) |
-
-**If an app couldn't be started again,** the apply fails with the command that starts it. Its settings are set then, so
-the next apply finds nothing to do for it.
 
 ### On a Mac without a screen
 
-The app that is quit can be the one that you reach the Mac through, such as a remote desktop server or a VPN. The
-connection drops then, and kitroll goes on without it: it sets the settings, starts the app again and finishes the
-apply. Connect again, and read what came of it in the newest log in `~/.kitroll/logs`, or with `kitroll status`.
+The app to close can be the one that you reach the Mac through, such as a VPN or a remote desktop server. Closing it
+ends your connection, and kitroll doesn't start it again. So for such an app, do one of these:
 
-- **Look at the list before you say yes.** If the app can't start again, there has to be another way in, such as SSH.
-- **An app that asks something as it quits** waits for an answer that nobody can give. kitroll gives up after 60
-  seconds, and leaves its settings as they were. If somebody answers later, the app quits and stays closed. The apply
-  says how to start it.
-- **To keep such an app out of it,** put it under `skip` and set it up by hand.
+- **Close it and apply over a connection that doesn't need it,** such as SSH in the same network, and then start it
+  again. `osascript -e 'quit app "Viewer"'` asks an app to quit, and `open -a Viewer` starts it.
+- **Leave it out:** put it under `skip`, and set it up by hand.
 
 ## A pair of commands
 
@@ -201,7 +238,7 @@ Run these on this Mac, now and from then on? [y/N]
 
 - **Only `save` and `apply` ask,** once for all that are new, before they look at this Mac.
 - **`--approve-commands` of `save` and `apply` is a yes without the question.** It shows the commands too, and then runs
-  them. `--yes` isn't one: it is only about the list of changes.
+  them. `--no-confirm` isn't one: it is only about the list of changes.
 - **An approval counts until one of the app's commands changes.** Then both are shown again.
 - **Without an approval, the rest goes on.** What the app exports waits, and the next `save` or `apply` asks again. To
   end that, take the commands out, or add the item to `skip`.

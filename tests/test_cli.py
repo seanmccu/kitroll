@@ -1,31 +1,25 @@
 """The command line: the options every command takes, what is printed on which stream, the exit codes and the log."""
 
-import contextlib
 import errno
 import io
 import json
 import logging
 import os
-import pty
 import re
 import runpy
-import signal
-import subprocess
 import sys
 from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from macs import URL, GitHub, Machine
 from terminal import Terminal
 
-from kitroll import __version__, cli, progress, waiting
+from kitroll import __version__, cli, progress
 from kitroll.asking import Asker
 from kitroll.cli import main
 from kitroll.errors import KitrollError
 from kitroll.home import Home
-from kitroll.lock import hold
 from kitroll.log import KEEP, LOGGER
 from kitroll.progress import Progress
 from kitroll.report import Report
@@ -123,6 +117,11 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
         ["join", "https://example.com/m.git", "--approve-commands"],
         ["compare", "desktop", "--approve-commands"],
         ["status", "--approve-commands"],
+        # It doesn't say what somebody agrees to: the option is --no-confirm
+        ["init", "https://example.com/m.git", "--yes"],
+        ["join", "https://example.com/m.git", "--yes"],
+        ["save", "--yes"],
+        ["apply", "--yes"],
     ],
 )
 def test_what_kitroll_doesnt_know_is_wrong_usage(argv: list[str], capsys: Capture) -> None:
@@ -258,15 +257,6 @@ def test_ctrl_c_stops_without_a_traceback(home: Home, monkeypatch: pytest.Monkey
     assert main(["config"]) == 130
     assert capsys.readouterr() == ("", "kitroll: stopped\n")
     assert " INFO kitroll: stopped\n" in log_text(home) and log_text(home).endswith(" INFO exit 130\n")
-
-
-def test_ctrl_c_says_what_is_left_to_do(monkeypatch: pytest.MonkeyPatch, capsys: Capture) -> None:
-    def stop(_: Report) -> None:
-        raise KeyboardInterrupt("open Viewer yourself")
-
-    doing(monkeypatch, stop)
-    assert main(["config"]) == 130
-    assert capsys.readouterr() == ("", "kitroll: stopped: open Viewer yourself\n")
 
 
 def test_a_log_has_the_command_each_program_and_what_was_printed(
@@ -442,7 +432,7 @@ def asking(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 
     def ask(asker: Asker) -> None:
         answers.append(asker.text("What is this Mac called?", "desktop", "--name"))
-        answers.append(asker.yes("Save this?", "--yes"))
+        answers.append(asker.yes("Save this?", "--no-confirm"))
 
     monkeypatch.setattr(cli, "run", lambda args, home, settings, report, progress, asker: ask(asker))
     return answers
@@ -487,108 +477,15 @@ def test_a_question_without_an_answer_fails(
     assert screen.getvalue() == (
         ("What is this Mac called? [desktop] \n" if why == "Ctrl+D" else "")
         + 'kitroll: error: nothing was changed: "What is this Mac called?" needs an answer. '
-        "Give it at a terminal and without --quiet, or with --name\n"
+        "Give it at a terminal and without --quiet, or use --name\n"
         f"kitroll: the log is {logs(home)[0]}\n"
     )
-
-
-# kitroll in a process of its own, whose standard streams are a terminal. Everything that would change this Mac is a
-# stand-in, as in macs.py
-AT_ITS_OWN_TERMINAL = """
-import fcntl, pathlib, sys, termios
-import apples, macs, pytest
-from kitroll import apps, cli, preferences
-
-fcntl.ioctl(0, termios.TIOCSCTTY, 0)  # so that it gets a SIGHUP when the terminal goes away
-home, patch = pathlib.Path.home(), pytest.MonkeyPatch()
-apples.install(home / ".apple", patch)
-patch.setattr(cli, "SubprocessRunner", macs.Programs)
-patch.setattr(cli, "why_not_private", lambda url: None)
-patch.setattr(apps, "APPLICATIONS", home / "Applications")
-patch.setattr(preferences, "HOME", home)
-sys.exit(cli.main(sys.argv[1:]))
-"""
-
-
-@pytest.fixture
-def changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Capture) -> Machine:
-    """A Mac with a config file that isn't as it was saved any more."""
-    mac = Machine(GitHub(tmp_path, monkeypatch), "desktop")
-    assert mac.run("init", URL, "--name", "desktop", "--yes") == 0
-    mac.write(".zprofile", "saved\n")
-    mac.keep(".zprofile")
-    assert mac.run("save", "--yes") == 0
-    mac.write(".zprofile", "changed\n")
-    capsys.readouterr()
-    return mac
-
-
-def at_its_own_terminal(*argv: str) -> tuple[subprocess.Popen[bytes], int]:
-    """Start kitroll at a new terminal. Returns the other end of that too."""
-    ours, its = pty.openpty()
-    env = os.environ | {"PYTHONPATH": str(Path(__file__).parent)}
-    command = [sys.executable, "-c", AT_ITS_OWN_TERMINAL, *argv]
-    process = subprocess.Popen(command, stdin=its, stdout=its, stderr=its, env=env, start_new_session=True)
-    os.close(its)
-    return process, ours
-
-
-def read_until(terminal: int, text: str) -> None:
-    """Wait until the terminal shows this. If it never does, reading fails once kitroll has ended."""
-    shown = b""
-    while text.encode() not in shown:
-        shown += os.read(terminal, 1000)
-
-
-@pytest.mark.parametrize(("argv", "text"), [(["apply", "--yes"], "saved\n"), (["apply"], "changed\n")])
-def test_a_dropped_connection_doesnt_stop_an_apply(argv: list[str], text: str, changed: Machine) -> None:
-    """It goes away while kitroll waits for another one to finish, so before anything is applied. Without --yes, nobody
-    is there to say yes, and nothing may change."""
-    with hold(changed.home.lock):
-        process, terminal = at_its_own_terminal(*argv)
-        read_until(terminal, "another kitroll is running")
-        os.close(terminal)
-    process.wait(60)
-    assert (changed.user / ".zprofile").read_text(encoding="utf-8") == text
-    log = max(changed.home.logs.glob("*-apply-*.log")).read_text(encoding="utf-8")
-    if "--yes" in argv:
-        assert waiting.read(changed.home.waiting) == {}
-        assert " INFO     ok file .zprofile\n" in log and log.endswith(" INFO exit 0\n")
-    else:
-        assert log.endswith(" INFO exit 1\n")
-
-
-def test_ctrl_c_at_a_terminal_stops_an_apply(changed: Machine) -> None:
-    with hold(changed.home.lock):
-        process, terminal = at_its_own_terminal("apply", "--yes")
-        read_until(terminal, "another kitroll is running")
-        os.write(terminal, b"\x03")
-        read_until(terminal, "kitroll: stopped\r\n")
-        # A Mac lets a program end only once somebody has read what it wrote to the terminal
-        with contextlib.suppress(OSError):
-            while os.read(terminal, 1000):
-                pass
-        assert process.wait(60) == 130
-    os.close(terminal)
-    assert (changed.user / ".zprofile").read_text(encoding="utf-8") == "changed\n"
-
-
-def test_a_program_that_kitroll_runs_goes_on_too(monkeypatch: pytest.MonkeyPatch) -> None:
-    said: list[bytes] = []
-    ask = [sys.executable, "-c", "import signal; print(signal.getsignal(signal.SIGHUP) is signal.SIG_IGN)"]
-    doing(monkeypatch, lambda _: said.append(SubprocessRunner().run(ask).stdout))
-    before = signal.signal(signal.SIGHUP, signal.SIG_DFL)
-    try:
-        assert main(["config"]) == 0
-        assert said == [b"True\n"] and signal.getsignal(signal.SIGHUP) == signal.SIG_DFL
-    finally:
-        signal.signal(signal.SIGHUP, before)
 
 
 def test_output_that_nobody_reads_any_more_is_no_error(
     home: Home, monkeypatch: pytest.MonkeyPatch, capfd: Capture
 ) -> None:
-    """As in kitroll status | head -1. A disk that is full is one: somebody wants to read that file."""
+    """As in kitroll apply | head -1. A disk that is full is one: somebody wants to read that file."""
     reading, writing = os.pipe()
     os.close(reading)
     doing(monkeypatch, everything)

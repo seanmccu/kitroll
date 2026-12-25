@@ -83,7 +83,7 @@ class SystemSettings:
     def _ask(self, *command: str) -> str:
         return self._runner.run(command).stdout.decode("utf-8", "replace")
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:

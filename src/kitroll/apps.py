@@ -7,11 +7,11 @@ in checklist.toml, which is left to a person."""
 import os
 import re
 import shutil
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 
 from kitroll import files, toml_file
-from kitroll.casks import apps_in, find_cask, read_casks, read_tap_casks
+from kitroll.casks import Cask, apps_in, find_cask, read_tap_casks
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
 from kitroll.parts import Commands, Item, Result
@@ -43,8 +43,9 @@ REASONS = 3  # how many lines of what Homebrew printed say why it didn't install
 class Apps:
     noun = "app"
 
-    def __init__(self, home: Path, runner: Runner, choices: MachineFile) -> None:
-        self._home, self._runner, self._choices = home, runner, choices
+    def __init__(self, home: Path, runner: Runner, choices: MachineFile, casks: Callable[[], Sequence[Cask]]) -> None:
+        """casks gives all of Homebrew's own."""
+        self._home, self._runner, self._choices, self._casks = home, runner, choices, casks
         self._gaps: dict[str, str] = {}  # what the last read saw and left out
 
     def commands(self) -> Mapping[str, Commands]:
@@ -69,7 +70,8 @@ class Apps:
         others = [app for app in apps if not app.from_app_store]
         if not others:
             return
-        casks = read_casks(self._runner) + read_tap_casks(self._runner, [token for token in installed if "/" in token])
+        from_taps = [token for token in installed if "/" in token]
+        casks = [*self._casks(), *read_tap_casks(self._runner, from_taps)]
         for app in others:
             token = find_cask(app, casks, installed)
             if token in installed:
@@ -110,7 +112,7 @@ class Apps:
         step = f"download {name} from {page}" if page else f"download {name}. kitroll.toml doesn't say from where"
         return Item(f"app {identifier}", shown=name, step=step)
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:

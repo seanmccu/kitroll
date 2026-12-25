@@ -35,3 +35,18 @@ def test_each_part_gets_what_it_works_with(tmp_path: Path, applications: Path) -
         "system power_ac_sleep",
     ]
     assert len({part.noun for part in parts}) == len(parts)
+
+
+def test_homebrews_casks_are_read_only_once(tmp_path: Path, applications: Path) -> None:
+    """The file is large, and two parts need it: one for the cask of an app, and one for where it has its settings."""
+    brew = Brew(tmp_path)
+    brew.knows(viewer=("Viewer", "com.example.viewer", "~/.viewer"))
+    install(applications, "Viewer", "com.example.viewer")
+    (tmp_path / ".viewer").mkdir()
+    parts = parts_of(Mac(tmp_path, Programs(), MachineFile(), tmp_path / "approved.json"))
+    [cask] = parts[1].read()
+    assert cask.name == "cask viewer"
+    (file,) = tmp_path.rglob("*.payload")
+    file.write_text("damaged")
+    parts[3].read()
+    assert "~/.viewer" in parts[3].gaps()["setting com.example.viewer"]
