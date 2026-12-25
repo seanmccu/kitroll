@@ -41,9 +41,10 @@ In a VM of your own, `uv run --locked python tests/live run` tests this checkout
 The run installs what the scenarios need with Homebrew.
 
 - **`FAIL`** is a bug, in kitroll or in the test. The other scenarios still run. The scenario's folder stays, and CI
-  keeps it as the artifact `failed-scenarios`: `home` is the home folder, with kitroll's logs in `.kitroll/logs`,
-  `server` has the settings repo, and `kitroll.txt` is what kitroll showed. In a scenario with more Macs, each other one
-  has its home folder next to `home`, and each line in `kitroll.txt` with a command starts with the folder it ran in.
+  keeps it as the artifact `failed-scenarios`, or `failed-scenarios-<scenario>` from a run of one: `home` is the home
+  folder, with kitroll's logs in `.kitroll/logs`, `server` has the settings repo, and `kitroll.txt` is what kitroll
+  showed. In a scenario with more Macs, each other one has its home folder next to `home`, and each line in
+  `kitroll.txt` with a command starts with the folder it ran in.
 - **`SKIP`** says why this Mac can't show what the scenario checks.
 - **If the weekly run fails and `main` didn't change,** something new in Homebrew, an app or macOS broke kitroll or the
   test. The report at the end of the run has the versions.

@@ -97,19 +97,29 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .
 
   live:
-    # Every scenario of the live test. On pull requests into main, weekly on main, and when this workflow is started by
-    # hand, for any branch. Skipped otherwise: pull requests into other branches, and pushes.
+    # Every scenario of the live test that can share a Mac. On pull requests into main, weekly on main, and when this
+    # workflow is started by hand, for any branch. Skipped otherwise: pull requests into other branches, and pushes.
     name: Live test
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || (github.event_name == 'pull_request' && github.base_ref == 'main')
     uses: ./.github/workflows/live.yml
 
+  new-mac:
+    # The scenario that takes Homebrew away, on a Mac of its own. Runs when the job live does.
+    name: Live test of a new Mac
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'pull_request' && github.base_ref == 'main')
+    uses: ./.github/workflows/live.yml
+    with:
+      scenario: new-mac
+
   # The one check main's ruleset requires: it passes only when every job above passed or was skipped, so adding a
   # job here needs no change to the ruleset.
   all:
     name: "kitroll: all checks"
-    needs: [python, secrets, live]
+    needs: [python, secrets, live, new-mac]
     if: always()
     runs-on: [self-hosted, runshed-linux]
     timeout-minutes: 5
