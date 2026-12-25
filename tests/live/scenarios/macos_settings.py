@@ -90,7 +90,7 @@ PROCESSES = {process for round_ in ROUNDS for process in round_.restarts}
 def run(world: World, results: Results) -> None:
     world.values |= {SHOTS, SOUND}
     before = {domain: read(domain) for round_ in ROUNDS for domain in round_.wanted}
-    world.kitroll("init", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     saved = tomllib.loads(world.saved("settings.toml") or "")
     by_itself = {(domain, name) for domain, settings in saved.items() for name in settings}
     results.check("a save has what was chosen while the Mac was set up", by_itself >= SETUP, str(sorted(by_itself)))

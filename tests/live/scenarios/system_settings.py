@@ -43,7 +43,7 @@ DEFAULT = Settings(10, firewall=False, screen_sharing=False)
 
 def run(world: World, results: Results) -> None:
     before = look()
-    world.kitroll("init", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     by_itself = checklist(world).keys() - IMAGE
     # If this fails after an update, macOS has another default: it goes in the table in system_settings.py
     results.check("a save has nothing that macOS set by itself", not by_itself, str(sorted(by_itself)))

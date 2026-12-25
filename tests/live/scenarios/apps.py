@@ -21,7 +21,7 @@ def run(world: World, results: Results) -> None:
     world.brew("install", "--quiet", "--cask", CASK)
     before = world.installed()
 
-    world.kitroll("init", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     results.check("a save puts a formula and an app in the Brewfile", saved(world) >= LINES)
 
     world.brew("uninstall", "--quiet", FORMULA)

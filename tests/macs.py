@@ -2,12 +2,14 @@
 repo on the disk. git and the shell are the real ones. Homebrew, gitleaks, the programs that read or change settings and
 the check that the repo is private are stand-ins."""
 
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import defaults
@@ -18,7 +20,7 @@ from desktop import Desktop
 from system import System
 from terminal import Terminal
 
-from kitroll import apps, cli, preferences
+from kitroll import apps, cli, preferences, waiting
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
 
@@ -154,8 +156,11 @@ class Machine:
             return cli.main(argv)
 
     def take_over(self) -> None:
-        """Set this Mac up with the folder that the repo has for its name. Nothing was applied yet."""
-        assert self.run("join", URL, "--name", self.name, "--no-confirm", "--quiet") == 0
+        """Set this Mac up in place of the one that the repo has by its name, with a no to the apply. So all of it
+        waits."""
+        with redirect_stdout(io.StringIO()):
+            self.run("setup", URL, "--from", self.name, "--replace", typed="n\nn\n")
+        assert self.home.repo.exists() and waiting.read(self.home.waiting) is None
 
     def log(self) -> str:
         return "".join(path.read_text(encoding="utf-8") for path in self.home.logs.glob("*.log"))

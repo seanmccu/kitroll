@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Features
-  - `kitroll init` sets up the first Mac with a private git repo of your own ([#26](https://github.com/seanmccu/kitroll/pull/26), [#27](https://github.com/seanmccu/kitroll/pull/27))
+  - `kitroll add` adds a Mac to a private git repo of your own, with what is on it now ([#26](https://github.com/seanmccu/kitroll/pull/26), [#27](https://github.com/seanmccu/kitroll/pull/27))
   - `kitroll save` saves the config files you list, after a scan for secrets ([#24](https://github.com/seanmccu/kitroll/pull/24), [#26](https://github.com/seanmccu/kitroll/pull/26), [#27](https://github.com/seanmccu/kitroll/pull/27))
   - `kitroll apply` brings them back, and keeps what it replaces in `~/.kitroll/backup` ([#28](https://github.com/seanmccu/kitroll/pull/28))
   - Apps and command-line tools are saved in a `Brewfile`, and `kitroll apply` installs what is missing with Homebrew ([#33](https://github.com/seanmccu/kitroll/pull/33))
@@ -13,7 +13,7 @@
   - An app that keeps its settings to itself can export and import them, with two commands in `kitroll.toml` that kitroll runs once you approve them ([#55](https://github.com/seanmccu/kitroll/pull/55))
   - `kitroll apply` quits a running app to set its settings, starts it again, and goes on if the connection drops ([#53](https://github.com/seanmccu/kitroll/pull/53), [#54](https://github.com/seanmccu/kitroll/pull/54))
   - Settings that need an administrator, such as Remote Login and power, are saved if you changed them, and `kitroll apply` says what to do where a Mac differs ([#36](https://github.com/seanmccu/kitroll/pull/36), [#39](https://github.com/seanmccu/kitroll/pull/39))
-  - `kitroll join` adds another Mac to the repo, as a copy of one or as it is, or sets one up again ([#46](https://github.com/seanmccu/kitroll/pull/46), [#47](https://github.com/seanmccu/kitroll/pull/47))
+  - `kitroll setup` sets up a Mac from one in the repo, in its place or as a copy, and applies that ([#46](https://github.com/seanmccu/kitroll/pull/46), [#47](https://github.com/seanmccu/kitroll/pull/47))
   - `kitroll compare` shows what differs from another Mac in the repo, and takes over what you choose ([#48](https://github.com/seanmccu/kitroll/pull/48))
   - `kitroll status` shows what differs, what waits for an apply and what isn't saved ([#28](https://github.com/seanmccu/kitroll/pull/28))
   - `kitroll config` shows the settings and where each came from ([#20](https://github.com/seanmccu/kitroll/pull/20))

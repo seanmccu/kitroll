@@ -1,5 +1,5 @@
-"""Two Macs use one settings repo and stay separate: a laptop starts as a copy of the desktop, each saves changes of its
-own, and kitroll compare takes over only what is asked for. A desktop that was wiped gets its own setup back.
+"""Two Macs use one settings repo and stay separate: a laptop is set up as a copy of the desktop, each saves changes of
+its own, and kitroll compare takes over only what is asked for. A desktop that was wiped gets its own setup back.
 
 This Mac plays all three, one after the other. Each has a home folder of its own, so the config file is really its own.
 Settings and apps belong to the whole Mac, so before it plays another one, it is given what that one has."""
@@ -53,7 +53,7 @@ def run(world: World, results: Results) -> None:
 
 def check(desktop: World, results: Results) -> None:
     give(desktop, FIRST)
-    desktop.kitroll("init", desktop.url, "--name", MAC, "--no-confirm")
+    desktop.kitroll("add", desktop.url, "--name", MAC, "--no-confirm")
     desktop.keep(PROFILE)
     desktop.kitroll("save", "--no-confirm")
     results.check("the desktop saves a file, a setting and an app", saved(desktop) == FIRST, str(saved(desktop)))
@@ -72,12 +72,11 @@ def check(desktop: World, results: Results) -> None:
 def start_as_a_copy(laptop: World, desktop: World, results: Results) -> None:
     desktops = desktop.tree()
     give(laptop, NEW)
-    laptop.kitroll("join", laptop.url, "--name", LAPTOP, "--copy", MAC, "--no-confirm")
+    laptop.kitroll("setup", laptop.url, "--from", MAC, "--name", LAPTOP, "--no-confirm")
     results.check("a copy has the same folder as the desktop", laptop.tree() == desktops, str(saved(laptop)))
+    results.check("the same command gives the laptop all of it", has(laptop) == FIRST, str(has(laptop)))
     waits = waiting(laptop)
-    results.check("what was copied waits", waits == {FILE_ITEM, FORMULA_ITEM, SIZE_ITEM}, str(waits))
-    laptop.kitroll("apply", "--no-confirm")
-    results.check("an apply gives the laptop all of it", has(laptop) == FIRST, str(has(laptop)))
+    results.check("nothing of the copy waits", not waits, str(waits))
     results.check("the desktop's folder is as it was after the copy", desktop.tree() == desktops)
 
 
@@ -105,9 +104,10 @@ def set_up_again(desktop: World, results: Results) -> None:
     """The desktop was wiped: nothing of its home folder is left."""
     tree, commits = desktop.tree(), desktop.commits()
     give(desktop, NEW)
-    desktop.kitroll("join", desktop.url, "--name", MAC, "--no-confirm")
+    desktop.kitroll("setup", desktop.url, "--from", MAC, "--replace", typed="n\n")
+    results.check("a no to the apply leaves the wiped desktop as it is", has(desktop) == NEW, str(has(desktop)))
     waits = waiting(desktop)
-    results.check("all that a wiped desktop had waits", waits == {*TAKEN, FORMULA_ITEM, PATH_BAR_ITEM}, str(waits))
+    results.check("all that it had waits", waits == {*TAKEN, FORMULA_ITEM, PATH_BAR_ITEM}, str(waits))
     desktop.kitroll("save", "--no-confirm")
     results.check("a save before the apply takes nothing out", desktop.tree() == tree, str(saved(desktop)))
     results.check("the settings repo got no commit", desktop.commits() == commits)

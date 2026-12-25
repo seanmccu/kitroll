@@ -12,7 +12,7 @@ _log = logging.getLogger(__name__)
 
 
 class Asker:
-    """Ask before anything is changed: without an answer, the error says that nothing was.
+    """Ask before a change: without an answer, kitroll stops there.
 
     option is the one to use instead of an answer, such as --no-confirm. The question is logged, so it never has a
     value. The default and the answer aren't."""
@@ -27,6 +27,11 @@ class Asker:
     def can_ask(self) -> bool:
         """Whether somebody is there to answer, for a command that has something to say without an answer too."""
         return self._terminal is not None
+
+    def check(self, question: str, option: str) -> None:
+        """An error if nobody is there to answer this question later on."""
+        if self._terminal is None:
+            raise _unanswered(question, option)
 
     def yes(self, question: str, option: str) -> bool:
         """Only a clear yes is one. Return means no."""
@@ -67,11 +72,14 @@ class Asker:
                     if not answer.endswith("\n"):  # Ctrl+D or Ctrl+C: what comes next gets a line of its own
                         self._show("\n")
         if not answer:
-            raise KitrollError(
-                f'nothing was changed: "{question}" needs an answer. Give it at a terminal and without --quiet, '
-                f"or use {option}"
-            )
+            raise _unanswered(question, option)
         return answer.strip()
+
+
+def _unanswered(question: str, option: str) -> KitrollError:
+    return KitrollError(
+        f'stopped: "{question}" needs an answer. Give it at a terminal and without --quiet, or use {option}'
+    )
 
 
 def _numbers(answer: str, last: int) -> set[int] | None:

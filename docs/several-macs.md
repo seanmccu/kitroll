@@ -8,28 +8,26 @@ request.
 **Each Mac has a complete folder of its own, and shares nothing.** What you change on one stays there until you take it
 over on another.
 
-## Which way to join
+## Which command
 
-The first Mac starts the repo, with `kitroll init`. Every other one joins it, with [`kitroll join`](cli.md#join) and the
-same URL. That asks what this Mac is called, and then how it starts:
+`kitroll add` adds this Mac to the settings repo as a new one. `kitroll setup` sets up this Mac from one in the repo.
+Both take the repo's URL:
 
-| This Mac | Its name | It starts |
+| This Mac | Command | Its folder in the repo |
 |---|---|---|
-| is new, and should be much like one in the repo | a new one | as a copy of that one |
-| is set up already, the way you want it | a new one | as it is now |
-| was wiped, or takes the place of one that is no longer used | the one that the repo has | with the folder of that name |
+| is the first one, or is already set up the way you want it | [`kitroll add`](cli.md#add) | a new one, with what is on this Mac now |
+| is new, and should be much like one in the repo | [`kitroll setup`](cli.md#setup), and a new name | a new one, which starts as a copy |
+| was wiped, or takes the place of one that is no longer used | [`kitroll setup`](cli.md#setup), and yes to whether it replaces that one | the one of that Mac |
 
-## Start the laptop as a copy
+## Set up the laptop as a copy
 
 The desktop is in the repo already. It has no screen, and is always on. The laptop is new. It needs
 [what the first Mac needed](../README.md#start): Homebrew, gitleaks, and git that is signed in.
 
 ```
-$ kitroll join https://github.com/you/my-macs.git --name laptop
-==> This Mac can start
-    1  as a copy of desktop, last saved 2 days ago
-    2  as it is now
-The settings repo has no Mac called laptop. How does this one start? [1-2] 1
+$ kitroll setup https://github.com/you/my-macs.git
+Does this Mac replace desktop, last saved 2 days ago, and use its folder from now on? [y/N] n
+What is this Mac called? It is the name of its folder in the repo [your-macbook-air] laptop
 ==> To copy from desktop, with its kitroll.toml
 ==> 2 config files
      1  file .gitconfig
@@ -48,8 +46,19 @@ The settings repo has no Mac called laptop. How does this one start? [1-2] 1
     11  system remote_login: on
 Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for none] 4 8 10-11
 ==> Saved laptop: a copy of desktop, 2 config files, 2 apps, 2 settings
-    to get what the settings repo has for it, run kitroll apply
+==> This Mac is set up as laptop
+    to do the rest later, run kitroll apply
+==> To apply
+    file .gitconfig: new
+    file .zprofile: new
+    brew gh: new
+    cask viewer: new
+    setting com.apple.dock autohide: new: on
+    setting com.apple.finder ShowPathbar: new: on
+Apply this to this Mac? [y/N]
 ```
+
+A yes installs and sets what it lists. After a no, `kitroll apply` does it later.
 
 **A copy takes along everything in the desktop's folder:** its apps, settings and config files, what is left to a
 person, and its `kitroll.toml` with your `files`, your `skip` and the pages to download apps from.
@@ -65,12 +74,6 @@ person, and its `kitroll.toml` with your `files`, your `skip` and the pages to d
 
 The laptop can have its own in place of these. If you choose another Dock size there, its next save adds that.
 [cli.md](cli.md#as-a-copy-of-another-mac) says what else to know about what you take out, such as a config file.
-
-Nothing on the laptop has changed yet. This does it, after it has listed everything and asked:
-
-```
-kitroll apply
-```
 
 ## Each Mac by itself
 
@@ -127,19 +130,25 @@ Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 
 
 If the Mac still works, save it before you wipe it, and look at what `kitroll status` lists as seen and not saved.
 
-Then join with the name that the repo has:
+Then set it up in its own place:
 
 ```
-$ kitroll join https://github.com/you/my-macs.git --name desktop
-The settings repo has a Mac called desktop. Is this that Mac, set up again? [y/N] y
+$ kitroll setup https://github.com/you/my-macs.git --from desktop --replace
 ==> This Mac is set up as desktop
-    to get what the settings repo has for it, run kitroll apply
+    to do the rest later, run kitroll apply
+==> To apply
+    file .gitconfig: new
+    file .zprofile: new
+    ...
+Apply this to this Mac? [y/N]
 ```
 
-- **The repo stays as it is,** and `kitroll apply` brings everything back. A save before that takes nothing out of the
-  folder: what this Mac doesn't have yet waits.
+- **`--replace` deletes nothing.** The folder stays as it is, and this Mac uses it from now on. Without the option, you
+  are asked.
+- **A yes brings everything back.** After a no, `kitroll apply` does it later. A save before that takes nothing out of
+  the folder: what this Mac doesn't have yet waits.
 - **A new Mac in place of an old one is the same,** if you no longer use kitroll on the old one. Two Macs with one
-  folder undo each other's saves. If you keep both, give the new one a new name, and start it as a copy.
+  folder undo each other's saves. If you keep both, give the new one a new name, and it starts as a copy.
 
 ## Remove a Mac that nobody uses
 

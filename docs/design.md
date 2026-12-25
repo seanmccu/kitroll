@@ -47,32 +47,41 @@ question whether it is for all Macs or for one, and a wrong answer spreads a cha
 
 ## A Mac is set up once all of it worked
 
-`init` and `join` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a
-Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run again.
+`add` and `setup` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a
+Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run again. The
+apply at the end of `setup` comes after that step. If it fails or is stopped, `kitroll apply` goes on with it.
 
-## How a Mac joins
+## Two commands to start with
 
-`kitroll join` sets up a Mac with a repo that has others. The Mac's name says which folder is meant:
+Somebody who starts kitroll on a Mac wants one of two things, and each is a command: `kitroll add` adds this Mac to the
+settings repo as a new one, and `kitroll setup` sets up this Mac from one in the repo.
 
-- **A name that the repo has is that Mac, set up again:** one that was wiped, or a new one in place of an old one. It
-  takes over the folder, and nothing in the repo changes.
-- **A new name gets a new folder,** which is separate from then on. It starts as a copy of another Mac's, or with what
-  is on this Mac now.
+- **The first Mac isn't a case of its own.** It is added like every later one, so nobody has to know what the repo has
+  to pick a command.
+- **`add` names the Macs in the repo in its question.** Somebody with more than one settings repo sees there that it is
+  the wrong one.
+- **`setup` goes on to the apply.** What the other Mac has is what somebody runs it for. It is the code of
+  `kitroll apply`, with the same list and question, so there is one apply and not two.
+- **It says how to go on later before the apply starts,** since nothing after that is sure to be shown: the question can
+  be answered with a no, and the run can be stopped or lose its connection.
+- **A name never says that a Mac replaces another.** For `add` and `setup --name`, one that the repo has is an error,
+  and `machine.name` in the settings doesn't count as an answer. So nobody takes over a folder by a name that they
+  typed or that a script made up.
+- **Replacing a Mac needs a clear yes, and Return is a no.** Two Macs in use that share a folder undo each other's
+  saves, and kitroll can't tell whether the other one is still in use. `--no-confirm` is about what a command lists, so
+  it is no yes to that.
+- **`--replace` can sound as if it overwrites something in the repo.** So its help says that it deletes nothing.
+- **Without a terminal, `setup` checks at its start that it can do without its last question.** Otherwise a script would
+  leave a Mac that is set up, and has nothing applied.
 - **A copy is a save with the other Mac's folder in the place of this Mac.** So the same code compares, writes, scans
   for secrets and commits, and a part only has to load and store its items. Nothing is read from this Mac or changed on
-  it.
+  it until the apply.
 - **The other Mac's `kitroll.toml` is copied as it is,** also if something it names is taken out of the copy. It is the
   user's file, with their comments, and kitroll never edits it.
 - **A copy asks what doesn't belong here, with everything chosen at first.** Somebody who copies a Mac wants most of it.
-- **There is no `--replace` to take over a folder.** It sounds as if it overwrites the other Mac, and the name already
-  says which one is meant.
-- **`join` asks before it takes over a folder, and Return is a no.** Two Macs in use that share a folder undo each
-  other's saves, and kitroll can't tell whether the other one is still in use.
-- **`--copy` or `--as-is` with a name that the repo has is an error,** also with `--no-confirm`. They say that the
-  folder is a new one, so a script never takes over another Mac's by accident.
 - **A Mac that takes over a folder, or starts as a copy, has no waiting list at first,** so everything in the folder
-  that differs [waits](#what-waits). `join` removes a list that an earlier setup left. That one could say that nothing
-  waits, and the next save would empty the folder.
+  that differs [waits](#what-waits) until the apply. `setup` removes a list that an earlier setup left. That one could
+  say that nothing waits, and the next save would empty the folder.
 
 ## Taking something from another Mac
 
@@ -335,8 +344,8 @@ is its own.
 - **`--no-confirm` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A
   command that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an
   option of its own, `--approve-commands`, which says what it does.
-- **Only `save` and `apply` approve.** They are what runs a pair for its purpose, and whoever starts them expects a
-  question. The other commands run only what was approved.
+- **Only `save` and `apply` approve,** also the apply that `setup` ends with. They are what runs a pair for its purpose,
+  and whoever starts them expects a question. The other commands run only what was approved.
 - **An approval counts until a command changes.** One for each run would have to stand in every script, and then it says
   no more than `--no-confirm`.
 - **With `--approve-commands` they are shown too,** also with `--quiet`. That is the line about it that a log of a

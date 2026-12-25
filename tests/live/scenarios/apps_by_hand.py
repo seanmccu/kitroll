@@ -26,7 +26,7 @@ def run(world: World, results: Results) -> None:
     world.write(f".local/bin/{TOOL}", "#!/bin/sh\n").chmod(0o755)
     world.write(f"{PLACE}/settings.json", "{}\n")
 
-    world.kitroll("init", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     results.check("the one with a cask is saved as that", f'cask "{CASK}"' in world.saved("Brewfile").splitlines())
     line = f'"{IDENTIFIER}" = "{MADE_UP.stem}"'
     results.check("the other one is in the checklist", line in world.saved("checklist.toml").splitlines())

@@ -39,17 +39,37 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="kitroll", description=DESCRIPTION, allow_abbrev=False)
     _add_common_options(p)
     names = p.add_subparsers(title="commands", dest="command", metavar="<command>")
-    init = _add_command(names, "init", "save the first Mac to a settings repo that has none yet")
-    join = _add_command(names, "join", "add this Mac to a settings repo that has others, or set up one of those again")
-    for p_new in (init, join):
-        p_new.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
-        p_new.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
-    start = join.add_mutually_exclusive_group()
-    start.add_argument("--copy", metavar="MAC", help="give this Mac a new folder, with what this other one has")
-    start.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
+    add = _add_command(names, "add", "add this Mac to the settings repo as a new one, with what is on it now")
+    setup = _add_command(
+        names,
+        "setup",
+        "set up this Mac from one in the settings repo, in its place or as a new one that starts as a copy, and apply "
+        "that",
+    )
+    for p_url in (add, setup):
+        p_url.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
+    add.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
+    setup.add_argument(
+        "--from",
+        dest="source",
+        metavar="MAC",
+        help="the Mac in the repo to set this one up from. Without it, kitroll asks if there are several",
+    )
+    which = setup.add_mutually_exclusive_group()
+    which.add_argument(
+        "--replace",
+        action="store_true",
+        help="this Mac takes the place of that one, such as after it was wiped, and uses its folder in the repo from "
+        "now on. That deletes nothing: the folder stays as it is, and the old Mac isn't touched. Only for a Mac that "
+        "you no longer use kitroll on, since two Macs with one folder undo each other's changes",
+    )
+    which.add_argument(
+        "--name",
+        help="this is a new Mac with this name: it gets a folder of its own in the repo, which starts as a copy",
+    )
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    for p_no_confirm, what in ((init, "save"), (save, "save"), (apply, "apply")):
+    for p_no_confirm, what in ((add, "save"), (setup, "copy and apply"), (save, "save"), (apply, "apply")):
         p_no_confirm.add_argument("--no-confirm", action="store_true", help=f"{what} what it lists without asking")
     for p_runs in (save, apply):
         p_runs.add_argument(
@@ -58,12 +78,6 @@ def parser() -> argparse.ArgumentParser:
             help="show the commands in kitroll.toml that are new on this Mac or have changed, and run them without "
             "asking, now and from then on. --no-confirm doesn't approve them",
         )
-    join.add_argument(
-        "--no-confirm",
-        action="store_true",
-        help="without asking, take over the folder of the Mac by that name, or with --copy or --as-is save all that "
-        "it lists",
-    )
     compare = _add_command(
         names,
         "compare",
@@ -208,10 +222,17 @@ def run(
         asker=asker,
         note=lambda text: None if args.quiet else _message(progress, text),
     )
-    if args.command == "init":
-        commands.init(kitroll, args.url, args.name, no_confirm=args.no_confirm)
-    elif args.command == "join":
-        commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, no_confirm=args.no_confirm)
+    if args.command == "add":
+        commands.add(kitroll, args.url, args.name, no_confirm=args.no_confirm)
+    elif args.command == "setup":
+        commands.setup(
+            kitroll,
+            args.url,
+            source=args.source,
+            replace=args.replace,
+            name=args.name,
+            no_confirm=args.no_confirm,
+        )
     elif args.command == "save":
         commands.save(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "apply":

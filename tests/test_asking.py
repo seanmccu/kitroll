@@ -50,11 +50,19 @@ def test_without_an_answer_the_error_names_the_option() -> None:
         with pytest.raises(KitrollError) as error:
             asker(typed, screen).text(NAME, "desktop", "--name")
         assert str(error.value) == (
-            f'nothing was changed: "{NAME}" needs an answer. Give it at a terminal and without --quiet, or use --name'
+            f'stopped: "{NAME}" needs an answer. Give it at a terminal and without --quiet, or use --name'
         )
         assert screen.getvalue() == shown
-        with pytest.raises(KitrollError, match="^nothing was changed: .* or use --no-confirm$"):
+        with pytest.raises(KitrollError, match="^stopped: .* or use --no-confirm$"):
             asker(typed, screen).yes("Save this?", "--no-confirm")
+
+
+def test_a_question_that_comes_later_can_be_checked_before_anything_is_done() -> None:
+    screen = Terminal()
+    asker("", screen).check("Apply this?", "--no-confirm")  # somebody is there
+    with pytest.raises(KitrollError, match='^stopped: "Apply this\\?" needs an answer.* or use --no-confirm$'):
+        asker(None, screen).check("Apply this?", "--no-confirm")
+    assert screen.getvalue() == ""
 
 
 def test_what_comes_after_ctrl_c_gets_a_line_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -127,9 +135,9 @@ def test_one_number_is_asked_for_until_there_is_one(typed: str) -> None:
 
 def test_a_question_for_numbers_needs_an_answer_and_its_log_doesnt_have_it(logged: Callable[[], str]) -> None:
     for typed in (None, "", "77\n"):  # nobody is there, Ctrl+D, and Ctrl+D after a wrong answer
-        with pytest.raises(KitrollError, match="^nothing was changed: .* or use --no-confirm$"):
+        with pytest.raises(KitrollError, match="^stopped: .* or use --no-confirm$"):
             asker(typed, Terminal()).numbers("Which of these?", 9, "--no-confirm")
-        with pytest.raises(KitrollError, match="^nothing was changed: .* or use --copy$"):
+        with pytest.raises(KitrollError, match="^stopped: .* or use --copy$"):
             asker(typed, Terminal()).number("Which one?", 9, "--copy")
     assert asker("66-68\n", Terminal()).numbers("Which of these?", 99, "--no-confirm") == {66, 67, 68}
     # Without the time, which can have the same digits

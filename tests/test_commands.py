@@ -1,4 +1,4 @@
-"""kitroll init, join, save, apply, compare and status, from the command line to the settings repo and back: with real
+"""kitroll add, setup, save, apply, compare and status, from the command line to the settings repo and back: with real
 git repos, and Macs that each have a home folder of their own."""
 
 import json
@@ -35,14 +35,14 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 
 @pytest.fixture
 def desktop(github: GitHub) -> Machine:
-    """A Mac that init hasn't set up yet."""
+    """A Mac that isn't set up yet."""
     return Machine(github, "desktop")
 
 
 @pytest.fixture
 def saved(desktop: Machine, capsys: Capture) -> Machine:
     """A Mac that is set up, and has saved one config file."""
-    assert desktop.run("init", URL, "--name", "desktop", "--no-confirm") == 0
+    assert desktop.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     desktop.write(".zprofile", "export A=1\n")
     desktop.keep(".zprofile")
     assert desktop.run("save", "--no-confirm") == 0
@@ -51,16 +51,16 @@ def saved(desktop: Machine, capsys: Capture) -> Machine:
 
 
 def nothing_left(mac: Machine, before: Sequence[str] = ()) -> bool:
-    """Whether init or join left this Mac and the settings repo as they were, with these commits."""
+    """Whether add or setup left this Mac and the settings repo as they were, with these commits."""
     left = {path.name for path in mac.home.root.iterdir()}
     return mac.github.commits() == list(before) and left <= {"logs", "lock"}
 
 
-# init
+# add
 
 
-def test_init_saves_the_first_mac(github: GitHub, desktop: Machine, capsys: Capture) -> None:
-    assert desktop.run("init", URL, "--name", "desktop", "--no-confirm") == 0
+def test_add_saves_the_first_mac(github: GitHub, desktop: Machine, capsys: Capture) -> None:
+    assert desktop.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     files = github.files("desktop")
     assert files == {
         "checklist.toml": "[system]\npower_ac_sleep = 0\nremote_login = true\n",
@@ -87,200 +87,23 @@ def test_init_saves_the_first_mac(github: GitHub, desktop: Machine, capsys: Capt
 
 
 @pytest.mark.parametrize(("typed", "name"), [("\ny\n", "someones-mac-pro-2"), ("laptop\nyes\n", "laptop")])
-def test_init_asks_for_the_name_and_whether_to_save(
-    typed: str, name: str, github: GitHub, desktop: Machine, capsys: Capture
-) -> None:
+def test_add_asks_for_the_name_and_whether_to_add_it(typed: str, name: str, github: GitHub, desktop: Machine) -> None:
     """Return takes the computer's name, as a folder can have it."""
-    assert desktop.run("init", URL, typed=typed) == 0
+    assert desktop.run("add", URL, typed=typed) == 0
     assert github.files(name).keys() == {"kitroll.toml", "checklist.toml"}
     asked = desktop.screen.getvalue()
     assert "What is this Mac called? It is the name of its folder in the repo [someones-mac-pro-2] " in asked
-    assert f"Save this Mac to the settings repo as {name}? [y/N] " in asked
+    assert asked.endswith(f"Add this Mac to the settings repo as {name}, the first one in it? [y/N] ")
 
 
-def test_init_changes_nothing_without_a_yes(desktop: Machine, capsys: Capture) -> None:
-    assert desktop.run("init", URL, "--name", "desktop", typed="n\n") == 0
-    assert capsys.readouterr().out.endswith("==> Nothing was saved, and this Mac isn't set up\n")
-    assert nothing_left(desktop)
-    # Nobody is there to answer
-    for argv, option in ((["--name", "desktop"], "--no-confirm"), (["--no-confirm"], "--name")):
-        assert desktop.run("init", URL, *argv) == 1
-        assert f"or use {option}\n" in capsys.readouterr().err and nothing_left(desktop)
-
-
-@pytest.mark.parametrize("name", ["", "My Mac", "../desktop", "-x", "Desktop", "a/b", "café"])
-def test_init_refuses_a_name_that_no_folder_should_have(name: str, desktop: Machine, capsys: Capture) -> None:
-    assert desktop.run("init", URL, f"--name={name}", "--no-confirm") == 1
-    error = "needs an answer" if name == "" else "a Mac's name has only small letters a to z, digits and dashes"
-    assert error in capsys.readouterr().err and nothing_left(desktop)
-
-
-def test_init_refuses_a_repo_that_isnt_private(github: GitHub, desktop: Machine, capsys: Capture) -> None:
-    github.why_not_private = ["it is public"]
-    assert desktop.run("init", URL, "--name", "desktop", "--no-confirm") == 1
-    assert "kitroll: error: it is public\n" in capsys.readouterr().err and nothing_left(desktop)
-    # Made public while init was running: the push is checked again
-    github.why_not_private = [None, "it is public"]
-    assert desktop.run("init", URL, "--name", "desktop", "--no-confirm") == 1
-    assert nothing_left(desktop)
-    assert desktop.run("init", URL, "--name", "desktop", "--no-confirm") == 0
-
-
-def test_init_refuses_a_url_with_a_password_and_never_shows_it(desktop: Machine, capsys: Capture) -> None:
-    assert desktop.run("init", f"https://you:{SECRET}@example.com/m.git", "--name", "desktop", "--no-confirm") == 1
-    out, err = capsys.readouterr()
-    assert "the URL has a user name, password or token in it" in err
-    assert SECRET not in out + err + desktop.log() and nothing_left(desktop)
-
-
-def test_init_refuses_a_repo_that_has_macs_in_it(github: GitHub, saved: Machine, capsys: Capture) -> None:
-    laptop = Machine(github, "laptop")
-    assert laptop.run("init", URL, "--name", "laptop", "--no-confirm") == 1
-    err = capsys.readouterr().err
-    assert "the settings repo has Macs in it already (desktop): add this one with kitroll join" in err
-    assert not laptop.home.repo.exists() and not laptop.home.draft.exists() and not laptop.home.config.exists()
-
-
-def test_init_refuses_a_folder_it_didnt_make(github: GitHub, desktop: Machine, capsys: Capture) -> None:
-    github.edit("machines/desktop/notes.txt", "mine")
-    assert desktop.run("init", URL, "--name", "desktop", "--no-confirm") == 1
-    assert "the settings repo has a folder for desktop that kitroll didn't make" in capsys.readouterr().err
-    assert not desktop.home.draft.exists() and list(github.files()) == ["machines/desktop/notes.txt"]
-
-
-def test_init_refuses_a_mac_that_is_set_up(saved: Machine, capsys: Capture) -> None:
-    assert saved.run("init", URL, "--name", "desktop", "--no-confirm") == 1
-    assert "this Mac is set up already" in capsys.readouterr().err and saved.folder.exists()
-
-
-def test_init_refuses_settings_that_say_something_else(desktop: Machine, capsys: Capture) -> None:
-    desktop.write(".kitroll/config.toml", '[machine]\nname = "laptop"\n')
-    assert desktop.run("init", URL, "--name", "desktop", "--no-confirm") == 1
-    assert f"{desktop.home.config}: machine.name is set, to something else" in capsys.readouterr().err
-    assert desktop.github.commits() == [] and not desktop.home.draft.exists()
-    # Without --name, it is the Mac's name, and what the file lacks is added
-    assert desktop.run("init", URL, "--no-confirm") == 0
-    text = desktop.home.config.read_text(encoding="utf-8")
-    assert text == f'[machine]\nname = "laptop"\n\n[repo]\nurl = "{URL}"\n'
-
-
-def test_init_starts_over_after_one_that_was_cut_off(github: GitHub, desktop: Machine) -> None:
-    desktop.write(".kitroll/repo.new/half", "a clone")
-    assert desktop.run("init", URL, "--name", "desktop", "--no-confirm") == 0
-    assert github.files().keys() == {"machines/desktop/kitroll.toml", "machines/desktop/checklist.toml"}
-
-
-# join
-
-
-@pytest.fixture
-def new(github: GitHub, saved: Machine) -> Machine:
-    """Another Mac, or the desktop after it was wiped. The settings repo has the desktop's folder."""
-    return Machine(github, "new")
-
-
-IS_IT = "The settings repo has a Mac called desktop. Is this that Mac, set up again? [y/N] "
-
-
-@pytest.mark.parametrize(
-    ("argv", "typed"),
-    [
-        ([], "desktop\ny\n"),
-        (["--name", "desktop"], "y\n"),
-        (["--name", "desktop", "--no-confirm"], None),  # nobody is there to answer
-    ],
-)
-def test_join_takes_over_the_folder_of_a_mac_that_is_set_up_again(
-    argv: list[str], typed: str | None, github: GitHub, saved: Machine, new: Machine, capsys: Capture
+@pytest.mark.parametrize("typed", ["y\n", None])
+def test_add_saves_a_later_mac_to_a_folder_of_its_own(
+    typed: str | None, github: GitHub, new: Machine, capsys: Capture
 ) -> None:
-    saved.brew.here = ['cask "viewer"']
-    assert saved.run("save", "--no-confirm") == 0
-    capsys.readouterr()
-    commits, files = github.commits(), github.files()
-    assert new.run("join", URL, *argv, typed=typed) == 0
-    assert capsys.readouterr() == (
-        "==> This Mac is set up as desktop\n    to get what the settings repo has for it, run kitroll apply\n",
-        "",
-    )
-    assert new.screen.getvalue().endswith(IS_IT if typed else "")
-    assert github.commits() == commits and not new.home.draft.exists()
-    assert not (new.user / ".zprofile").exists() and new.brew.here == []
-    # The settings are written, and all that differs waits for an apply
-    assert new.run("status", "--json") == 0
-    seen = json.loads(capsys.readouterr().out)
-    assert seen["machine"] == "desktop" and seen["to_save"] == []
-    assert [item["name"] for item in seen["waiting"]] == ["file .zprofile", "cask viewer"]
-    # So a save before the first apply takes nothing out of the folder
-    assert new.run("save", "--no-confirm") == 0
-    assert github.commits() == commits and github.files() == files
-    assert new.run("apply", "--no-confirm") == 0
-    assert (new.user / ".zprofile").read_text() == "export A=1\n" and new.brew.here == ['cask "viewer"']
-
-
-def test_a_waiting_list_from_an_earlier_setup_doesnt_count_after_a_join(github: GitHub, new: Machine) -> None:
-    """It would say that nothing waits, and the next save would empty the folder."""
-    settings = f'[repo]\nurl = "{URL}"\n\n[machine]\nname = "desktop"\n'
-    new.write(".kitroll/config.toml", settings)
-    waiting.write(new.home.waiting, {})
-    files = github.files()
-    assert new.run("join", URL, "--no-confirm") == 0
-    assert waiting.read(new.home.waiting) is None and new.home.config.read_text(encoding="utf-8") == settings
-    assert new.run("save", "--no-confirm") == 0
-    assert github.files() == files
-
-
-@pytest.mark.parametrize(("argv", "typed"), [([], "desktop\nn\nlaptop\ny\n"), (["--name", "desktop"], "\nlaptop\ny\n")])
-def test_join_asks_for_another_name_after_a_no(
-    argv: list[str], typed: str, github: GitHub, new: Machine, capsys: Capture
-) -> None:
-    github.edit("machines/laptop/kitroll.toml", "")
-    assert new.run("join", URL, *argv, typed=typed) == 0
-    assert capsys.readouterr().out.startswith("==> This Mac is set up as laptop\n")
-    assert f"{IS_IT}What is this Mac called? " in new.screen.getvalue()
-    assert (new.home.repo / "machines/laptop/kitroll.toml").exists()
-    assert 'name = "laptop"' in new.home.config.read_text(encoding="utf-8")
-
-
-def test_join_changes_nothing_without_an_answer(github: GitHub, new: Machine, capsys: Capture) -> None:
-    before = github.commits()
-    for argv, typed, option in (
-        (["--name", "desktop"], None, "--no-confirm"),
-        (["--no-confirm"], None, "--name"),
-        (["--name", "desktop"], "n\n", "--name"),  # and then Ctrl+D
-        (["--name", "laptop", "--as-is"], None, "--no-confirm"),
-    ):
-        assert new.run("join", URL, *argv, typed=typed) == 1
-        assert f"or use {option}\n" in capsys.readouterr().err + new.screen.getvalue()
-        assert nothing_left(new, before)
-
-
-def test_join_goes_by_the_name_in_the_settings(new: Machine) -> None:
-    new.write(".kitroll/config.toml", '[machine]\nname = "desktop"\n')
-    assert new.run("join", URL, "--no-confirm") == 0
-    text = new.home.config.read_text(encoding="utf-8")
-    assert text == f'[machine]\nname = "desktop"\n\n[repo]\nurl = "{URL}"\n'
-
-
-def test_join_leaves_settings_that_say_something_else(new: Machine, capsys: Capture) -> None:
-    text = '[machine]\nname = "laptop"\n'
-    new.write(".kitroll/config.toml", text)
-    waiting.write(new.home.waiting, {"file .vimrc": "no space left"})
-    assert new.run("join", URL, "--name", "desktop", "--no-confirm") == 1
-    assert f"{new.home.config}: machine.name is set, to something else" in capsys.readouterr().err
-    assert new.home.config.read_text(encoding="utf-8") == text and waiting.read(new.home.waiting) is not None
-    assert not new.home.repo.exists() and not new.home.draft.exists()
-
-
-@pytest.mark.parametrize(
-    ("argv", "typed"),
-    [([], "laptop\ny\n"), (["--name", "laptop"], "y\n"), (["--name", "laptop", "--no-confirm"], None)],
-)
-def test_join_as_it_is_saves_this_mac_to_a_folder_of_its_own(
-    argv: list[str], typed: str | None, github: GitHub, new: Machine, capsys: Capture
-) -> None:
+    github.edit("machines/attic/kitroll.toml", "")
     commits, desktops = github.commits(), github.files("desktop")
     new.brew.here = ['brew "tool"']
-    assert new.run("join", URL, "--as-is", *argv, typed=typed) == 0
+    assert new.run("add", URL, "--name", "laptop", *([] if typed else ["--no-confirm"]), typed=typed) == 0
     folder = new.home.repo / "machines/laptop"
     assert capsys.readouterr().out == (
         "==> To save\n"
@@ -291,8 +114,9 @@ def test_join_as_it_is_saves_this_mac_to_a_folder_of_its_own(
         "==> Saved laptop: a new Mac, 1 app, 2 system settings\n"
         f"    to keep config files too, list them in {folder / 'kitroll.toml'}, and run kitroll save\n"
     )
-    if typed:
-        assert new.screen.getvalue().endswith("Save this Mac to the settings repo as laptop? [y/N] ")
+    # The question names the Macs that are there, for somebody with more than one settings repo
+    question = "Add this Mac to the settings repo as laptop, next to attic, desktop? [y/N] "
+    assert new.screen.getvalue() == (question if typed else "")
     assert github.files("laptop").keys() == {"Brewfile", "checklist.toml", "kitroll.toml"}
     assert github.files("desktop") == desktops
     assert github.commits() == ["laptop: a new Mac, 1 app, 2 system settings", *commits]
@@ -301,33 +125,264 @@ def test_join_as_it_is_saves_this_mac_to_a_folder_of_its_own(
     assert capsys.readouterr().out == "==> Nothing to save\n"
 
 
-def test_join_as_it_is_changes_nothing_after_a_no(github: GitHub, new: Machine, capsys: Capture) -> None:
+def test_add_changes_nothing_without_a_yes(github: GitHub, new: Machine, capsys: Capture) -> None:
     before = github.commits()
-    assert new.run("join", URL, "--name", "laptop", "--as-is", typed="n\n") == 0
+    assert new.run("add", URL, "--name", "laptop", typed="n\n") == 0
     assert capsys.readouterr().out.endswith("==> Nothing was saved, and this Mac isn't set up\n")
     assert nothing_left(new, before)
+    # Nobody is there to answer
+    for argv, option in ((["--name", "laptop"], "--no-confirm"), (["--no-confirm"], "--name")):
+        assert new.run("add", URL, *argv) == 1
+        assert f"or use {option}\n" in capsys.readouterr().err and nothing_left(new, before)
+
+
+@pytest.mark.parametrize("name", ["", "My Mac", "../desktop", "-x", "Desktop", "a/b", "café"])
+def test_add_refuses_a_name_that_no_folder_should_have(name: str, desktop: Machine, capsys: Capture) -> None:
+    assert desktop.run("add", URL, f"--name={name}", "--no-confirm") == 1
+    error = "needs an answer" if name == "" else "a Mac's name has only small letters a to z, digits and dashes"
+    assert error in capsys.readouterr().err and nothing_left(desktop)
+
+
+HAS_IT = (
+    "the settings repo has a Mac called desktop already. If this one takes its place, run kitroll setup <repo-url> "
+    "--from desktop --replace. If not, give it another name\n"
+)
+
+
+@pytest.mark.parametrize("command", [["add"], ["setup", "--from", "desktop"]])
+def test_a_new_mac_cant_have_the_name_of_another(
+    command: list[str], github: GitHub, new: Machine, capsys: Capture
+) -> None:
+    before, files = github.commits(), github.files()
+    assert new.run(*command, URL, "--name", "desktop", "--no-confirm") == 1
+    assert HAS_IT in capsys.readouterr().err and nothing_left(new, before) and github.files() == files
+
+
+def test_add_refuses_a_repo_that_isnt_private(github: GitHub, desktop: Machine, capsys: Capture) -> None:
+    github.why_not_private = ["it is public"]
+    assert desktop.run("add", URL, "--name", "desktop", "--no-confirm") == 1
+    assert "kitroll: error: it is public\n" in capsys.readouterr().err and nothing_left(desktop)
+    # Made public while add was running: the push is checked again
+    github.why_not_private = [None, "it is public"]
+    assert desktop.run("add", URL, "--name", "desktop", "--no-confirm") == 1
+    assert nothing_left(desktop)
+    assert desktop.run("add", URL, "--name", "desktop", "--no-confirm") == 0
+
+
+def test_add_refuses_a_url_with_a_password_and_never_shows_it(desktop: Machine, capsys: Capture) -> None:
+    assert desktop.run("add", f"https://you:{SECRET}@example.com/m.git", "--name", "desktop", "--no-confirm") == 1
+    out, err = capsys.readouterr()
+    assert "the URL has a user name, password or token in it" in err
+    assert SECRET not in out + err + desktop.log() and nothing_left(desktop)
+
+
+def test_add_refuses_a_folder_it_didnt_make(github: GitHub, desktop: Machine, capsys: Capture) -> None:
+    github.edit("machines/desktop/notes.txt", "mine")
+    assert desktop.run("add", URL, "--name", "desktop", "--no-confirm") == 1
+    assert "the settings repo has a folder for desktop that kitroll didn't make" in capsys.readouterr().err
+    assert not desktop.home.draft.exists() and list(github.files()) == ["machines/desktop/notes.txt"]
+
+
+@pytest.mark.parametrize("command", [["add", "--name", "laptop"], ["setup", "--replace"]])
+def test_a_mac_that_is_set_up_isnt_set_up_again(
+    command: list[str], github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    before = github.commits()
+    assert saved.run(*command, URL, "--no-confirm") == 1
+    assert "this Mac is set up already" in capsys.readouterr().err
+    assert github.commits() == before and saved.folder.exists() and waiting.read(saved.home.waiting) == {}
+
+
+def test_add_refuses_settings_that_say_something_else(desktop: Machine, capsys: Capture) -> None:
+    desktop.write(".kitroll/config.toml", '[machine]\nname = "laptop"\n')
+    assert desktop.run("add", URL, "--name", "desktop", "--no-confirm") == 1
+    assert f"{desktop.home.config}: machine.name is set, to something else" in capsys.readouterr().err
+    assert desktop.github.commits() == [] and not desktop.home.draft.exists()
+    # Without --name, it is the Mac's name, and what the file lacks is added
+    assert desktop.run("add", URL, "--no-confirm") == 0
+    text = desktop.home.config.read_text(encoding="utf-8")
+    assert text == f'[machine]\nname = "laptop"\n\n[repo]\nurl = "{URL}"\n'
+
+
+def test_add_starts_over_after_one_that_was_cut_off(github: GitHub, desktop: Machine) -> None:
+    desktop.write(".kitroll/repo.new/half", "a clone")
+    assert desktop.run("add", URL, "--name", "desktop", "--no-confirm") == 0
+    assert github.files().keys() == {"machines/desktop/kitroll.toml", "machines/desktop/checklist.toml"}
+
+
+# setup, in place of the other Mac
+
+
+@pytest.fixture
+def new(github: GitHub, saved: Machine) -> Machine:
+    """Another Mac, or the desktop after it was wiped. The settings repo has the desktop's folder."""
+    return Machine(github, "new")
+
+
+REPLACES = "Does this Mac replace desktop, last saved just now, and use its folder from now on? [y/N] "
+APPLY_IT = "Apply this to this Mac? [y/N] "
+AS_DESKTOP = "==> This Mac is set up as desktop\n    to do the rest later, run kitroll apply\n"
+
+
+@pytest.mark.parametrize(
+    ("argv", "typed", "asked"),
+    [
+        ([], "y\ny\n", REPLACES + APPLY_IT),  # with only one Mac in the repo, the question names it
+        (["--from", "desktop"], "y\ny\n", REPLACES + APPLY_IT),
+        (["--replace"], "y\n", APPLY_IT),
+        (["--replace", "--no-confirm"], None, ""),  # nobody is there to answer
+    ],
+)
+def test_setup_in_place_of_a_mac_uses_its_folder_and_applies_it(
+    argv: list[str], typed: str | None, asked: str, github: GitHub, saved: Machine, new: Machine, capsys: Capture
+) -> None:
+    saved.brew.here = ['cask "viewer"']
+    assert saved.run("save", "--no-confirm") == 0
+    capsys.readouterr()
+    commits, files = github.commits(), github.files()
+    assert new.run("setup", URL, *argv, typed=typed) == 0
+    assert capsys.readouterr() == (
+        f"{AS_DESKTOP}"
+        "==> To apply\n"
+        "    file .zprofile: new\n"
+        "    cask viewer: new\n"
+        "==> Applying\n"
+        "    ok file .zprofile\n"
+        "    ok cask viewer\n",
+        "",
+    )
+    assert new.screen.getvalue() == asked
+    assert (new.user / ".zprofile").read_text() == "export A=1\n" and new.brew.here == ['cask "viewer"']
+    assert waiting.read(new.home.waiting) == {} and not new.home.draft.exists()
+    # The folder is as it was, and the settings are written
+    assert github.commits() == commits and github.files() == files
+    assert new.run("status", "--json") == 0
+    seen = json.loads(capsys.readouterr().out)
+    assert (seen["machine"], seen["to_save"], seen["waiting"]) == ("desktop", [], [])
+
+
+@pytest.mark.parametrize(("typed", "code"), [("n\n", 0), ("", 1), (None, cli.STOPPED)])
+def test_what_setup_didnt_apply_waits_for_kitroll_apply(
+    typed: str | None, code: int, github: GitHub, new: Machine, monkeypatch: pytest.MonkeyPatch, capsys: Capture
+) -> None:
+    """After a no, Ctrl+D or Ctrl+C at its last question."""
+    commits, files = github.commits(), github.files()
+
+    def stop(*_: object) -> bool:
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        if typed is None:
+            patch.setattr(Asker, "yes", stop)
+        assert new.run("setup", URL, "--replace", typed=typed or "") == code
+    out = capsys.readouterr().out
+    assert out.startswith(f"{AS_DESKTOP}==> To apply\n    file .zprofile: new\n")
+    assert out.endswith("==> Nothing was applied\n") is (code == 0)
+    assert "nothing was changed" not in new.screen.getvalue()  # this Mac is set up by now
+    assert not (new.user / ".zprofile").exists() and not new.home.draft.exists()
+    assert new.run("status", "--json") == 0
+    seen = json.loads(capsys.readouterr().out)
+    assert (seen["machine"], seen["to_save"]) == ("desktop", [])
+    assert [item["name"] for item in seen["waiting"]] == ["file .zprofile"]
+    # So a save before the first apply takes nothing out of the folder
+    assert new.run("save", "--no-confirm") == 0
+    assert github.commits() == commits and github.files() == files
+    assert new.run("apply", "--no-confirm") == 0
+    assert (new.user / ".zprofile").read_text() == "export A=1\n"
+
+
+def test_setup_asks_which_mac_if_there_are_several(github: GitHub, new: Machine, capsys: Capture) -> None:
+    github.edit("machines/attic/kitroll.toml", "")
+    assert new.run("setup", URL, typed="3\n2\ny\ny\n") == 0
+    assert capsys.readouterr().out.startswith(
+        "==> Macs in the settings repo\n"
+        "    1  attic, never saved\n"
+        "    2  desktop, last saved just now\n"
+        "==> This Mac is set up as desktop\n"
+    )
+    assert new.screen.getvalue() == "Which one is this Mac set up from? [1-2] " * 2 + REPLACES + APPLY_IT
+
+
+def test_setup_changes_nothing_without_an_answer(github: GitHub, new: Machine, capsys: Capture) -> None:
+    before = github.commits()
+    which, new_or_not = "--from MAC", "--replace or --name NAME"
+    for macs in ("desktop", "attic and desktop"):
+        if macs != "desktop":
+            github.edit("machines/attic/kitroll.toml", "")
+            before = github.commits()
+        for argv, typed, option in (
+            # The last question first: without an answer to it, this Mac would be set up and nothing on it
+            (["--from", "desktop", "--replace"], None, "--no-confirm"),
+            (["--from", "desktop", "--name", "laptop"], None, "--no-confirm"),
+            (["--from", "desktop", "--replace", "--quiet"], "y\n", "--no-confirm"),
+            # --no-confirm says neither which Mac it is nor whether this one replaces it
+            (["--no-confirm"], None, new_or_not if macs == "desktop" else which),
+            (["--from", "desktop", "--no-confirm"], None, new_or_not),
+            (["--from", "desktop"], "", new_or_not),  # Ctrl+D
+            (["--from", "desktop"], "\n", "--name"),  # Return is a no, so it is a new Mac, and then Ctrl+D
+            (["--from", "desktop", "--name", "laptop"], "", "--no-confirm"),
+        ):
+            assert new.run("setup", URL, *argv, typed=typed) == 1
+            assert f"or use {option}\n" in capsys.readouterr().err + new.screen.getvalue()
+            assert nothing_left(new, before)
 
 
 @pytest.mark.parametrize(
     ("argv", "error"),
     [
-        (["--name", "desktop", "--as-is"], "has a Mac called desktop already, and --as-is makes a new folder"),
-        (["--name", "desktop", "--copy", "desktop"], "a Mac called desktop already, and --copy makes a new folder"),
-        (["--name", "laptop", "--copy", "phone"], "has no Mac called phone to copy, only desktop"),
-        (["--name", "My Mac", "--as-is"], "a Mac's name has only small letters a to z, digits and dashes"),
+        (["--from", "phone", "--replace"], "the settings repo has no Mac called phone, only desktop\n"),
+        (["--name", "My Mac"], "a Mac's name has only small letters a to z, digits and dashes"),
     ],
 )
-def test_join_refuses_a_name_that_doesnt_fit(
+def test_setup_refuses_a_mac_that_isnt_there_and_a_name_that_doesnt_fit(
     argv: list[str], error: str, github: GitHub, new: Machine, capsys: Capture
 ) -> None:
     before = github.commits()
-    assert new.run("join", URL, *argv, "--no-confirm") == 1
+    assert new.run("setup", URL, *argv, "--no-confirm") == 1
     assert error in capsys.readouterr().err and nothing_left(new, before)
 
 
-# join, as a copy
+def test_setup_refuses_a_repo_without_macs(desktop: Machine, capsys: Capture) -> None:
+    assert desktop.run("setup", URL, "--no-confirm") == 1
+    err = capsys.readouterr().err
+    assert "the settings repo has no Macs in it yet: add this one as the first with kitroll add\n" in err
+    assert nothing_left(desktop)
 
-COPY = ("join", URL, "--name", "laptop", "--copy", "desktop")
+
+def test_a_waiting_list_from_an_earlier_setup_doesnt_count_after_a_new_one(github: GitHub, new: Machine) -> None:
+    """It would say that nothing waits, and the next save would empty the folder."""
+    settings = f'[repo]\nurl = "{URL}"\n\n[machine]\nname = "desktop"\n'
+    new.write(".kitroll/config.toml", settings)
+    waiting.write(new.home.waiting, {})
+    files = github.files()
+    assert new.run("setup", URL, "--replace", typed="n\n") == 0
+    assert waiting.read(new.home.waiting) is None and new.home.config.read_text(encoding="utf-8") == settings
+    assert new.run("save", "--no-confirm") == 0
+    assert github.files() == files
+
+
+def test_the_name_in_the_settings_doesnt_say_that_a_mac_replaces_another(new: Machine, capsys: Capture) -> None:
+    new.write(".kitroll/config.toml", '[machine]\nname = "desktop"\n')
+    assert new.run("setup", URL, "--no-confirm") == 1
+    assert "or use --replace or --name NAME\n" in capsys.readouterr().err and not new.home.repo.exists()
+    assert new.run("setup", URL, "--replace", "--no-confirm") == 0
+    text = new.home.config.read_text(encoding="utf-8")
+    assert text == f'[machine]\nname = "desktop"\n\n[repo]\nurl = "{URL}"\n'
+
+
+def test_setup_leaves_settings_that_say_something_else(new: Machine, capsys: Capture) -> None:
+    text = '[machine]\nname = "laptop"\n'
+    new.write(".kitroll/config.toml", text)
+    waiting.write(new.home.waiting, {"file .vimrc": "no space left"})
+    assert new.run("setup", URL, "--replace", "--no-confirm") == 1
+    assert f"{new.home.config}: machine.name is set, to something else" in capsys.readouterr().err
+    assert new.home.config.read_text(encoding="utf-8") == text and waiting.read(new.home.waiting) is not None
+    assert not new.home.repo.exists() and not new.home.draft.exists()
+
+
+# setup, as a copy of the other Mac
+
+COPY = ("setup", URL, "--from", "desktop", "--name", "laptop")
 TOML = b"""# Mine, and kitroll copies it as it is\r
 files = [".zprofile", ".local/bin/tidy"]
 skip = []
@@ -335,6 +390,7 @@ skip = []
 download = "https://example.com/made-up-player\""""
 MINUTES = "1357924"  # so long that nothing else in a log is the same
 STEP = "run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never)"
+NOT_HERE = "Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for none] "
 
 
 @pytest.fixture
@@ -359,13 +415,15 @@ def tree(github: GitHub, mac: str) -> str:
     return github.git("ls-tree", "-r", f"main:machines/{mac}")
 
 
-def test_join_as_a_copy_gets_all_that_the_other_mac_has(
-    github: GitHub, full: Machine, new: Machine, capsys: Capture
+@pytest.mark.parametrize("typed", ["n\nlaptop\n\nn\n", None])
+def test_setup_as_a_copy_gets_all_that_the_other_mac_has(
+    typed: str | None, github: GitHub, full: Machine, new: Machine, capsys: Capture
 ) -> None:
     before, commits = tree(github, "desktop"), github.commits()
     here = {path for path in new.user.rglob("*") if ".kitroll" not in path.parts}
-    assert new.run(*COPY, "--no-confirm") == 0  # nobody is there to answer
-    assert capsys.readouterr() == (
+    assert (new.run("setup", URL, typed=typed) if typed else new.run(*COPY, "--no-confirm")) == 0
+    out, err = capsys.readouterr()
+    assert err == "" and out.startswith(
         "==> To copy from desktop, with its kitroll.toml\n"
         "==> 2 config files\n"
         "     1  file .local/bin/tidy\n"
@@ -382,8 +440,9 @@ def test_join_as_a_copy_gets_all_that_the_other_mac_has(
         f"     9  system power_ac_sleep: {MINUTES}\n"
         "    10  system remote_login: on\n"
         "==> Saved laptop: a copy of desktop, 2 config files, 2 apps, 3 settings, 2 system settings\n"
-        "    to get what the settings repo has for it, run kitroll apply\n",
-        "",
+        "==> This Mac is set up as laptop\n"
+        "    to do the rest later, run kitroll apply\n"
+        "==> To apply\n"
     )
     # The same files, to the byte and with who can run them
     assert tree(github, "laptop") == before == tree(github, "desktop")
@@ -392,17 +451,20 @@ def test_join_as_a_copy_gets_all_that_the_other_mac_has(
         "laptop: a copy of desktop, 2 config files, 2 apps, 3 settings, 2 system settings",
         *commits,
     ]
-    # This Mac is as it was, and all of it waits
-    assert {path for path in new.user.rglob("*") if ".kitroll" not in path.parts} == here
-    assert waiting.read(new.home.waiting) is None and not new.home.draft.exists()
-    assert 'name = "laptop"' in new.home.config.read_text(encoding="utf-8")
-    # So a save before the first apply takes nothing out of the folder
-    assert new.run("save", "--no-confirm") == 0
-    assert tree(github, "laptop") == before
-
-    capsys.readouterr()
-    assert new.run("apply", "--no-confirm") == 0
-    out = capsys.readouterr().out
+    assert not new.home.draft.exists() and 'name = "laptop"' in new.home.config.read_text(encoding="utf-8")
+    if typed:
+        asked = new.screen.getvalue()
+        assert asked.startswith(f"{REPLACES}What is this Mac called? ") and asked.endswith(f"{NOT_HERE}{APPLY_IT}")
+        # After the no, this Mac is as it was, and all of it waits
+        assert out.endswith("==> Nothing was applied\n")
+        assert {path for path in new.user.rglob("*") if ".kitroll" not in path.parts} == here
+        assert waiting.read(new.home.waiting) is None
+        # So a save before the first apply takes nothing out of the folder
+        assert new.run("save", "--no-confirm") == 0
+        assert tree(github, "laptop") == before
+        capsys.readouterr()
+        assert new.run("apply", "--no-confirm") == 0
+        out = capsys.readouterr().out
     player = "download Player from https://example.com/made-up-player"
     assert f"==> Left to you\n    app com.example.player: {player}\n    system power_ac_sleep: {STEP}: " in out
     assert (new.user / ".local/bin/tidy").stat().st_mode & 0o111 and new.brew.here == ['cask "viewer"']
@@ -421,10 +483,10 @@ def test_what_is_taken_out_of_a_copy_is_not_saved_or_applied(
 ) -> None:
     before = tree(github, "desktop")
     # An answer that isn't numbers from the list first, and then a file, all of the Dock and the player
-    assert new.run(*COPY, typed="the Dock\n11\n2-3 6\n") == 0
-    question = "Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for none] "
-    assert new.screen.getvalue() == question * 3
-    assert "==> Saved laptop: a copy of desktop, 1 config file, 1 app, 1 setting, 2 " in capsys.readouterr().out
+    assert new.run(*COPY, typed="the Dock\n11\n2-3 6\ny\n") == 0
+    assert new.screen.getvalue() == NOT_HERE * 3 + APPLY_IT
+    saving, _, applying = capsys.readouterr().out.partition("==> This Mac is set up as laptop\n")
+    assert "==> Saved laptop: a copy of desktop, 1 config file, 1 app, 1 setting, 2 " in saving
     assert tree(github, "desktop") == before
     files = github.files("laptop")
     assert files.keys() == {
@@ -437,10 +499,8 @@ def test_what_is_taken_out_of_a_copy_is_not_saved_or_applied(
     assert files["checklist.toml"] == f"[system]\npower_ac_sleep = {MINUTES}\nremote_login = true\n"
     named = github.git("log", "-1", "--format=%b", "main")
     assert "file .local/bin/tidy: new\n" in named and "dock" not in named and "zprofile" not in named
-    assert new.run("apply", "--no-confirm") == 0
-    out = capsys.readouterr().out
-    assert "    ok file .local/bin/tidy\n" in out
-    assert not any(name in out for name in ("dock", ".zprofile", "player"))
+    assert "    ok file .local/bin/tidy\n" in applying
+    assert not any(name in applying for name in ("dock", ".zprofile", "player"))
     assert not (new.user / ".zprofile").exists() and new.defaults.here("com.apple.dock") == {}
     # The kitroll.toml still lists the file, so status names it, and a save takes this Mac's own
     assert new.run("status") == 0
@@ -454,7 +514,7 @@ def test_what_is_taken_out_of_a_copy_is_not_saved_or_applied(
 def test_after_a_copy_a_change_on_one_mac_doesnt_show_up_on_the_other(
     github: GitHub, full: Machine, new: Machine, capsys: Capture
 ) -> None:
-    assert new.run(*COPY, "--no-confirm") == 0 and new.run("apply", "--no-confirm") == 0
+    assert new.run(*COPY, "--no-confirm") == 0
     laptops = tree(github, "laptop")
     full.write(".zprofile", "the desktop's\n")
     full.defaults.set("com.apple.dock", {"autohide": True})
@@ -473,51 +533,22 @@ def test_after_a_copy_a_change_on_one_mac_doesnt_show_up_on_the_other(
     assert (full.user / ".zprofile").read_text() == "the desktop's\n"
 
 
-@pytest.mark.parametrize(
-    ("typed", "way"),
-    [("laptop\n1\n\n", "a copy of desktop"), ("laptop\nas is\n3\n\n4\n2\ny\n", "a new Mac")],
-)
-def test_join_asks_how_a_new_mac_starts(
-    typed: str, way: str, github: GitHub, saved: Machine, new: Machine, capsys: Capture
+def test_a_copy_of_a_mac_that_has_only_its_kitroll_toml_asks_nothing(
+    github: GitHub, new: Machine, capsys: Capture
 ) -> None:
-    question = "The settings repo has no Mac called laptop. How does this one start? [1-2] "
-    assert new.run("join", URL, typed=typed) == 0
-    assert capsys.readouterr().out.startswith(
-        "==> This Mac can start\n    1  as a copy of desktop, last saved just now\n    2  as it is now\n==> To "
-    )
-    assert new.screen.getvalue().count(question) == (1 if way == "a copy of desktop" else 5)
-    assert github.commits()[0].startswith(f"laptop: {way}, ")
-
-
-def test_join_offers_each_mac_to_copy(github: GitHub, new: Machine, capsys: Capture) -> None:
     github.edit("machines/attic/kitroll.toml", "")
-    assert new.run("join", URL, "--name", "laptop", typed="1\n") == 0
+    new.write(".kitroll/config.toml", '[machine]\nname = "laptop"\n')  # so it isn't asked for either
+    assert new.run("setup", URL, "--from", "attic", typed="n\n") == 0
     out = capsys.readouterr().out
-    assert (
-        "    1  as a copy of attic, never saved\n    2  as a copy of desktop, last saved just now\n    3  as it" in out
-    )
-    # That one has nothing but its kitroll.toml, so there is nothing to ask about
-    assert out.endswith(
+    assert out.startswith(
         "==> To copy from attic, with its kitroll.toml\n"
         "==> Saved laptop: a copy of attic\n"
-        "    to get what the settings repo has for it, run kitroll apply\n"
+        "==> This Mac is set up as laptop\n"
+        "    to do the rest later, run kitroll apply\n"
     )
-    assert github.files("laptop") == {"kitroll.toml": ""}
-
-
-def test_a_copy_changes_nothing_without_an_answer(github: GitHub, new: Machine, capsys: Capture) -> None:
-    before = github.commits()
-    for argv, typed, option in (
-        (["--name", "laptop"], None, "--copy MAC or --as-is"),
-        (["--name", "laptop", "--no-confirm"], None, "--copy MAC or --as-is"),  # which doesn't say how it starts
-        (["--name", "laptop"], "1\n", "--no-confirm"),  # and then Ctrl+D
-        (["--name", "laptop", "--copy", "desktop"], None, "--no-confirm"),
-        (["--name", "laptop", "--copy", "desktop", "--quiet"], "\n", "--no-confirm"),
-    ):
-        assert new.run("join", URL, *argv, typed=typed) == 1
-        err = capsys.readouterr().err + new.screen.getvalue()
-        assert "nothing was changed: " in err and f"or use {option}\n" in err
-        assert nothing_left(new, before)
+    assert out.endswith("==> Nothing to apply\n") and waiting.read(new.home.waiting) == {}
+    replaces = "Does this Mac replace attic, never saved, and use its folder from now on? [y/N] "
+    assert new.screen.getvalue() == replaces and github.files("laptop") == {"kitroll.toml": ""}
 
 
 def test_a_secret_stops_a_copy_and_the_error_says_where_it_comes_from(
@@ -537,6 +568,7 @@ def test_a_secret_stops_a_copy_and_the_error_says_where_it_comes_from(
     ) in err
     assert SECRET not in out + err + new.log() and "on this Mac" not in err
     assert nothing_left(new, commits) and github.files() == files
+    assert not (new.user / ".zprofile").exists()
     assert new.run(*COPY, typed="1\n") == 0
     assert "files/.zprofile" not in github.files("laptop")
 
@@ -558,20 +590,6 @@ def test_a_copy_refuses_a_folder_that_kitroll_didnt_make(github: GitHub, new: Ma
     assert new.run(*COPY, "--no-confirm") == 1
     assert "has a folder for laptop that kitroll didn't make" in capsys.readouterr().err
     assert nothing_left(new, before) and github.files("laptop") == {"notes.txt": "mine"}
-
-
-def test_join_refuses_a_repo_without_macs(desktop: Machine, capsys: Capture) -> None:
-    assert desktop.run("join", URL, "--name", "desktop", "--as-is", "--no-confirm") == 1
-    err = capsys.readouterr().err
-    assert "the settings repo has no Macs in it yet: save the first one with kitroll init\n" in err
-    assert nothing_left(desktop)
-
-
-def test_join_refuses_a_mac_that_is_set_up(github: GitHub, saved: Machine, capsys: Capture) -> None:
-    before = github.commits()
-    assert saved.run("join", URL, "--name", "laptop", "--as-is", "--no-confirm") == 1
-    assert "this Mac is set up already" in capsys.readouterr().err
-    assert github.commits() == before and saved.folder.exists() and waiting.read(saved.home.waiting) == {}
 
 
 # save
@@ -679,7 +697,8 @@ def test_a_save_goes_by_the_kitroll_toml_on_github(github: GitHub, saved: Machin
 @pytest.mark.parametrize(
     "argv",
     [
-        ("init", URL, "--name", "desktop", "--no-confirm"),
+        ("add", URL, "--name", "desktop", "--no-confirm"),
+        ("setup", URL, "--replace", "--no-confirm"),  # its apply too, which is all that it changes here
         ("save", "--no-confirm"),
         ("apply", "--no-confirm"),
         ("compare", "attic", "--take", "file .zprofile"),
@@ -688,8 +707,9 @@ def test_a_save_goes_by_the_kitroll_toml_on_github(github: GitHub, saved: Machin
 def test_two_kitrolls_never_change_something_at_once(
     argv: tuple[str, ...], request: pytest.FixtureRequest, desktop: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    if argv[0] != "init":
+    if argv[0] not in ("add", "setup"):
         request.getfixturevalue("saved")
+    if argv[0] != "add":
         desktop.github.edit("machines/attic/kitroll.toml", "")
         desktop.github.edit("machines/attic/files/.zprofile", "the attic's")
     held = []
@@ -711,7 +731,7 @@ def test_two_kitrolls_never_change_something_at_once(
 
 def test_a_save_leaves_the_folders_of_other_macs(github: GitHub, saved: Machine) -> None:
     laptop = Machine(github, "laptop")
-    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     laptop.write(".zprofile", "the laptop's")
     laptop.keep(".zprofile")
     assert laptop.run("save", "--no-confirm") == 0
@@ -776,7 +796,8 @@ def test_save_refuses_settings_that_dont_fit_the_clone(
 def test_save_needs_a_mac_that_is_set_up(desktop: Machine, capsys: Capture) -> None:
     assert desktop.run("save", "--no-confirm") == 1
     err = capsys.readouterr().err
-    assert "this Mac isn't set up yet: run kitroll init <repo-url>, or kitroll join <repo-url> if that repo has" in err
+    assert "this Mac isn't set up yet: run kitroll add <repo-url> to add it to the settings repo as a new one" in err
+    assert "or kitroll setup <repo-url> to set it up from one in there\n" in err
 
 
 # apply
@@ -883,7 +904,7 @@ def test_an_apply_gets_what_is_on_github(github: GitHub, saved: Machine) -> None
 
 def test_an_apply_leaves_the_folders_of_other_macs(github: GitHub, saved: Machine) -> None:
     laptop = Machine(github, "laptop")
-    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     laptop.write(".zprofile", "the laptop's")
     laptop.keep(".zprofile")
     assert laptop.run("save", "--no-confirm") == 0
@@ -1150,7 +1171,7 @@ def laptop(github: GitHub, full: Machine, capsys: Capture) -> Machine:
     """A second Mac with a folder of its own, next to the desktop's, which has something of every part."""
     mac = Machine(github, "laptop")
     at_defaults(mac)
-    assert mac.run("join", URL, "--name", "laptop", "--as-is", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     mac.write(".zprofile", "the laptop's\n")
     mac.keep(".zprofile")
     mac.brew.here = ['cask "editor"']
@@ -1558,7 +1579,7 @@ def test_on_a_mac_that_never_applied_everything_else_still_waits_after_a_compare
 ) -> None:
     """It has no waiting list, and one with only what was taken would let the next save empty its folder."""
     at_defaults(new)
-    assert new.run("join", URL, "--name", "new", "--copy", "laptop", "--no-confirm") == 0
+    assert new.run("setup", URL, "--from", "laptop", "--name", "new", typed="\nn\n") == 0
     new.write(".zprofile", "its own\n")
     assert waiting.read(new.home.waiting) is None
     before = github.files("new")
@@ -1806,7 +1827,7 @@ def test_a_compare_names_the_apps_to_close_and_lists_an_app_in_one_line(
     at_defaults(laptop)
     chosen: dict[str, object] = {"theme": "light"}
     with_apps(laptop, viewer={"width": 1, "height": 2}, editor=chosen)
-    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     laptop.desktop.running += [laptop.applications / f"{name}.app" for name in ("Viewer", "Editor")]
     capsys.readouterr()
 
@@ -1968,7 +1989,7 @@ SHOWN = (
     "        ==> \\x1b[2K made-up-word\n"
     "    !! setting dock size: apply: put it back\n"
 )
-HOW = "To approve them, answer at a terminal or use --approve-commands"
+HOW = "To approve them, run kitroll save or kitroll apply at a terminal, or with --approve-commands"
 NOT_RUN = f"    !! not approved, so not run: setting dock size. {HOW}\n"
 
 
@@ -2135,6 +2156,26 @@ def test_an_app_that_exports_its_settings_is_saved_and_applied_on_another_mac(
     assert f"{EXPORT}: new" in hidden and "made-up" not in hidden and "KITROLL_FILE" not in hidden
 
 
+@pytest.mark.parametrize("typed", ["y\ny\n", "n\ny\n", None])
+def test_setup_runs_only_commands_that_somebody_approved_at_the_terminal(
+    typed: str | None, github: GitHub, exported: Machine, capsys: Capture
+) -> None:
+    new = with_apps(Machine(github, "new"), viewer={})
+    new.write("made-up.db", "other")
+    capsys.readouterr()
+    yes = typed == "y\ny\n"
+    argv = ("setup", URL, "--replace", *([] if typed else ["--no-confirm"]))
+    assert new.run(*argv, typed=typed) == (0 if yes else 1)
+    out = capsys.readouterr().out
+    assert new.screen.getvalue().startswith(RUN + APPLY_IT if typed else "")
+    assert (f"    !! not approved, so not run: {EXPORT}. {HOW}\n" in out) is not yes
+    assert (new.user / "made-up.db").read_text() == ("made-up-value" if yes else "other")
+    assert ("/bin/sh" in new.log()) is yes and (new.user / ".zprofile").exists()  # the rest goes on
+    if not yes:
+        assert new.run("apply", "--no-confirm", "--approve-commands") == 0
+        assert (new.user / "made-up.db").read_text() == "made-up-value"
+
+
 def test_an_import_that_fails_waits_with_the_file_and_shows_what_the_app_said(
     exported: Machine, capsys: Capture
 ) -> None:
@@ -2176,7 +2217,7 @@ def test_what_another_mac_exported_needs_the_commands_in_kitroll_toml_first(
     github: GitHub, exported: Machine, capsys: Capture
 ) -> None:
     laptop = Machine(github, "laptop")
-    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     laptop.write("made-up.db", "other")
     capsys.readouterr()
     first = f'{EXPORT}: add save and apply under [app."{VIEWER}"]\n'
@@ -2209,7 +2250,7 @@ def test_what_was_saved_of_an_app_before_it_got_commands_is_left_alone_and_goes_
     saved.write("made-up.db", "made-up-value")
     assert saved.run("save", "--no-confirm") == 0
     laptop = Machine(github, "laptop")
-    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     with_apps(laptop, viewer={"theme": "light"})
     for mac in (saved, laptop):
         add_commands(mac)

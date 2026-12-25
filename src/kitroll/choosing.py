@@ -2,7 +2,7 @@
 and so has a group of several, such as the settings of the Dock, for all of them at once. A group that is only taken as
 a whole has just that one.
 
-What happens with what was picked is up to the command: kitroll join leaves it out, and kitroll compare takes it."""
+What happens with what was picked is up to the command: kitroll setup leaves it out, and kitroll compare takes it."""
 
 import itertools
 from collections.abc import Callable, Sequence
