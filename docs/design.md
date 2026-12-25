@@ -55,7 +55,7 @@ with it.
 ## Two commands to start with
 
 Somebody who starts kitroll on a Mac wants one of two things, and each is a command: `kitroll add-mac` adds this Mac to
-the settings repo as a new one, and `kitroll restore-mac` makes it one that the repo has.
+the settings repo as a new one, and `kitroll restore-mac` restores one that the repo has.
 
 - **Both names say that they are about a whole Mac.** `setup` sounded like setting up kitroll itself, and `add` like
   adding an app or a file.

@@ -40,7 +40,7 @@ It asks what this Mac is called, and opens a list of what is on it in your edito
 save. After a yes, the rest goes to a folder for this Mac in the repo. List the config files you want to keep in
 `~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`.
 
-**Make this Mac one that the repo has,** such as after it was wiped, or a new one in place of an old one:
+**Restore a Mac from the repo,** after it was wiped, or on a new one in its place:
 
 ```
 kitroll restore-mac https://github.com/you/my-macs.git --name desktop

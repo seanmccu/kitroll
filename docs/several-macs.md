@@ -10,8 +10,8 @@ over on another.
 
 ## Which command
 
-`kitroll add-mac` adds this Mac to the settings repo as a new one. `kitroll restore-mac` makes it one that the repo has.
-Both take the repo's URL:
+`kitroll add-mac` adds this Mac to the settings repo as a new one. `kitroll restore-mac` restores one that the repo has.
+Both run on the Mac itself, and take the repo's URL:
 
 | This Mac | Command |
 |---|---|
@@ -136,7 +136,7 @@ Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 
 
 If the Mac still works, save it before you wipe it, and look at what `kitroll status` lists as seen and not saved.
 
-Then make it the desktop again:
+Then restore it:
 
 ```
 $ kitroll restore-mac https://github.com/you/my-macs.git --name desktop
