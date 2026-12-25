@@ -55,6 +55,8 @@ class Programs(SubprocessRunner):
             return Defaults(Path(os.environ["HOME"])).run(args, input=input, check=check)
         if args[0] == "osascript":
             return self.desktop.run(args, input=input, timeout=timeout)
+        if args[0] == "open":
+            return self.desktop.open(args, timeout=timeout)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
         assert cwd is not None
         staged = super().run(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=d"], env=env, cwd=cwd)
@@ -149,9 +151,10 @@ class Machine:
         text = f"files = {json.dumps(names)}\nskip = {json.dumps(list(skip))}\n"
         (self.folder / "kitroll.toml").write_text(text, encoding="utf-8")
 
-    def run(self, *argv: str, typed: str | None = None, editor: str = "") -> int:
+    def run(self, *argv: str, typed: str | None = None, editor: str = "", all_on_screen: bool = False) -> int:
         """Run kitroll here. With typed, the user is at a terminal and types that. editor is what they do in
-        their editor: a command for the shell, which gets the path of the file after it."""
+        their editor: a command for the shell, which gets the path of the file after it. With all_on_screen, standard
+        output goes to the terminal too, and not to capsys."""
         patch = self.github.monkeypatch
         patch.setenv("HOME", str(self.user))
         patch.setattr(apps, "APPLICATIONS", self.applications)
@@ -164,6 +167,8 @@ class Machine:
             if typed is not None:
                 terminal.setattr(sys, "stdin", Terminal(typed))
                 terminal.setattr(sys, "stderr", self.screen)
+                if all_on_screen:
+                    terminal.setattr(sys, "stdout", self.screen)
             return cli.main(argv)
 
     def take_over(self) -> None:

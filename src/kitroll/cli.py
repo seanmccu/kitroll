@@ -80,6 +80,12 @@ def parser() -> argparse.ArgumentParser:
         default=[],
         help="take this without asking: an item or a group, by its name in the list. For several, repeat the option",
     )
+    _add_command(
+        names,
+        "checklist",
+        "go through what only you can do on this Mac, such as apps to download, one step at a time, and open the right "
+        "place for each. Without a terminal, list the steps. Changes nothing",
+    )
     status = _add_command(names, "status", "show what differs between this Mac and the settings repo. Changes nothing")
     config = _add_command(names, "config", "show the settings and where each came from. Changes nothing")
     for p_json in (status, config):
@@ -210,6 +216,7 @@ def run(
         progress=progress,
         asker=asker,
         note=lambda text: None if args.quiet else _message(progress, text),
+        on_terminal=_is_terminal(sys.stdout),
     )
     if args.command == "add-mac":
         commands.add_mac(kitroll, args.url, args.name, no_confirm=args.no_confirm)
@@ -221,6 +228,8 @@ def run(
         commands.apply(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "compare":
         commands.compare_with(kitroll, args.mac, args.take)
+    elif args.command == "checklist":
+        commands.checklist(kitroll)
     elif args.json:
         _show(progress, commands.status_json(kitroll))
     else:

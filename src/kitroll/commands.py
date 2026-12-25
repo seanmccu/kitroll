@@ -16,13 +16,14 @@ from pathlib import Path
 from kitroll import approved, compare, files, full_disk_access, machine_file, waiting
 from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
+from kitroll.checklist import Entry, entries
 from kitroll.choosing import Choices
 from kitroll.compare import Comparison, Difference, counted, never_got, still_waiting
 from kitroll.editing import SaveList, edit
 from kitroll.errors import KitrollError
 from kitroll.home import Home
 from kitroll.lock import hold
-from kitroll.parts import Item, Part, Result
+from kitroll.parts import Item, Part, Place, Result
 from kitroll.progress import Progress
 from kitroll.report import Report
 from kitroll.runner import TerminalRunner
@@ -36,6 +37,7 @@ NEW_FILE = f"{MAC_FILE}: new"
 NO_CONFIRM = "--no-confirm"  # the option to use instead of an answer about a list
 APPLY_THIS = "Apply this to this Mac?"
 ADD_THIS = "Add this Mac to the settings repo"
+OPEN_SECONDS = 30  # how long macOS may take to open something
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,7 @@ class Kitroll:
     progress: Progress
     asker: Asker
     note: Callable[[str], None]  # says something about the run
+    on_terminal: bool  # whether the report goes to one, for a question that is about what it has just said
 
     def repo(self, path: Path) -> SettingsRepo:
         return SettingsRepo(path, self.runner, self.why_not_private)
@@ -308,6 +311,52 @@ def status_json(kitroll: Kitroll) -> str:
         },
         indent=2,
     )
+
+
+def checklist(kitroll: Kitroll) -> None:
+    """Go through what is left to a person on this Mac, or list it if nobody is at a terminal. Changes nothing, and
+    doesn't use the network."""
+    repo, name = _set_up(kitroll)
+    folder = repo.folder(name)
+    with kitroll.progress.show("looking at this Mac"):
+        found = kitroll.look(folder)
+    _problems(kitroll.report, found)
+    _full_disk_access(kitroll, found)
+    _go_through(kitroll, entries(found, machine_file.read(folder / MAC_FILE).steps))
+
+
+def _go_through(kitroll: Kitroll, steps: Sequence[Entry]) -> None:
+    """Show these steps. At a terminal, wait after each one until the user goes on, and open what it is about if they
+    want that."""
+    report = kitroll.report
+    asks = kitroll.asker.can_ask and kitroll.on_terminal
+    if not steps:
+        report.heading("Nothing is left to you")
+    for number, step in enumerate(steps, 1):
+        at = f"Step {number} of {len(steps)}"
+        if step.own:
+            report.heading(at, _in_full(step.own))
+        else:
+            report.heading(f"{at}: {_in_full(step.todo)}")
+        for text, value in step.lines:
+            report.item(_in_full(text), value)
+        if asks and not _goes_on(kitroll, step.opens):
+            return
+
+
+def _goes_on(kitroll: Kitroll, place: Place | None) -> bool:
+    """Ask what to do with a step, and open its place if the user says so. Returns whether they want the next step."""
+    if place is None:
+        return kitroll.asker.letter("Go on?", "Return or n is the next step, q stops", "nq", at_end="q") != "q"
+    hint = "Return opens it, n is the next step, q stops"
+    answer = kitroll.asker.letter(f"Open {place.name}?", hint, "nq", at_end="q")
+    if not answer:
+        try:
+            # -u, or a file with the same name as the address would be opened
+            kitroll.runner.run(["open", "-u", place.address], timeout=OPEN_SECONDS)
+        except KitrollError as e:
+            kitroll.report.warn(f"it didn't open, so do this step by hand: {e}", e.unlogged.lstrip(":\n"))
+    return answer != "q"
 
 
 @dataclass(frozen=True)
@@ -717,10 +766,11 @@ def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
     return change.name, f"{old.shown} -> {new.shown}"
 
 
-def _in_full(command: str) -> str:
-    """A command as it is, to read before it runs. A character that isn't seen, or that the terminal would act on, is
-    written out: with one, a command could look like another. Only the first line starts where those of a report do."""
-    shown = "".join(c if c.isprintable() or c == "\n" else c.encode("unicode_escape").decode() for c in command)
+def _in_full(text: str) -> str:
+    """A text from the settings repo as it is, such as a command, to read before it runs or is followed. A character
+    that isn't seen, or that the terminal would act on, is written out: with one, a text could look like another. Only
+    the first line starts where those of a report do."""
+    shown = "".join(c if c.isprintable() or c == "\n" else c.encode("unicode_escape").decode() for c in text)
     return shown.replace("\n", "\n" + " " * 8)
 
 

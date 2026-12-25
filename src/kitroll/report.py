@@ -40,8 +40,8 @@ class Report:
         self._on_line = on_line
         self.failed = False  # whether any line was a FAIL
 
-    def heading(self, text: str) -> None:
-        self._on_line(Line(Level.HEADING, text))
+    def heading(self, text: str, value: str = "") -> None:
+        self._on_line(Line(Level.HEADING, text, value))
 
     def item(self, text: str, value: str = "") -> None:
         self._on_line(Line(Level.ITEM, text, value))
