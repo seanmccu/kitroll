@@ -49,17 +49,17 @@ def parser() -> argparse.ArgumentParser:
     start.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    for p_yes, what in ((init, "save"), (save, "save"), (apply, "apply")):
-        p_yes.add_argument("--yes", action="store_true", help=f"{what} what it lists without asking")
+    for p_no_confirm, what in ((init, "save"), (save, "save"), (apply, "apply")):
+        p_no_confirm.add_argument("--no-confirm", action="store_true", help=f"{what} what it lists without asking")
     for p_runs in (save, apply):
         p_runs.add_argument(
             approved.OPTION,
             action="store_true",
             help="show the commands in kitroll.toml that are new on this Mac or have changed, and run them without "
-            "asking, now and from then on. --yes doesn't",
+            "asking, now and from then on. --no-confirm doesn't approve them",
         )
     join.add_argument(
-        "--yes",
+        "--no-confirm",
         action="store_true",
         help="without asking, take over the folder of the Mac by that name, or with --copy or --as-is save all that "
         "it lists",
@@ -209,13 +209,13 @@ def run(
         note=lambda text: None if args.quiet else _message(progress, text),
     )
     if args.command == "init":
-        commands.init(kitroll, args.url, args.name, yes=args.yes)
+        commands.init(kitroll, args.url, args.name, no_confirm=args.no_confirm)
     elif args.command == "join":
-        commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, yes=args.yes)
+        commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, no_confirm=args.no_confirm)
     elif args.command == "save":
-        commands.save(kitroll, yes=args.yes, approve=args.approve_commands)
+        commands.save(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "apply":
-        commands.apply(kitroll, yes=args.yes, approve=args.approve_commands)
+        commands.apply(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "compare":
         commands.compare_with(kitroll, args.mac, args.take)
     elif args.json:

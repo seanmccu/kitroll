@@ -148,7 +148,7 @@ So look at the list before you say yes to the first save of an app. Two more thi
 It sets what the folder has, and leaves the app's other settings as they are. An app that has all of it already isn't
 touched. One that was never opened on this Mac has the settings when it starts for the first time.
 
-- **It names the apps to close before it asks,** also with `--yes` and `--quiet`:
+- **It names the apps to close before it asks,** also with `--no-confirm` and `--quiet`:
 
   ```
   ==> To apply
@@ -238,7 +238,7 @@ Run these on this Mac, now and from then on? [y/N]
 
 - **Only `save` and `apply` ask,** once for all that are new, before they look at this Mac.
 - **`--approve-commands` of `save` and `apply` is a yes without the question.** It shows the commands too, and then runs
-  them. `--yes` isn't one: it is only about the list of changes.
+  them. `--no-confirm` isn't one: it is only about the list of changes.
 - **An approval counts until one of the app's commands changes.** Then both are shown again.
 - **Without an approval, the rest goes on.** What the app exports waits, and the next `save` or `apply` asks again. To
   end that, take the commands out, or add the item to `skip`.

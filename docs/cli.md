@@ -67,8 +67,8 @@ error, standard output is empty. A script should ignore fields it doesn't know.
 ### Questions
 
 A command that needs an answer asks on standard error, and reads the answer from standard input. It only asks when both
-are a terminal, and without `--quiet`, so it never waits for an answer in a script. Every question has an option that
-answers it.
+are a terminal, and without `--quiet`, so it never waits for an answer in a script. Every question has an option to use
+instead, such as `--no-confirm`: with that one, a command goes ahead with what it lists, without asking.
 
 | Question | Answers |
 |---|---|
@@ -79,11 +79,11 @@ answers it.
 
 An answer that doesn't fit is asked again, also if only a part of it is wrong.
 
-Without an answer, nothing is changed. The error names the option that answers the question, and the command exits
-with 1. Only [`compare`](#compare) does without one in a script: it shows what differs, and that is no error.
+Without an answer, nothing is changed. The error names the option to use instead, and the command exits with 1. Only
+[`compare`](#compare) does without one in a script: it shows what differs, and that is no error.
 
 ```
-kitroll: error: nothing was changed: "Save this?" needs an answer. Give it at a terminal and without --quiet, or with --yes
+kitroll: error: nothing was changed: "Save this?" needs an answer. Give it at a terminal and without --quiet, or use --no-confirm
 ```
 
 ### Progress
@@ -146,8 +146,8 @@ Run these on this Mac, now and from then on? [y/N]
 
 - **`--approve-commands` answers it.** The commands are shown all the same, also with `--quiet`, and then run. It is
   only about the commands: `save` and `apply` still ask about their list.
-- **`--yes` doesn't.** It is about the list of changes. With only `--yes` or `--quiet`, or without somebody to ask, as
-  in a script, nothing new or changed runs. A line names the apps that this is about.
+- **`--no-confirm` doesn't approve them.** It is about the list of changes. With only `--no-confirm` or `--quiet`, or
+  without somebody to ask, as in a script, nothing new or changed runs. A line names the apps that this is about.
 - **An approval counts until one of the app's two commands changes.** Until then they run in every `save` and `apply`,
   and `status` and `compare` run the one that exports. `~/.kitroll/approved.json` remembers it.
 - **Without an approval, the rest goes on.** Those apps wait, and the next `save` or `apply` asks again. An apply that
@@ -161,7 +161,7 @@ In a command, a character that can't be seen is written out, such as `\x1b`.
 ### init
 
 ```
-kitroll init <repo-url> [--name NAME] [--yes]
+kitroll init <repo-url> [--name NAME] [--no-confirm]
 ```
 
 Saves the first Mac to the settings repo: a private git repo of your own, which can be empty.
@@ -170,7 +170,7 @@ Saves the first Mac to the settings repo: a private git repo of your own, which 
 2. It asks what this Mac is called, which is the name of its folder in the repo. Return takes the computer's name.
    `--name` answers it, and so does `machine.name` in the [settings](#settings). A name has small letters, digits and
    dashes.
-3. It lists what it is going to save, and asks. `--yes` answers it.
+3. It lists what it is going to save, and asks. `--no-confirm` answers it.
 4. It saves this Mac, as [`kitroll save`](#save) does, with a [`kitroll.toml`](settings-repo.md#kitrolltoml) that has
    every key explained and empty.
 5. It writes `repo.url` and `machine.name` to the settings file.
@@ -188,7 +188,7 @@ It refuses:
 ### join
 
 ```
-kitroll join <repo-url> [--copy MAC | --as-is] [--name NAME] [--yes]
+kitroll join <repo-url> [--copy MAC | --as-is] [--name NAME] [--no-confirm]
 ```
 
 Sets up this Mac with a settings repo that has others. It clones the repo and asks what this Mac is called, as
@@ -196,8 +196,8 @@ Sets up this Mac with a settings repo that has others. It clones the repo and as
 
 | The name is | What it does |
 |---|---|
-| one that the repo has | asks whether this is that Mac, set up again: one that was wiped, or a new one in place of an old one. A yes takes over its folder, and so does `--yes`. A no asks for another name |
-| a new one | gives this Mac a folder of its own, and asks how it starts: [as a copy](#as-a-copy-of-another-mac) of a Mac that the repo has, or [as it is now](#as-it-is-now). `--copy MAC` or `--as-is` answers it. `--yes` doesn't, since it can't say which |
+| one that the repo has | asks whether this is that Mac, set up again: one that was wiped, or a new one in place of an old one. A yes takes over its folder, and so does `--no-confirm`. A no asks for another name |
+| a new one | gives this Mac a folder of its own, and asks how it starts: [as a copy](#as-a-copy-of-another-mac) of a Mac that the repo has, or [as it is now](#as-it-is-now). `--copy MAC` or `--as-is` answers it. `--no-confirm` doesn't, since it can't say which |
 
 ```
 $ kitroll join https://github.com/you/my-macs.git
@@ -211,7 +211,7 @@ The settings repo has a Mac called desktop. Is this that Mac, set up again? [y/N
   [`kitroll apply`](#apply), and a save before that leaves it in the folder.
 - **Never take over the folder of a Mac that is still in use.** Both would save to it, and undo each other's changes.
 - **`--copy` and `--as-is` always make a new folder,** so a name that the repo has is an error with them, also with
-  `--yes`. They can't go together.
+  `--no-confirm`. They can't go together.
 - **It writes `repo.url` and `machine.name`** to the settings file, as `init` does.
 
 If it stops before the push, or before it takes over a folder, by an error or by a no, this Mac and the repo are as they
@@ -222,7 +222,7 @@ It refuses the same repos, URLs and Macs as `init`, but for one: here the repo h
 #### As a copy of another Mac
 
 It lists what that Mac has in the repo and asks which of it doesn't belong on this one. The rest goes to this Mac's new
-folder, with that Mac's `kitroll.toml` as it is. `--yes` takes all of it.
+folder, with that Mac's `kitroll.toml` as it is. `--no-confirm` takes all of it.
 
 ```
 $ kitroll join https://github.com/you/my-macs.git --name laptop
@@ -271,13 +271,13 @@ Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for n
 
 #### As it is now
 
-It saves what is on this Mac, as `init` does for the first one. It lists what it is going to save, and asks. `--yes`
-answers it.
+It saves what is on this Mac, as `init` does for the first one. It lists what it is going to save, and asks.
+`--no-confirm` answers it.
 
 ### save
 
 ```
-kitroll save [--yes] [--approve-commands]
+kitroll save [--no-confirm] [--approve-commands]
 ```
 
 Makes this Mac's folder in the settings repo match the Mac. It gets what the repo has, lists what changed here, asks,
@@ -324,7 +324,7 @@ Save this to the settings repo? [y/N] y
 ### apply
 
 ```
-kitroll apply [--yes] [--approve-commands]
+kitroll apply [--no-confirm] [--approve-commands]
 ```
 
 Makes this Mac match its folder in the settings repo. It gets what the repo has, lists what it would change here, asks,
@@ -354,7 +354,7 @@ Apply this to this Mac? [y/N] y
 - **macOS settings** are set together, and then the Dock, Finder and others that need it are restarted, once each. If
   one takes effect only after you sign out, the apply says so at its end, and names it.
   [macos-settings.md](macos-settings.md#when-a-setting-takes-effect) has the details.
-- **The settings of an app that runs wait.** The apply names each one before the question, also with `--yes` and
+- **The settings of an app that runs wait.** The apply names each one before the question, also with `--no-confirm` and
   `--quiet`. Close them and answer yes, and they get their settings in the same apply. kitroll never quits or starts an
   app. [app-settings.md](app-settings.md#close-your-apps-first) has the details.
 - **The settings of an app are one line,** as in [`join`](#as-a-copy-of-another-mac), also when they fail or wait:

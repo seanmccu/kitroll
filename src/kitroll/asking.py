@@ -1,4 +1,4 @@
-"""Asking the user something. It takes a terminal, so every question has an option that answers it for a script."""
+"""Asking the user something. It takes a terminal, so every question has an option that a script uses instead."""
 
 import logging
 import re
@@ -14,8 +14,8 @@ _log = logging.getLogger(__name__)
 class Asker:
     """Ask before anything is changed: without an answer, the error says that nothing was.
 
-    option is the one that answers the question, such as --yes. The question is logged, so it never has a value. The
-    default and the answer aren't."""
+    option is the one to use instead of an answer, such as --no-confirm. The question is logged, so it never has a
+    value. The default and the answer aren't."""
 
     def __init__(self, terminal: TextIO | None, show: Callable[[str], object], progress: Progress) -> None:
         """The answers are read from the terminal. Without one, every question is an error. show prints a question."""
@@ -69,7 +69,7 @@ class Asker:
         if not answer:
             raise KitrollError(
                 f'nothing was changed: "{question}" needs an answer. Give it at a terminal and without --quiet, '
-                f"or with {option}"
+                f"or use {option}"
             )
         return answer.strip()
 

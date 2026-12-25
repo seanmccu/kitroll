@@ -68,8 +68,8 @@ Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to rep
   says which one is meant.
 - **`join` asks before it takes over a folder, and Return is a no.** Two Macs in use that share a folder undo each
   other's saves, and kitroll can't tell whether the other one is still in use.
-- **`--copy` or `--as-is` with a name that the repo has is an error,** also with `--yes`. They say that the folder is a
-  new one, so a script never takes over another Mac's by accident.
+- **`--copy` or `--as-is` with a name that the repo has is an error,** also with `--no-confirm`. They say that the
+  folder is a new one, so a script never takes over another Mac's by accident.
 - **A Mac that takes over a folder, or starts as a copy, has no waiting list at first,** so everything in the folder
   that differs [waits](#what-waits). `join` removes a list that an earlier setup left. That one could say that nothing
   waits, and the next save would empty the folder.
@@ -332,13 +332,13 @@ is its own.
   waits. `skip` is the place for a no that stays.
 - **Without somebody to ask, it is a no, and not an error.** A script that saves a Mac would otherwise stop because of
   one app.
-- **`--yes` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A command
-  that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an option
-  of its own, `--approve-commands`, which says what it does.
+- **`--no-confirm` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A
+  command that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an
+  option of its own, `--approve-commands`, which says what it does.
 - **Only `save` and `apply` approve.** They are what runs a pair for its purpose, and whoever starts them expects a
   question. The other commands run only what was approved.
 - **An approval counts until a command changes.** One for each run would have to stand in every script, and then it says
-  no more than `--yes`.
+  no more than `--no-confirm`.
 - **With `--approve-commands` they are shown too,** also with `--quiet`. That is the line about it that a log of a
   script has.
 - **Characters that can't be seen are written out.** Otherwise a command could hide a part of itself from whoever reads
