@@ -49,7 +49,7 @@ it, the step says what to add there.
 - **Steps that open the same place are one,** such as two settings of the firewall, or all apps that need Accessibility:
 
   ```
-  ==> Step 1 of 3: allow Accessibility (Device Control and Data Access in macOS 27) in System Settings > Privacy & Security
+  ==> Step 1 of 3: allow Accessibility (or Device Control and Data Access) in System Settings > Privacy & Security
       for Editor
       for Viewer
   Open System Settings? [Return opens it, n is the next step, q stops]
@@ -102,6 +102,8 @@ Never write a secret there, such as the license itself: the file is in the setti
   driver and endpoint security extensions are made the same way, and nobody has opened them yet. The address of the App
   Store is from macOS's own files. The one for the firewall opens Network, with Firewall one click away. On another
   macOS a pane can have another name, or a step can open another pane. The text says where to go.
-- **Accessibility has another name in macOS 27:** Device Control and Data Access. The step has both.
+- **Accessibility can have another name,** so the step has both. macOS 27.2 calls it Device Control and Data Access.
+  The [notes for 27.3](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes)
+  split that into System & App Protection Override, and Accessibility.
 - **Remote Login and Screen Sharing open in a sheet,** a window over the pane. Close it with Done before you go on: while
   it is open, macOS opens no other pane, and doesn't say so. kitroll can't see it, so the step says it.

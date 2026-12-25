@@ -59,7 +59,7 @@ def _extensions(category: str, label: str) -> Pane:
 PANES = {
     "accessibility": _privacy(
         "kTCCServiceAccessibility",
-        "Accessibility (Device Control and Data Access in macOS 27)",
+        "Accessibility (or Device Control and Data Access)",
         "Privacy_Accessibility",
     ),
     "camera_extension": _extensions("cmio", "Camera Extensions"),

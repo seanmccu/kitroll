@@ -250,7 +250,7 @@ each table, which opens the right place in System Settings.
 
 | Table | What it is | Where to allow it |
 |---|---|---|
-| `accessibility` | control this Mac | Privacy & Security > Accessibility, or Device Control and Data Access in macOS 27 |
+| `accessibility` | control this Mac | Privacy & Security > Accessibility (or Device Control and Data Access) |
 | `full_disk_access` | read all files, also those of other apps | Privacy & Security > Full Disk Access |
 | `input_monitoring` | see what is typed in other apps | Privacy & Security > Input Monitoring |
 | `screen_recording` | record the screen and the sound | Privacy & Security > Screen & System Audio Recording |

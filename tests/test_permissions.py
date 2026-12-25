@@ -363,8 +363,7 @@ def test_on_a_mac_that_differs_it_waits_for_a_person(mac: Mac, folder: Path, tmp
             "Tunnel. Open the app first: its extension is in the list only after the app has asked for it"
         ),
         f"permission accessibility {VIEWER}": (
-            "allow Accessibility (Device Control and Data Access in macOS 27) in System Settings > Privacy & Security "
-            "for Viewer"
+            "allow Accessibility (or Device Control and Data Access) in System Settings > Privacy & Security for Viewer"
         ),
     }
     mac.allow(ACCESSIBILITY, VIEWER)

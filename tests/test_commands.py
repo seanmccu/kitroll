@@ -2836,7 +2836,7 @@ def test_what_apps_were_allowed_is_one_step_for_each_pane_on_another_mac(
     assert capsys.readouterr().out.endswith(left_to_you(2))
     assert new.run("checklist", typed="\n\n", all_on_screen=True) == 0
     assert new.screen.getvalue() == (
-        "==> Step 1 of 2: allow Accessibility (Device Control and Data Access in macOS 27) in "
+        "==> Step 1 of 2: allow Accessibility (or Device Control and Data Access) in "
         f"{PRIVACY}\n    for Editor\n    for Viewer\nOpen System Settings?{ASK}"
         f"==> Step 2 of 2: allow Full Disk Access in {PRIVACY}\n    for Viewer\nOpen System Settings?{ASK}"
     )
