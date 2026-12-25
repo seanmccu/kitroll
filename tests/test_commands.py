@@ -1647,6 +1647,29 @@ VIEWER, EDITOR = "com.example.viewer", "com.example.editor"
 CLOSE = "==> Close these first, or their settings will wait\n"
 
 
+def test_status_names_an_app_without_settings_until_it_is_under_skip(saved: Machine, capsys: Capture) -> None:
+    install(saved.applications, "Viewer", VIEWER)
+    saved.brew.here = ['cask "viewer"']
+    saved.brew.knows(viewer=("Viewer", VIEWER, "~/Library/Caches/Viewer", "~/.viewer"))
+    saved.write(".viewer/settings.json", "made-up-value")
+    saved.keep(".zprofile", skip=["file .gitconfig"])
+    assert saved.run("save", "--yes") == 0
+    capsys.readouterr()
+    advice = "no settings of Viewer found. Look for a config file in ~/.viewer"
+    assert saved.run("status") == 0
+    assert capsys.readouterr().out == (
+        "==> desktop, last saved just now\n"
+        "    ok this Mac and its folder are the same\n"
+        "==> Seen, not saved\n"
+        f"    !! setting {VIEWER}: {advice}\n"
+    )
+    assert saved.run("status", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["not_saved"] == [{"name": f"setting {VIEWER}", "advice": advice}]
+    saved.keep(".zprofile", skip=["file .gitconfig", f"setting {VIEWER}"])
+    assert saved.run("status", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["not_saved"] == []
+
+
 def with_apps(mac: Machine, **settings: dict[str, object]) -> Machine:
     """Put an app with these settings on a Mac for each name, as its cask does."""
     mac.brew.here = [f'cask "{name}"' for name in settings]

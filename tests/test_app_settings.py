@@ -1,6 +1,8 @@
-"""The settings of apps that aren't Apple's: which are saved, what is in a Mac's folder, and what an apply sets.
+"""The settings of apps that aren't Apple's: which are saved, what is in a Mac's folder, what an apply sets, and which
+apps are gaps.
 All apps are made up, and defaults and the apps that run are stand-ins."""
 
+import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
@@ -13,6 +15,7 @@ from desktop import Desktop
 
 from kitroll import preferences
 from kitroll.app_settings import STARTED_BY, AppSettings
+from kitroll.casks import Cask
 from kitroll.compare import Comparison, compare, gaps, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
@@ -28,6 +31,7 @@ class Mac(Defaults):
 
     def __init__(self, home: Path, applications: Path) -> None:
         super().__init__(home)
+        self.home = home
         self.applications, self.desktop = applications, Desktop()
         self.asked: list[str] = []  # each domain that was read or written
         self.written: list[str] = []  # each domain that was written, each time
@@ -68,10 +72,14 @@ def folder(tmp_path: Path) -> Path:
     return path
 
 
+def part_of(mac: Mac, choices: MachineFile | None = None, casks: Sequence[Cask] = ()) -> AppSettings:
+    return AppSettings(mac.home, mac, choices or MachineFile(), lambda: casks)
+
+
 def look(
     mac: Mac, folder: Path, waiting: Mapping[str, str] | None = None, choices: MachineFile | None = None
 ) -> Comparison:
-    (found,) = compare([AppSettings(mac, choices or MachineFile())], folder, [], waiting)
+    (found,) = compare([part_of(mac, choices)], folder, [], waiting)
     return found
 
 
@@ -133,7 +141,7 @@ def test_a_save_has_what_was_chosen_and_a_second_one_finds_nothing(
     data = preferences.from_xml(mac, folder / "data/com.example.viewer.plist")
     assert data == {"brushes": {"Fine": {"width": 0.5}}, "NSUserKeyEquivalents": {"Show Password": "@~p"}}
     again = look(mac, folder, {})
-    assert again.differences == () and again.part.gaps() == {}
+    assert again.differences == () and again.part.gaps().keys() == {f"setting {EDITOR}", "setting com.example.empty"}
 
     log = logged()
     assert "com.example.viewer: licenseKey isn't saved: may be private\n" in log
@@ -144,7 +152,7 @@ def test_a_save_has_what_was_chosen_and_a_second_one_finds_nothing(
 
 def test_every_setting_has_a_name_and_an_app_is_only_taken_as_a_whole(mac: Mac) -> None:
     mac.install("Viewer", VIEWER, {"zoom level": 1.5, "tabs": False})
-    items = AppSettings(mac, MachineFile()).read()
+    items = part_of(mac).read()
     assert sorted(items, key=lambda item: item.name, reverse=True) == [
         Item(f"setting {VIEWER} zoom level", 1.5, "1.5", f"setting {VIEWER}", whole=True),
         Item(f"setting {VIEWER} tabs", False, "off", f"setting {VIEWER}", whole=True),
@@ -154,7 +162,7 @@ def test_every_setting_has_a_name_and_an_app_is_only_taken_as_a_whole(mac: Mac) 
 @pytest.mark.parametrize("value", ["a long text " * 6, "two\nlines", "\x1b[2J", ["a"], {"a": 1}])
 def test_a_value_that_doesnt_fit_on_a_line_isnt_shown(value: object, mac: Mac) -> None:
     mac.install("Viewer", VIEWER, {"theme": value})
-    (item,) = AppSettings(mac, MachineFile()).read()
+    (item,) = part_of(mac).read()
     assert item.value == value and item.shown == ""
 
 
@@ -164,7 +172,7 @@ def test_apples_apps_are_left_to_the_macos_settings_and_an_app_is_read_once(mac:
     mac.install("Viewer", VIEWER, {"theme": "dark"})
     install(applications / "Old", "Viewer", VIEWER)
     install(applications, "Nothing", 7)
-    part = AppSettings(mac, MachineFile())
+    part = part_of(mac)
     assert [item.name for item in part.read()] == [f"setting {VIEWER} theme"]
     assert mac.asked == [VIEWER] and part.gaps() == {}
 
@@ -177,7 +185,7 @@ def test_an_identifier_that_isnt_one_is_refused(identifier: str, mac: Mac) -> No
     """defaults would take it for a path or for the settings of all apps, or no file could have the name."""
     install(mac.applications, "Odd", identifier)
     mac.install("Viewer", VIEWER, {"theme": "dark"})
-    part = AppSettings(mac, MachineFile())
+    part = part_of(mac)
     assert [item.group for item in part.read()] == [f"setting {VIEWER}"]
     assert mac.asked == [VIEWER] and part.gaps().keys() == {f"setting {identifier}"}
     # And also when the folder has it
@@ -224,11 +232,119 @@ def test_an_app_whose_settings_cant_be_read_doesnt_stop_the_others(mac: Mac, mon
         return read(runner, domain)
 
     monkeypatch.setattr(preferences, "read", fails)
-    part = AppSettings(mac, MachineFile())
+    part = part_of(mac)
     assert [item.group for item in part.read()] == [f"setting {EDITOR}"]
     assert part.gaps() == {f"setting {VIEWER}": "plutil failed (exit 1)"}
     monkeypatch.setattr(preferences, "read", read)
     assert len(part.read()) == 2 and part.gaps() == {}
+
+
+# The gaps
+
+NO_PLACE = "If the app can export them, add a pair of commands to kitroll.toml"
+
+
+def cask(name: str, *places: str) -> Cask:
+    return Cask(name.lower(), frozenset({name}), json.dumps({":trash": places}))
+
+
+def test_an_app_without_settings_is_a_gap_with_the_places_that_are_there(mac: Mac) -> None:
+    mac.install("Viewer", VIEWER, {"launchCount": 7})
+    mac.install("Editor", EDITOR)
+    mac.install("Player", "com.example.player")
+    mac.install("Tool", "com.example.tool", {"theme": "dark"})
+    for name in (".viewer", "Library/Application Support/Viewer 2", "Library/Application Support/Viewer 3"):
+        (mac.home / name).mkdir(parents=True)
+    casks = [cask("Viewer", "~/.gone", "~/.viewer", "~/Library/Application Support/Viewer*"), cask("Editor", "~/.gone")]
+    part = part_of(mac, casks=casks)
+    part.read()
+    assert part.gaps() == {
+        f"setting {EDITOR}": f"no settings of Editor found. {NO_PLACE}",
+        "setting com.example.player": f"no settings of Player found. {NO_PLACE}",
+        f"setting {VIEWER}": (
+            "no settings of Viewer found. Look for a config file in ~/.viewer or "
+            "~/Library/Application Support/Viewer 2 or ~/Library/Application Support/Viewer 3"
+        ),
+    }
+    mac.set(VIEWER, {"theme": "dark"})
+    part.read()
+    assert f"setting {VIEWER}" not in part.gaps()
+
+
+def test_no_more_than_three_places_are_named(mac: Mac) -> None:
+    mac.install("Viewer", VIEWER)
+    places = [f".viewer{number}" for number in range(5)]
+    for place in places:
+        (mac.home / place).touch()
+    part = part_of(mac, casks=[cask("Viewer", *(f"~/{place}" for place in places))])
+    part.read()
+    assert part.gaps()[f"setting {VIEWER}"].endswith("file in ~/.viewer0 or ~/.viewer1 or ~/.viewer2")
+
+
+def test_the_container_of_a_sandboxed_app_is_its_place_if_there_is_no_other(mac: Mac) -> None:
+    mac.install("Viewer", VIEWER)
+    mac.install("Editor", EDITOR)
+    for identifier in (VIEWER, EDITOR):
+        # Nothing may look into it, since macOS could ask on the screen
+        (mac.home / "Library/Containers" / identifier).mkdir(parents=True, mode=0)
+    (mac.home / ".viewer").mkdir()
+    part = part_of(mac, casks=[cask("Viewer", "~/.viewer")])
+    part.read()
+    assert part.gaps() == {
+        f"setting {EDITOR}": f"no settings of Editor found. Look for a config file in ~/Library/Containers/{EDITOR}",
+        f"setting {VIEWER}": "no settings of Viewer found. Look for a config file in ~/.viewer",
+    }
+
+
+@pytest.mark.parametrize(
+    ("file", "is_the_apps"),
+    [
+        ("Library/Application Support/Viewer/User/settings.json", True),
+        (".viewerrc", True),
+        (f"Library/Containers/{VIEWER}/Data/settings.json", True),
+        ("Library/Application Support/Viewer Two/settings.json", False),
+        (".zprofile", False),
+    ],
+)
+def test_an_app_whose_config_file_is_listed_is_no_gap(file: str, is_the_apps: bool, mac: Mac) -> None:
+    """Also if the file isn't on this Mac yet: that is a gap of its own."""
+    mac.install("Viewer", VIEWER)
+    casks = [cask("Viewer", "~/.viewer*", "~/Library/Application Support/Viewer")]
+    part = part_of(mac, MachineFile(files=(file,)), casks)
+    part.read()
+    assert bool(part.gaps()) != is_the_apps
+
+
+def test_an_app_that_the_folder_has_settings_of_is_no_gap(mac: Mac, folder: Path) -> None:
+    """They are listed already, as waiting for an apply or as gone."""
+    mac.install("Viewer", VIEWER, {"theme": "dark"})
+    save(mac, folder)
+    mac.set(VIEWER, {})
+    for never_applied in (True, False):
+        found = look(mac, folder, None if never_applied else {})
+        assert [change.name for change in found.differences] == [f"setting {VIEWER} theme"] and found.part.gaps() == {}
+    save(mac, folder)
+    found = look(mac, folder, {})
+    assert found.differences == () and found.part.gaps().keys() == {f"setting {VIEWER}"}
+
+
+@pytest.mark.parametrize("error", [KitrollError("Homebrew has no list"), PermissionError(13, "Permission denied")])
+def test_without_homebrews_data_the_gaps_have_no_places(error: Exception, mac: Mac) -> None:
+    def fails() -> list[Cask]:
+        raise error
+
+    mac.install("Viewer", VIEWER)
+    part = AppSettings(mac.home, mac, MachineFile(), fails)
+    part.read()
+    assert part.gaps() == {f"setting {VIEWER}": f"no settings of Viewer found. {NO_PLACE}"}
+
+
+def test_homebrews_data_isnt_read_if_no_app_needs_it(mac: Mac) -> None:
+    mac.install("Viewer", VIEWER, {"theme": "dark"})
+    mac.install("Editor", EDITOR)
+    part = AppSettings(mac.home, mac, MachineFile(apps={EDITOR: App(save="x", apply="x")}), lambda: pytest.fail())
+    part.read()
+    assert part.gaps() == {}
 
 
 # The home folder
@@ -254,7 +370,7 @@ def test_a_path_in_the_home_folder_works_for_an_account_with_another_name(
     monkeypatch.setattr(preferences, "HOME", mia)
     mac.install("Viewer", VIEWER, settings(mia))
     save(mac, folder)
-    saved = {item.name.rpartition(" ")[2]: item.value for item in AppSettings(mac, MachineFile()).load(folder)}
+    saved = {item.name.rpartition(" ")[2]: item.value for item in part_of(mac).load(folder)}
     as_it_is = {"beside": "/Users/mia-old/Pictures", "command": "open /Users/mia/Pictures"}
     assert saved == settings(Path("~")) | as_it_is
     monkeypatch.setattr(preferences, "HOME", noa)

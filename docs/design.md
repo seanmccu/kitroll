@@ -272,6 +272,9 @@ rules, and what they get wrong.
   `defaults`, and an app can write anything there, such as a path. `status` names it.
 - **An app that can't be read doesn't stop the others,** other than a part that can't read this Mac. Its settings wait
   and `status` names it, so nothing looks like it was removed.
+- **An app without a setting is named too,** by `status`, or somebody would find out only on the next Mac. Where to look
+  comes from what Homebrew's cask removes with the app, since kitroll knows no app's folders. Nothing in those places is
+  saved without being listed: next to the settings there can be a database, a license or a sign-in.
 - **`~` stands for the home folder in every value,** other than in macOS's settings, where a list says which ones hold a
   path. Here nothing says so, and an app that gets a folder of another account doesn't find it. Only the shortcuts for
   menu items are left as they are, since `~` is the Option key there.

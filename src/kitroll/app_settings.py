@@ -6,13 +6,15 @@ An app that runs would write its own settings over those that an apply sets, so 
 
 import logging
 import os
-from collections.abc import Iterator, Mapping, Sequence
-from pathlib import Path
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from fnmatch import fnmatchcase
+from glob import glob
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from kitroll import apps, preferences
 from kitroll.app_rules import SHORTCUTS, left_out
-from kitroll.casks import apps_in
+from kitroll.casks import App, Cask, apps_in, find_cask
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
 from kitroll.parts import Commands, Item, Result, on_screen
@@ -24,6 +26,7 @@ KIND = "setting"
 LINE = 60  # how long a value can be to be shown
 # What macOS sets for an app and all that the app starts, such as a shell. It isn't documented
 STARTED_BY = "__CFBundleIdentifier"
+PLACES = 3  # how many places to look in are named for an app, at most. Few apps have more
 
 _log = logging.getLogger(__name__)
 
@@ -31,25 +34,31 @@ _log = logging.getLogger(__name__)
 class AppSettings:
     noun = "app setting"
 
-    def __init__(self, runner: Runner, choices: MachineFile) -> None:
-        self._runner, self._choices = runner, choices
+    def __init__(self, home: Path, runner: Runner, choices: MachineFile, casks: Callable[[], Sequence[Cask]]) -> None:
+        """casks gives all of Homebrew's own. They are only for the gaps, so without them the rest works."""
+        self._home, self._runner, self._choices, self._casks = home, runner, choices, casks
         self._unsure: dict[str, str] = {}  # the apps that the last read couldn't read, by the group of their items
         self._refused: dict[str, str] = {}  # and those that it didn't try to
+        self._empty: dict[str, App] = {}  # and those where nothing counted as chosen, by their identifier
+        self._saved: Mapping[str, object] = {}  # what the Mac's folder that was loaded last has, by identifier
 
     def commands(self) -> Mapping[str, Commands]:
         return {}
 
     def read(self) -> list[Item]:
-        self._unsure, self._refused = {}, {}
+        self._unsure, self._refused, self._empty = {}, {}, {}
         items = []
-        for identifier in installed():
+        for identifier, app in installed().items():
             if not IDENTIFIER.fullmatch(identifier):
                 self._refused[_group(identifier)] = (
                     "its settings can't be saved, since the app's identifier has a character that none should have"
                 )
             # One with a pair of commands exports its settings itself
-            elif not ((app := self._choices.apps.get(identifier)) and app.save):
-                items += _items(identifier, self._chosen(identifier))
+            elif not ((choices := self._choices.apps.get(identifier)) and choices.save):
+                chosen = self._chosen(identifier)
+                items += _items(identifier, chosen)
+                if not chosen and _group(identifier) not in self._unsure:
+                    self._empty[identifier] = app
         return items
 
     def _chosen(self, identifier: str) -> dict[str, object]:
@@ -96,7 +105,7 @@ class AppSettings:
             yield from (Result(item.name, problem) for item in wanted)
 
     def load(self, folder: Path) -> list[Item]:
-        saved = load_apps(self._runner, folder)
+        saved = self._saved = load_apps(self._runner, folder)
         return [item for identifier, settings in saved.items() for item in _items(identifier, settings)]
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
@@ -107,7 +116,35 @@ class AppSettings:
         store_apps(self._runner, folder, by_app)
 
     def gaps(self) -> Mapping[str, str]:
-        return self._unsure | self._refused
+        return self._unsure | self._refused | dict(self._not_found())
+
+    def _not_found(self) -> Iterator[tuple[str, str]]:
+        """The apps that nothing is saved of, with where to look for what somebody set in them."""
+        # What the folder has of an app is listed already, as waiting or gone
+        empty = {identifier: app for identifier, app in self._empty.items() if identifier not in self._saved}
+        try:
+            casks = self._casks() if empty else ()
+        except (KitrollError, OSError) as e:  # only the places are missing then
+            _log.debug(f"no places to look for settings in: {e}")
+            casks = ()
+        for identifier, app in empty.items():
+            token = find_cask(app, casks)
+            places = [place for cask in casks if cask.token == token for place in cask.places]
+            container = f"~/Library/Containers/{identifier}"  # macOS makes one for each sandboxed app
+            if any(_is_in(file, place) for file in self._choices.files for place in (*places, container)):
+                continue
+            look_in = " or ".join((self._here(places) or self._here([container]))[:PLACES])
+            to_do = (
+                f"Look for a config file in {look_in}"
+                if look_in
+                else "If the app can export them, add a pair of commands to kitroll.toml"
+            )
+            yield _group(identifier), f"no settings of {app.name} found. {to_do}"
+
+    def _here(self, places: Sequence[str]) -> list[str]:
+        """The places that are on this Mac. This opens none of them: macOS could ask on the screen whether it may."""
+        found = (path for place in places for path in sorted(glob(place.removeprefix("~/"), root_dir=self._home)))
+        return [f"~/{path}" for path in found]
 
     def why_unsure(self, item: Item) -> str | None:
         return self._unsure.get(item.group)
@@ -116,10 +153,16 @@ class AppSettings:
         return None
 
 
-def installed() -> list[str]:
-    """The identifier of every app that isn't Apple's, each once."""
-    found = (app.identifier for app in apps_in(apps.APPLICATIONS))
-    return list(dict.fromkeys(identifier for identifier in found if identifier and not is_apples(identifier)))
+def installed() -> dict[str, App]:
+    """Every app that isn't Apple's, by its identifier."""
+    here = apps_in(apps.APPLICATIONS)
+    return {app.identifier: app for app in here if app.identifier and not is_apples(app.identifier)}
+
+
+def _is_in(file: str, place: str) -> bool:
+    """Whether a file, as a path in the home folder, is a place or in one. A place can have a * in it."""
+    path = PurePosixPath("~", file)
+    return any(fnmatchcase(str(part), place) for part in (path, *path.parents))
 
 
 def _in_use(identifier: str, name: str, to_do: str = "") -> str:
