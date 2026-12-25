@@ -624,10 +624,10 @@ def test_a_value_that_makes_no_sense_is_named(domain: str, name: str, value: obj
 
 
 def test_a_file_that_this_version_doesnt_know(mac: Account, folder: Path) -> None:
-    path = folder / "data/com.example.made-up/Some things.plist"
+    path = folder / "data/com.apple.made-up/Some things.plist"
     path.parent.mkdir(parents=True)
     path.write_bytes(defaults.to_xml({"One": {"a": 1}}))
-    name = "setting com.example.made-up Some things One"
+    name = "setting com.apple.made-up Some things One"
     assert {item.name: item.step for item in to_do(mac, folder)} == {name: NOT_KNOWN}
     # A Mac that never got it leaves it there. On one that has nothing to wait for, it goes
     mac.set(GLOBAL, {"NSUserKeyEquivalents": {"Zoom": "@z"}})

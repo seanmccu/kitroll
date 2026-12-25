@@ -273,6 +273,82 @@ def test_casks_from_taps_come_from_brew_info(homebrew: Homebrew) -> None:
     assert find_cask(app("tool", "com.example.tool"), casks) is None
 
 
+def test_the_places_of_a_cask_are_what_its_steps_trash_or_delete(homebrew: Homebrew) -> None:
+    [editor, bare] = homebrew.casks(
+        editor=[
+            [":app", ["Editor.app"]],
+            [":uninstall", {":quit": "~/.quit", ":delete": "~/.editor", ":script": {":executable": "~/.script"}}],
+            [":zap", {":trash": ["~/.editorrc", "~/Library/Application Support/Bücher"], ":rmdir": "~/.example"}],
+            [":zap", {":trash": [5, None], ":delete": 5}],
+        ],
+        bare=[[":app", ["Bare.app"]]],
+    )
+    assert editor.places == ["~/.editor", "~/.editorrc", "~/Library/Application Support/Bücher"]
+    assert bare.places == []
+
+
+def test_the_places_of_a_cask_from_a_tap(homebrew: Homebrew) -> None:
+    steps = [{"quit": "com.example.new", "trash": ["~/.new", "~/Library/Caches/New"], "rmdir": "~/.example"}]
+    artifacts = [{"uninstall": [{"delete": "~/.newrc"}]}, {"zap": steps}]
+    homebrew.info = json.dumps({"casks": [{"full_token": "you/tap/new", "artifacts": artifacts}]})
+    assert read_tap_casks(homebrew, ["you/tap/new"])[0].places == ["~/.newrc", "~/.new"]
+
+
+@pytest.mark.parametrize(
+    ("path", "is_one"),
+    [
+        ("~/.editor", True),
+        ("~/.editor*", True),
+        ("~/.config/editor/config.toml", True),
+        ("~/Library/Application Support/Editor", True),
+        ("~/Library/Application Support/com.example.editor*", True),
+        ("~/Library/Application Support/Example/Editor 2.5", True),
+        # An app with such a word in its name
+        ("~/Library/Application Support/Logs of Example", True),
+        ("~/Library/Application Support/Blog", True),
+        ("~/.cacher", True),
+        ("~/Library/Preferences/Editor", True),
+        ("~/Library/Preferences/editor.ini", True),
+        # Property lists, by their name or perhaps
+        ("~/Library/Preferences/com.example.editor.plist", False),
+        ("~/Library/Preferences/com.example.editor*.plist", False),
+        ("~/Library/Preferences/com.example.editor.plist.lockfile", False),
+        ("~/Library/Preferences/com.example.editor*", False),
+        ("~/Library/Preferences/ByHost/com.example.editor.*", False),
+        # Caches, logs, programs and data
+        ("~/.cache/editor", False),
+        ("~/.editor/editor.log", False),
+        ("~/.local/bin/editor", False),
+        ("~/.local/share/editor", False),
+        ("~/Library/Application Support/Caches/editor-updater", False),
+        ("~/Library/Application Support/Editor/Logs", False),
+        ("~/Library/Application Support/Editor/*.log*", False),
+        # macOS's own, what reports crashes, and another app's
+        ("~/Library/Application Support/com.apple.sharedfilelist/recent/com.example.editor.sfl*", False),
+        ("~/Library/Application Support/FileProvider/com.example.editor", False),
+        ("~/Library/Application Support/CloudDocs/session/containers/iCloud.com.example.editor", False),
+        ("~/Library/Application Support/CrashReporter/Editor_*.plist", False),
+        ("~/Library/Application Support/com.crashlytics/com.example.editor", False),
+        ("~/Library/Application Support/com.bugsnag.Bugsnag/com.example.editor", False),
+        ("~/Library/Application Support/bugsnag-shared-com.example.editor", False),
+        ("~/Library/Application Support/Browser/NativeMessagingHosts/com.example.editor.json", False),
+        # The rest of the Library, the rest of the home folder, and what isn't in it
+        ("~/Library/Caches/com.example.editor", False),
+        ("~/Library/Logs/Editor", False),
+        ("~/Library/Saved Application State/com.example.editor.savedState", False),
+        ("~/Library/HTTPStorages/com.example.editor.binarycookies", False),
+        ("~/Library/WebKit/com.example.editor", False),
+        ("~/Library/Containers/com.example.editor", False),
+        ("~/Library/Group Containers/group.com.example.editor", False),
+        ("~/Documents/Editor", False),
+        ("/Library/Application Support/Editor", False),
+        ("/Users/Shared/.editor", False),
+    ],
+)
+def test_only_where_settings_can_be_is_a_place(path: str, is_one: bool) -> None:
+    assert cask("editor", removes=json.dumps({":trash": [path]})).places == ([path] if is_one else [])
+
+
 def test_without_casks_from_taps_homebrew_isnt_asked(homebrew: Homebrew) -> None:
     assert read_tap_casks(homebrew, []) == [] and homebrew.asked == []
 

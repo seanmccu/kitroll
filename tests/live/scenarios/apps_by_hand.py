@@ -1,6 +1,8 @@
 """An app that was installed by hand comes back from Homebrew if it has a cask for it, and is left to a person if not.
+kitroll status also says where the settings of the first one can be, from Homebrew's real data about it.
 
-One real app is put in /Applications without Homebrew's knowledge, and one is made up."""
+One real app is put in /Applications without Homebrew's knowledge, and one is made up. Neither is ever started, so
+neither has a setting."""
 
 import plistlib
 import shutil
@@ -8,7 +10,8 @@ from pathlib import Path
 
 from machines import MAC, Results, World
 
-CASK, REAL = "keycastr", Path("/Applications/KeyCastr.app")
+CASK, REAL, ITS_IDENTIFIER = "itsycal", Path("/Applications/Itsycal.app"), "com.mowglii.ItsycalApp"
+PLACE = f"Library/Application Support/{ITS_IDENTIFIER}"  # its zap step in Homebrew's data has this one
 IDENTIFIER, MADE_UP = "com.example.kitroll-made-up", Path("/Applications/Kitroll Made Up.app")
 DOWNLOAD, TOOL = f"app {IDENTIFIER}", "kitroll-made-up-tool"
 
@@ -21,19 +24,25 @@ def run(world: World, results: Results) -> None:
     shutil.move(aside, REAL)
     make_up()
     world.write(f".local/bin/{TOOL}", "#!/bin/sh\n").chmod(0o755)
+    world.write(f"{PLACE}/settings.json", "{}\n")
 
-    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
     results.check("the one with a cask is saved as that", f'cask "{CASK}"' in world.saved("Brewfile").splitlines())
     line = f'"{IDENTIFIER}" = "{MADE_UP.stem}"'
     results.check("the other one is in the checklist", line in world.saved("checklist.toml").splitlines())
-    unsaved = {item["name"] for item in world.status()["not_saved"]}
-    results.check("status asks for its page, and names a tool", {DOWNLOAD, f"tool {TOOL}"} <= unsaved, str(unsaved))
-    world.kitroll("apply", "--yes")
+    unsaved = {item["name"]: item["advice"] for item in world.status()["not_saved"]}
+    named = {DOWNLOAD, f"tool {TOOL}"} <= unsaved.keys()
+    results.check("status asks for its page, and names a tool", named, str(unsaved))
+    where = unsaved.get(f"setting {ITS_IDENTIFIER}", "")
+    results.check("status says where the settings of the first one can be", where.endswith(f" ~/{PLACE}"), where)
+    where = unsaved.get(f"setting {IDENTIFIER}", "")
+    results.check("status names the other one without a place", bool(where) and "~" not in where, where)
+    world.kitroll("apply", "--no-confirm")
     results.check("an app that is there isn't installed again", CASK not in world.installed())
 
     shutil.rmtree(REAL)
     shutil.rmtree(MADE_UP)
-    world.kitroll("apply", "--yes")
+    world.kitroll("apply", "--no-confirm")
     results.check("an apply gets the first one from Homebrew", CASK in world.installed() and REAL.is_dir())
     waits = {item["name"]: item["why"] for item in world.status()["waiting"]}
     results.check(

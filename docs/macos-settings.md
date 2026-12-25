@@ -72,8 +72,9 @@ already stays.
   32 is Mission Control, and 118 to 133 switch to a desktop. A few have a second number, for the same keys with Shift or
   Option.
 - **Those for a menu item in all apps** (App Shortcuts > All Applications) are saved as you made them, since macOS has
-  none. The name has the title of the item, with `->` between menus. Those for one app come with
-  [#15](https://github.com/seanmccu/kitroll/issues/15).
+  none. The name has the title of the item, with `->` between menus.
+- **Those for one app** are saved [with its settings](app-settings.md#the-automatic-way), unless it is one of Apple's:
+  those aren't saved.
 
 ### Input sources and modifier keys
 
@@ -106,7 +107,8 @@ itself.
 - **Only these are restarted,** and only for a setting that changed: Dock, Finder, ControlCenter, SystemUIServer and
   WindowManager. A restart of Finder stops a copy that it is making, so wait with the apply until that is done.
 - **No other app is restarted,** since it could have unsaved work, and kitroll itself often runs in Terminal. An app has
-  the setting once you open it again.
+  the setting once you open it again. Those of an app that isn't Apple's are set only
+  [while it is closed](app-settings.md#close-your-apps-first).
 - **Some need you to sign out and in again.** An apply names them at its end.
 
 ## Left off the list

@@ -28,7 +28,7 @@ def lines(listed: Choices) -> list[Line]:
 
 def pick(listed: Choices, typed: str) -> set[str]:
     asker = Asker(Terminal(f"{typed}\n"), Terminal().write, Progress(None))
-    return listed.ask(asker, "Which of these?", "--yes")
+    return listed.ask(asker, "Which of these?", "--no-confirm")
 
 
 FILES = [Item("file .vimrc", "x"), Item("file .zprofile", "x")]
@@ -56,6 +56,22 @@ def test_it_goes_by_part_and_by_app_with_a_number_for_each_item_and_each_app() -
         "    5    setting dock size: ***",
         "    6  setting finder path: ***",
     ]
+
+
+def test_a_group_that_is_only_taken_as_a_whole_is_one_line() -> None:
+    names = [f"setting viewer {number}" for number in range(300)]
+    viewer = [Item(name, "x", "x", "setting viewer", whole=True) for name in names]
+    painter = Item("setting painter theme", "dark", "dark", "setting painter", whole=True)
+    listed = choices(FILES, [painter, *viewer], SETTINGS)
+    assert [line.shown for line in lines(listed)[3:8]] == [
+        "==> 301 things",
+        "    3  setting painter theme: dark",  # alone in its group, it is a line of its own as anywhere
+        "    4  setting viewer: 300 things",
+        "==> 3 things",
+        "    5  setting dock: all 2",
+    ]
+    assert pick(listed, "4") == set(names) and pick(listed, "3") == {painter.name}
+    assert pick(listed, "6") == {"setting dock color"}
 
 
 def test_the_heading_counts_all_that_is_listed_also_what_waits() -> None:
@@ -99,4 +115,4 @@ def test_the_numbers_of_a_long_list_are_aligned() -> None:
 
 def test_an_empty_list_asks_nothing() -> None:
     nobody = Asker(None, Terminal().write, Progress(None))
-    assert lines(choices([])) == [] and choices([]).ask(nobody, "Which of these?", "--yes") == set()
+    assert lines(choices([])) == [] and choices([]).ask(nobody, "Which of these?", "--no-confirm") == set()

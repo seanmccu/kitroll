@@ -101,7 +101,7 @@ def run(world: World, results: Results) -> None:
 
 
 def check(world: World, results: Results, before: dict[tuple[str, str], Any]) -> None:
-    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
     tiles, profiles = before[DOCK, "persistent-apps"], before[TERMINAL, "Window Settings"]
 
     # The first Mac: somebody took out the third app, and added a space and two apps
@@ -133,7 +133,7 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     put(GLOBAL, {"AppleFirstWeekday": {"gregorian": 2}})
     for (domain, name), texts in LISTS.items():
         put(domain, {name: texts})
-    world.kitroll("save", "--yes")
+    world.kitroll("save", "--no-confirm")
 
     saved = tomllib.loads(world.saved("settings.toml"))
     there = [Path(app).stem for app in saved.get(DOCK, {}).get("persistent-apps", [])]
@@ -181,7 +181,7 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     subprocess.run(["open", "-a", "Terminal"], check=True)
     results.check("Terminal is open", until(lambda: bool(ids("Terminal"))))
     terminal, dock = ids("Terminal"), ids("Dock")
-    world.kitroll("apply", "--yes", fails=True)  # for the app that isn't there
+    world.kitroll("apply", "--no-confirm", fails=True)  # for the app that isn't there
     results.check("the Dock was restarted", restarted("Dock", dock))
     now = settled_dock()
     results.check("the Dock has the apps that are there", now == [app for app in in_dock if app != APP.stem], str(now))
@@ -230,14 +230,14 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     # Once the app is there, it goes in its place, and then nothing is left to do
     APP.mkdir()
     dock = ids("Dock")
-    world.kitroll("apply", "--yes")
+    world.kitroll("apply", "--no-confirm")
     results.check("the Dock was restarted for the last app", restarted("Dock", dock))
     now = settled_dock()
     results.check("the Dock has all apps in their order", now == in_dock, str(now))
-    world.kitroll("save", "--yes")  # what this Mac has of its own
+    world.kitroll("save", "--no-confirm")  # what this Mac has of its own
     commits, dock = world.commits(), ids("Dock")
-    world.kitroll("save", "--yes")
-    world.kitroll("apply", "--yes")
+    world.kitroll("save", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits and ids("Dock") == dock
     results.check("a second save and apply find nothing to do", nothing, str(status))

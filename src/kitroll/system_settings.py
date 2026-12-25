@@ -12,7 +12,7 @@ from pathlib import Path
 
 from kitroll import files, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import NOT_KNOWN, Item, Result, on_screen
+from kitroll.parts import NOT_KNOWN, Commands, Item, Result, on_screen
 from kitroll.runner import Runner
 
 CHECKLIST, SYSTEM = "checklist.toml", "system"  # the file, and the table in it
@@ -68,6 +68,9 @@ class SystemSettings:
     def __init__(self, runner: Runner) -> None:
         self._runner = runner
 
+    def commands(self) -> Mapping[str, Commands]:
+        return {}
+
     def read(self) -> list[Item]:
         return _chosen(
             {
@@ -79,6 +82,9 @@ class SystemSettings:
 
     def _ask(self, *command: str) -> str:
         return self._runner.run(command).stdout.decode("utf-8", "replace")
+
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         """Nothing: every item has a step, so the core gives this none."""

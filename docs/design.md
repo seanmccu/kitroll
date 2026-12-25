@@ -47,32 +47,54 @@ question whether it is for all Macs or for one, and a wrong answer spreads a cha
 
 ## A Mac is set up once all of it worked
 
-`init` and `join` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last step. So a
-Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run again.
+`add-mac` and `restore-mac` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last
+step. So a Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run
+again. The apply at the end of `restore-mac` comes after that step. If it fails or is stopped, `kitroll apply` goes on
+with it.
 
-## How a Mac joins
+## Two commands to start with
 
-`kitroll join` sets up a Mac with a repo that has others. The Mac's name says which folder is meant:
+Somebody who starts kitroll on a Mac wants one of two things, and each is a command: `kitroll add-mac` adds this Mac to
+the settings repo as a new one, and `kitroll restore-mac` restores one that the repo has.
 
-- **A name that the repo has is that Mac, set up again:** one that was wiped, or a new one in place of an old one. It
-  takes over the folder, and nothing in the repo changes.
-- **A new name gets a new folder,** which is separate from then on. It starts as a copy of another Mac's, or with what
-  is on this Mac now.
-- **A copy is a save with the other Mac's folder in the place of this Mac.** So the same code compares, writes, scans
-  for secrets and commits, and a part only has to load and store its items. Nothing is read from this Mac or changed on
-  it.
-- **The other Mac's `kitroll.toml` is copied as it is,** also if something it names is taken out of the copy. It is the
-  user's file, with their comments, and kitroll never edits it.
-- **A copy asks what doesn't belong here, with everything chosen at first.** Somebody who copies a Mac wants most of it.
-- **There is no `--replace` to take over a folder.** It sounds as if it overwrites the other Mac, and the name already
-  says which one is meant.
-- **`join` asks before it takes over a folder, and Return is a no.** Two Macs in use that share a folder undo each
-  other's saves, and kitroll can't tell whether the other one is still in use.
-- **`--copy` or `--as-is` with a name that the repo has is an error,** also with `--yes`. They say that the folder is a
-  new one, so a script never takes over another Mac's by accident.
-- **A Mac that takes over a folder, or starts as a copy, has no waiting list at first,** so everything in the folder
-  that differs [waits](#what-waits). `join` removes a list that an earlier setup left. That one could say that nothing
-  waits, and the next save would empty the folder.
+- **Both names say that they are about a whole Mac.** `setup` sounded like setting up kitroll itself, and `add` like
+  adding an app or a file.
+- **The first Mac isn't a case of its own.** It is added like every later one, so nobody has to know what the repo has
+  to pick a command.
+- **`add-mac` names the Macs in the repo in its question.** Somebody with more than one settings repo sees there that it
+  is the wrong one.
+- **What `add-mac` saves is edited in the user's editor,** as a commit message is in git's. The first save has
+  everything that kitroll found, and it is the one to leave things out of: what was pushed once stays in the history.
+  - **A yes or no is too little for it.** Whoever finds one private name in 300 lines would have to answer no, find out
+    how `skip` works, and start over.
+  - **Numbers to pick, as in `compare`, are for taking a few things out of many.** Here most of it is wanted. A list
+    that is longer than the screen is hard to pick numbers from, and an editor can search in it.
+  - **A pull request would come too late:** what is on its branch is in the repo already.
+  - **What was deleted goes under `skip`,** or the next save would add it. It is one rule for all, and the file says so.
+  - **The names of an app's settings are comments under its line.** They are what shows that something private is in
+    there. A line for each would be hundreds of lines to go through for one that is wrong.
+  - **An unknown line is an error.** It can be a line that was changed by accident. Taken for a deleted one, it would
+    leave something out that nobody wanted to leave out.
+  - **There is one question after it.** Closing an editor isn't a yes: with `vi` it is what somebody does who wants out.
+    For the same reason the editor's exit code says nothing, unless it couldn't be started. Apple's `vi` ends with 1
+    after any typo, also if the file was saved after it.
+- **`restore-mac` makes this Mac the one by that name.** There is one Mac for each name, so the name says all there is
+  to say, and it asks nothing before the apply. It changes nothing in the repo, so nothing there can be lost.
+- **A new Mac that should be like another one is still a new one.** It starts with `add-mac`, and takes what it wants
+  with [`compare`](#taking-something-from-another-mac). That `restore-mac` gives it a copy of the other one's folder was
+  built and taken out again: it needs a question to tell the two cases apart, and a second way to leave things out.
+- **With several Macs and no name, `restore-mac` stops and lists them.** It doesn't ask: the name is as short as an
+  answer, and the command is then the same in a script.
+- **`add-mac` never takes over a folder.** A name that the repo has is an error, which names `restore-mac`.
+- **`restore-mac` goes on to the apply.** What the other Mac has is what somebody runs it for. It is the code of
+  `kitroll apply`, with the same list and question, so there is one apply and not two.
+- **It says how to go on later before the apply starts,** since nothing after that is sure to be shown: the question can
+  be answered with a no, and the run can be stopped or lose its connection.
+- **Without a terminal, `restore-mac` checks at its start that it can do without its question.** Otherwise a script
+  would leave a Mac that is set up, and has nothing applied.
+- **After `restore-mac` there is no waiting list at first,** so everything in the folder that differs
+  [waits](#what-waits) until the apply. It removes a list that is there from an earlier time. That one could say that
+  nothing waits, and the next save would empty the folder.
 
 ## Taking something from another Mac
 
@@ -84,7 +106,17 @@ what was chosen.
   is offered that this Mac has already.
 - **It only adds and changes.** That another Mac doesn't have something is no reason to remove it here. It is listed, so
   that nobody has to look for it.
-- **Nothing is chosen at first,** other than in a copy. The two Macs differ on purpose, and most of the list is that.
+- **Nothing is chosen at first.** The two Macs differ on purpose, and most of the list is that.
+- **An app that isn't Apple's is one line,** with one number for all of its settings. It can have
+  hundreds, and nobody goes through those one by one. What doesn't belong on another Mac is mostly a whole app, such as
+  one that is about a Mac's displays. If only one setting differs, the line is that setting with its value: it is as
+  short, and says more. macOS's own settings are listed one by one, since a person knows them and picks from them.
+- **The part says that its groups are only taken as a whole,** with a field of its items (`whole`), since the core knows
+  no part by name. It is only about the list: `--take` and `skip` still take the name of one item.
+- **In the other commands such an app is one line too,** for what comes from the folder, leaves it or waits. Only what a
+  save adds is listed one by one, because that is where somebody can see that something private gets into the repo. In
+  [the list of `add-mac`](#two-commands-to-start-with), the names under an app's line are for that. The commit's message
+  and `status --json` have a line for each as well: they are a record, and not a list to read.
 - **The answer is the go-ahead.** The list shows the old and the new value, so a second question would ask the same.
 - **The folder comes first, and then the Mac.** So the secret scan, the commit and the push, which can say no, come
   before anything on the Mac changes.
@@ -96,8 +128,8 @@ what was chosen.
 - **A Mac without a waiting list gets none before the folder is written.** Everything in its folder waits already, and a
   list of only what was taken would say that the rest doesn't.
 - **What a user has to write in `kitroll.toml` first is said by the part.** A config file that isn't under `files` there
-  would never be saved again, and kitroll doesn't write that file. The core knows no part by name, so each part has a
-  method for it, `needs_first`. Only config files have something to say.
+  would never be saved again, and what an app exported is of no use without the commands that import it. kitroll doesn't
+  write that file. The core knows no part by name, so each part has a method for it, `needs_first`.
 
 ## The repo has to be private
 
@@ -146,7 +178,9 @@ folder, such an item looks like one that was removed from the Mac, and the next 
   has none yet, so its first save can't empty that folder.
 - **An item leaves the list once the Mac has it,** however it got there.
 - **What a part can't tell waits too.** Homebrew doesn't list App Store apps without the program `mas`, for example, and
-  says nothing about it. Those would look like removed ones.
+  says nothing about it. Those would look like removed ones. But a save doesn't put them on the list: this Mac had them.
+  Once kitroll can tell again, the next save takes what the Mac has by then. On the list, they would wait for an apply,
+  and that would put back what is older.
 
 ## What a part does
 
@@ -159,9 +193,11 @@ the rest, without knowing any part by name:
 4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
    the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
 
-It also says why it can't tell whether this Mac has an item, if that is so, and what `kitroll.toml` needs before this
-Mac can [take one from another](#taking-something-from-another-mac). And it names its own gaps: what it sees on the Mac
-and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose, so it isn't one.
+It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
+can [take one from another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get
+items, and [which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps:
+what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose,
+so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
   at once, so an interface for one item at a time would only fit config files and settings.
@@ -201,8 +237,8 @@ macOS can't say which settings somebody changed, and its files are full of its o
 counters. So kitroll has a list of settings (`macos-settings.toml`), and saves those that somebody chose, as far as it
 can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](macos-settings.md) has all of them.
 
-- **Only what somebody chose is saved.** Otherwise a Mac gets what another one's macOS picked for itself, such as for the
-  size of its display, and a save shows changes that nobody made. The list says for each setting how to tell:
+- **Only what somebody chose is saved.** Otherwise a Mac gets what another one's macOS picked for itself, such as for
+  the size of its display, and a save shows changes that nobody made. The list says for each setting how to tell:
 
   | On the list | What it means | What is saved |
   |---|---|---|
@@ -240,11 +276,127 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
 - **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
   person is to update kitroll.
 
+## The settings of apps go by rules
+
+An app's settings are where macOS has a place for them, by the app's identifier. kitroll reads what is there for every
+app that isn't Apple's, and leaves out what somebody didn't choose or what may be private. It knows no app by name, so
+support for one more never needs a new kitroll, and a test keeps it that way. [app-settings.md](app-settings.md) has the
+rules, and what they get wrong.
+
+- **Rules and not a list,** because nobody can keep one for every app. The rules (`app_rules.py`) see the name and the
+  value of a setting. What they leave out is in the log by its name, with the reason, so that a wrong one can be found.
+- **If the rules can't tell whether something is private, it is left out.** A missing setting is set again by hand, and
+  a secret in a git repo stays in its history.
+- **A default that an app wrote itself is saved.** Nothing shows who wrote a value, and leaving out all that could be a
+  default would leave out what somebody chose.
+- **A setting without a name that can be shown is left out.** Nobody could put it under `skip`, or see in a list what it
+  is.
+- **An app whose identifier isn't one is left alone.** It becomes the name of a file in the repo and a domain for
+  `defaults`, and an app can write anything there, such as a path. `status` names it.
+- **An app that can't be read doesn't stop the others,** other than a part that can't read this Mac. Its settings wait
+  and `status` names it, so nothing looks like it was removed.
+- **An app without a setting is named too,** by `status`, or somebody would find out only on the next Mac. Where to look
+  comes from what Homebrew's cask removes with the app, since kitroll knows no app's folders. Nothing in those places is
+  saved without being listed: next to the settings there can be a database, a license or a sign-in.
+- **`~` stands for the home folder in every value,** other than in macOS's settings, where a list says which ones hold a
+  path. Here nothing says so, and an app that gets a folder of another account doesn't find it. Only the shortcuts for
+  menu items are left as they are, since `~` is the Option key there.
+- **kitroll never quits or starts an app.** That is up to whoever uses it. The app can have unsaved work, or be the VPN
+  or the remote desktop server that the connection to the Mac goes through.
+- **The settings of an app that runs wait.** It has its own in memory, and many apps write all of them as they quit.
+  That would undo what was set, and the next save would take the old values for a change.
+- **An apply looks twice for what runs** (`running.py`): before the question, to name the apps to close, and right
+  before it sets the settings of each app. So somebody can close one and then say yes, and one that its installer has
+  just started is left alone. If kitroll can't tell what runs, it sets no app's settings.
+- **A save doesn't look.** It takes what each app has stored so far. What one stores only as it quits is in the next
+  save.
+
+## An app can export its settings itself
+
+What only the app can read, such as a database, is saved with two commands that the user puts in `kitroll.toml`: one has
+the app export its settings to a file, and the other one has it import them. So support for such an app needs no change
+to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the details.
+
+- **The file is saved whole, as it is.** kitroll can't know its format, so the rules for what is left out don't apply to
+  it. gitleaks scans it, and the user is told to look at it first.
+- **A command gets a path in a folder that is thrown away,** and never one in the settings repo. A command that goes
+  wrong can't change what is saved, and git never sees half a file.
+- **A command runs only while kitroll looks at the Mac or applies.** So an app whose export differs from what is saved
+  is a change like any other, and `status` can show it.
+- **One that fails is about its own app.** The others go on, what was saved stays, and the reason says what a person can
+  do, such as import the file by hand.
+- **An import also runs if the export failed on this Mac.** An app that was never opened may have nothing to export, and
+  that is the Mac that needs the import. It can't be undone from a backup then.
+- **An import counts only if the app exports something else after it.** BetterTouchTool asks on the screen whether to
+  import, and without an answer its command ends with 0 and imports nothing. Taken for done, the next save would put
+  what the app still has in place of what was saved. A check in kitroll means that no command has to do it itself.
+- **That check compares with the export before the import, and not with what was saved.** An app may write a file that
+  it imported a little differently. The price is a second apply for an app whose export has something of its own Mac in
+  it: the app has all of it already, so nothing changes, and it counts as failed. The command can take that out.
+- **Each command has a minute, and no terminal.** macOS can ask on the screen whether one app may control another, and
+  on a Mac without one nobody sees that. So the error after a minute says that this can be it.
+- **Only what a command printed as an error is shown,** and never logged. On standard output there can be a part of the
+  file.
+- **An export with a date in it differs each time,** and kitroll does nothing about that. Exporting twice to see what
+  changes by itself would miss a date without the time, take twice as long, and need the file's format to take it out.
+  The command can take it out in one line.
+- **An app has one way and never both.** With commands, its settings that go by rules count as under `skip`. Otherwise
+  an apply would set what an earlier save has of them and then import over it, each time again, since kitroll doesn't
+  read them any more.
+- **It is a part of its own,** next to the settings that go by rules. They have nothing in common but the app: one has
+  hundreds of values and rules for them, and the other has one file that kitroll knows nothing about.
+
+## A command is shown before it runs
+
+A command in `kitroll.toml` can do anything that the user can, and that file can come from another Mac, or from GitHub.
+So kitroll runs one only after it has shown it on the same Mac, and the user approved it. Everything else that it runs
+is its own.
+
+- **What was approved is a file of this Mac's,** `~/.kitroll/approved.json`, and never in the settings repo. Otherwise
+  whoever can change the commands there could approve them too.
+- **It has a hash of the commands of each item,** both together. So a change to one of them shows both again: what
+  `apply` does depends on what `save` wrote.
+- **The question comes before kitroll looks at the Mac,** since that runs the first of the two already.
+- **A no isn't remembered.** The commands are in `kitroll.toml` because somebody wants them, and the list says what
+  waits. `skip` is the place for a no that stays.
+- **Without somebody to ask, it is a no, and not an error.** A script that saves a Mac would otherwise stop because of
+  one app.
+- **`--no-confirm` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A
+  command that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an
+  option of its own, `--approve-commands`, which says what it does.
+- **Only `save` and `apply` approve,** also the apply that `restore-mac` ends with. They are what runs a pair for its
+  purpose, and whoever starts them expects a question. The other commands run only what was approved.
+- **An approval counts until a command changes.** One for each run would have to stand in every script, and then it says
+  no more than `--no-confirm`.
+- **With `--approve-commands` they are shown too,** also with `--quiet`. That is the line about it that a log of a
+  script has.
+- **Characters that can't be seen are written out.** Otherwise a command could hide a part of itself from whoever reads
+  it.
+- **The core shows the commands and asks,** and a part only says which it runs (`commands`), and runs none that wasn't
+  approved (`approved.py`). So a command that changes between the question and the run doesn't run either.
+
+## Two parts share settings.toml
+
+macOS's own settings and those of other apps are the same kind of thing: names and values in a domain. So a Mac's folder
+has one file for both, and somebody who looks for an app's settings doesn't have to know which part of kitroll saved
+them. They are two parts all the same, because kitroll has a list for macOS's settings and can't have one for every app.
+[settings-repo.md](settings-repo.md#the-files-kitroll-writes) has the format.
+
+- **The name of a table says whose it is.** Apple's domains are `NSGlobalDomain` and what starts with `com.apple.`, and
+  every other one is an app's identifier. Nothing in the file has to say it, and the rule is in one place in the code
+  (`saved_settings.py`).
+- **Each part loads and stores only its own tables and files.** What the other one has stays as it is, to the letter. So
+  a save of one app can't change a macOS setting, and what a newer kitroll wrote for the other part isn't lost.
+- **A setting of Apple's that isn't on the list is still one that kitroll doesn't know,** and waits for an update. For
+  an app's there is no list, so none is unknown.
+- **An app has one file in `data/`,** and not one for each setting, as macOS's have. Those have names from kitroll's
+  list. An app can give a setting any name, also one with a slash in it, which can't be the name of a file.
+
 ## What needs an administrator is left to a person
 
 Power, Remote Login, Screen Sharing and the firewall can be read without a password, but not set. They are saved by the
-same rules as the [settings on the list](#macos-settings-come-from-a-list), and where a Mac differs, each is a step for a
-person. They matter most on a Mac without a screen, which nobody can reach if sharing is off or it sleeps.
+same rules as the [settings on the list](#macos-settings-come-from-a-list), and where a Mac differs, each is a step for
+a person. They matter most on a Mac without a screen, which nobody can reach if sharing is off or it sleeps.
 [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) lists them, with their defaults.
 
 - **kitroll doesn't set them,** also not with `sudo`. They are few and set once, and a wrong one can lock you out of a

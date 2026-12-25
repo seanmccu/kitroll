@@ -3,7 +3,7 @@
 **Save how your Mac is set up, and set up another one from it.**
 
 > **kitroll is being rebuilt, and nothing has been released.** This page says what it will be. So far it saves
-> apps, config files and the most common macOS settings. The plan and its order are in
+> apps and their settings, config files and the most common macOS settings. The plan and its order are in
 > [0.1.0: set up a clean Mac in 20 minutes](https://github.com/seanmccu/kitroll/issues/9).
 
 A new Mac takes hours to set up: the apps, the settings in every pane, each app's own settings, the config files.
@@ -13,7 +13,7 @@ clean Mac in 20 minutes, not counting large downloads.
 - **Apps and command-line tools,** installed again by Homebrew.
 - **macOS settings,** such as the Dock and its apps, Finder, keyboard shortcuts and the trackpad, without picking them
   one by one. Terminal's profiles too.
-- **App settings,** for any app that keeps them where macOS expects them, and Safari's.
+- **App settings,** for any app that keeps them where macOS expects them or that can export them itself, and Safari's.
 - **Config files** you name, such as `.zprofile` and `.gitconfig`.
 - **A checklist** for what only you can do, such as privacy permissions and signing in.
 
@@ -27,32 +27,46 @@ you choose it.
 ## Start
 
 It needs [Homebrew](https://brew.sh), git, signed in to where your repos are, and
-[gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save. Make an empty private repo,
-and give kitroll its URL:
+[gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save. And it needs a private repo
+of your own, which can be empty.
+
+**Add this Mac to the settings repo as a new one,** such as your first Mac:
 
 ```
-kitroll init https://github.com/you/my-macs.git
+kitroll add-mac https://github.com/you/my-macs.git
 ```
 
-It asks what this Mac is called, and makes a folder for it in the repo. List the config files you want to keep in
-`~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`. Then:
+It asks what this Mac is called, and opens a list of what is on it in your editor. Delete the lines of what it shouldn't
+save. After a yes, the rest goes to a folder for this Mac in the repo. List the config files you want to keep in
+`~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`.
+
+**Restore a Mac from the repo,** after it was wiped, or on a new one in its place:
+
+```
+kitroll restore-mac https://github.com/you/my-macs.git --name desktop
+```
+
+It takes over that Mac's name and folder, lists what that has, and brings it to this Mac after a yes. For a new Mac that
+is only much like another one, add it and take over what you choose.
+[docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
+
+From then on:
 
 | Command | What it does |
 |---|---|
 | `kitroll status` | shows what differs, what waits for an apply and what isn't saved |
 | `kitroll save` | saves what changed on this Mac to the repo |
 | `kitroll apply` | changes this Mac to what the repo has |
-| `kitroll join` | adds another Mac to the repo, or sets up one again that is in it |
 | `kitroll compare` | shows what differs from another Mac in the repo, and takes over what you choose |
 
 `save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
 
-**A second Mac** starts with `kitroll join` and the same URL, as a copy of the first one or as it is now.
-[docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
-
 **Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
 apps that are there as they are.
+
+**Close your apps before a save or an apply.** Some store a change only as they quit. And kitroll never quits an app: it
+names the ones that run, and their settings wait until you have closed them.
 
 ## What it doesn't save
 
@@ -64,7 +78,13 @@ By design, and `kitroll status` can't point these out to you:
 - **Config files you didn't list.** `kitroll status` names the usual ones it sees, not every file there is.
 - **macOS settings that aren't on kitroll's list.**
   [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is. Those
-  of Safari and other apps come later.
+  of Safari and Apple's other apps come later.
+- **What an app keeps in a place of its own,** such as a database, unless you add the commands with which the app
+  exports and imports it. kitroll shows them before it runs them on a Mac. Without them, it saves what is where macOS
+  expects it, but for what looks private or like the app's own state. `kitroll status` names the apps that it found
+  nothing of, with where to look.
+  [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) says how to tell, and what you
+  can do.
 - **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
 
 What needs an administrator is saved and never set: power, Remote Login, Screen Sharing and the firewall. Where a Mac
@@ -77,6 +97,7 @@ differs, `kitroll apply` says what to do.
 | [cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) | the command-line interface |
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
+| [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and why to close your apps first |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) | how to use kitroll with several Macs, with an example |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |

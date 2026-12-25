@@ -25,19 +25,22 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Home:
 
 @pytest.fixture(scope="session")
 def refusing(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A folder with a defaults and a killall that only fail."""
+    """A folder with a defaults, a killall, an osascript and an editor that only fail."""
     folder = tmp_path_factory.mktemp("refusing")
-    for name in ("defaults", "killall"):
-        (folder / name).write_text(f"#!/bin/sh\necho 'no test may run {name}' >&2\nexit 1\n", encoding="utf-8")
+    for name in ("defaults", "killall", "osascript", "editor"):
+        # 127, as from a shell: another exit code of an editor doesn't count
+        (folder / name).write_text(f"#!/bin/sh\necho 'no test may run {name}' >&2\nexit 127\n", encoding="utf-8")
         (folder / name).chmod(0o755)
     return folder
 
 
 @pytest.fixture(autouse=True)
 def no_real_settings(refusing: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """For every test, and every program that one starts: the real two work on the account of whoever runs the tests,
-    whatever HOME says. A test that needs them has the stand-in in defaults.py."""
+    """For every test, and every program that one starts: the real three work on the account of whoever runs the tests,
+    whatever HOME says. A test that needs them has the stand-ins in defaults.py and desktop.py. And no test opens the
+    editor of whoever runs it."""
     monkeypatch.setenv("PATH", f"{refusing}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("GIT_EDITOR", "editor")
 
 
 @pytest.fixture(autouse=True)

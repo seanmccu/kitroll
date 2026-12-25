@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from kitroll.errors import SettingsError
-from kitroll.machine_file import APP_KEYS, LISTS, NEW_TEXT, App, MachineFile, read
+from kitroll.machine_file import APP_KEYS, LISTS, NEW_TEXT, App, MachineFile, new_text, read
 
 
 @pytest.fixture
@@ -53,9 +53,22 @@ download = ""
     )
 
 
+def test_the_settings_of_an_app_that_has_commands_are_left_out_as_if_under_skip() -> None:
+    apps = {"com.example.viewer": App(download="x"), "com.example.editor": App(save="x", apply="x")}
+    assert MachineFile(skip=("cask viewer",), apps=apps).left_out == ("cask viewer", "setting com.example.editor")
+
+
 def test_a_new_file_is_empty(path: Path) -> None:
     path.write_text(NEW_TEXT, encoding="utf-8")
     assert read(path) == MachineFile()
+
+
+def test_a_new_file_can_have_names_under_skip(path: Path) -> None:
+    names = ["cask viewer", 'setting com.example.viewer "a\\b"']
+    path.write_text(new_text(names), encoding="utf-8")
+    assert read(path) == MachineFile(skip=tuple(names))
+    assert new_text(["cask viewer"]) == NEW_TEXT.replace("skip = []", 'skip = [\n    "cask viewer",\n]')
+    assert new_text([]) == NEW_TEXT
 
 
 def test_a_new_file_has_every_key_and_its_example_works(path: Path) -> None:
@@ -109,6 +122,18 @@ def test_save_and_apply_need_each_other(path: Path, one: str, other: str) -> Non
     problem = [f"app.viewer has {one} without {other}: add {other}, or take {one} out"]
     assert problems(path, f'[app.viewer]\n{one} = "5ecret"\n') == problem
     assert problems(path, f'[app.viewer]\n{one} = "5ecret"\n{other} = ""\n') == problem
+
+
+@pytest.mark.parametrize("identifier", ["../../viewer", "-viewer", "a b", "", "com.apple.dock", "a\\u001bb"])
+def test_only_an_app_that_isnt_apples_can_have_commands_and_its_identifier_has_to_be_one(
+    path: Path, identifier: str
+) -> None:
+    """It becomes the name of a folder."""
+    (problem,) = problems(path, f'[app."{identifier}"]\nsave = "5ecret"\napply = "5ecret"\n')
+    assert problem.endswith("can't have save and apply: they are only for the identifier of an app that isn't Apple's")
+    assert "5ecret" not in problem and "\x1b" not in problem
+    path.write_text(f'[app."{identifier}"]\ndownload = "https://example.com"\n', encoding="utf-8")
+    assert len(read(path).apps) == 1
 
 
 def test_a_file_that_isnt_there_is_an_error(path: Path) -> None:

@@ -1,7 +1,7 @@
 """Reading and writing macOS's settings, with a fake defaults that has them in a throwaway home folder."""
 
 import plistlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -11,7 +11,7 @@ from defaults import Defaults
 from kitroll import preferences
 from kitroll.errors import KitrollError
 from kitroll.preferences import Protected, read, write
-from kitroll.runner import SubprocessRunner
+from kitroll.runner import Completed, SubprocessRunner
 
 EDITOR = "com.example.editor"
 VALUES = {
@@ -80,6 +80,23 @@ def test_a_write_that_fails_without_an_error_is_one(defaults: Defaults) -> None:
     defaults.set("com.example.broken", {"size": 14, "theme": "light"})
     with pytest.raises(KitrollError, match=r"what kitroll set in com\.example\.broken, .*: theme, wrap$"):
         write(defaults, "com.example.broken", {"size": 14, "theme": "dark", "wrap": True})
+
+
+@pytest.mark.parametrize("year", ["0000", "31690739"])
+def test_a_date_that_python_cant_hold_doesnt_keep_the_others_from_being_read(year: str) -> None:
+    """plutil keeps such a date, and Python's own reader then refuses all of the property list."""
+    xml = f"<date>{year}-12-30T00:00:00Z</date><date>2026-12-23T01:02:03Z</date>".encode()
+    given: list[bytes] = []
+
+    class Plutil(Defaults):
+        def run(self, args: Sequence[str], *, input: bytes = b"", **_: object) -> Completed:
+            if args[0] == "defaults":
+                return Completed(0, xml, "")
+            given.append(input)
+            return Completed(0, plistlib.dumps({"size": 12}, fmt=plistlib.FMT_BINARY), "")
+
+    assert read(Plutil(preferences.HOME), EDITOR) == {"size": 12}
+    assert given == [b"<date>2001-01-01T00:00:00Z</date><date>2026-12-23T01:02:03Z</date>"]
 
 
 def test_no_value_is_in_the_log_or_an_error(

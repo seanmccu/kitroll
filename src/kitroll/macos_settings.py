@@ -1,6 +1,6 @@
 """macOS's own settings, such as those of the Dock, Finder and the keyboard: the ones on kitroll's list
 (macos-settings.toml) that somebody chose on this Mac, as far as macOS shows it. In a Mac's folder they are in
-settings.toml.
+settings.toml, which the settings of other apps are in too (saved_settings.py).
 
 A setting that holds several things by name, such as Terminal's profiles, has an item for each of them. They are in a
 property list under data/, one for each such setting.
@@ -11,20 +11,19 @@ settings that macOS keeps for one Mac only."""
 import fnmatch
 import re
 import tomllib
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from kitroll import files, nested, preferences, toml_file
+from kitroll import nested, preferences, saved_settings, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import NOT_KNOWN, Item, Result, on_screen
+from kitroll.parts import NOT_KNOWN, Commands, Item, Result, on_screen
 from kitroll.runner import Runner
+from kitroll.saved_settings import DATA, FILE, ONE_MAC, is_apples, with_home, without_home
 
-FILE, DATA = "settings.toml", "data"
 KIND = "setting"
-ONE_MAC = "currentHost "
 PLAIN: dict[str, type] = {"bool": bool, "int": int, "float": float, "string": str, "path": str, "list": list}
 TYPES = PLAIN | {
     "apps": list,
@@ -91,6 +90,9 @@ class MacosSettings:
         self._known = known()
         self._unsure: dict[str, str] = {}  # what the last read couldn't tell, by the name of an item or a group
 
+    def commands(self) -> Mapping[str, Commands]:
+        return {}
+
     def read(self) -> list[Item]:
         self._unsure = {}
         return [
@@ -115,7 +117,7 @@ class MacosSettings:
                 self._unsure[f"{KIND} {domain} {name}"] = str(e)
                 continue
             if value is not None:
-                changed[name] = _without_home(setting.kind, value)
+                changed[name] = _swapped(setting.kind, value, without_home)
         if changed.get(AUTO):
             changed.pop(DARK, None)  # macOS turns it on and off itself then, twice a day
         elif DARK in changed:
@@ -140,6 +142,9 @@ class MacosSettings:
         settings = self._known.get(domain, {})
         kinds = (setting for shape, setting in settings.items() if "*" in shape and fnmatch.fnmatchcase(name, shape))
         return settings.get(name) or next(kinds, None)
+
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         domains: dict[str, list[Item]] = {}
@@ -170,18 +175,15 @@ class MacosSettings:
             self._runner.run(["killall", process], check=False)
 
     def load(self, folder: Path) -> list[Item]:
-        path = folder / FILE
         items = []
-        for domain, values in (toml_file.read(path) or {}).items():
-            if not isinstance(values, dict):
-                raise KitrollError(f"{path}: {toml_file.quote_key(domain)} must be a table")
+        for domain, values in saved_settings.load_tables(folder, apples=True).items():
             for name, value in values.items():
                 setting = self._setting(domain, name)
                 typed = _typed(value, setting.type) if setting else value
                 if typed is None or isinstance(typed, dict):
                     raise KitrollError(
-                        f"{path}: {toml_file.quote_key(name)} in [{toml_file.quote_key(domain)}] has a value of "
-                        "another type than the setting"
+                        f"{folder / FILE}: {toml_file.quote_key(name)} in [{toml_file.quote_key(domain)}] has a value "
+                        "of another type than the setting"
                     )
                 items += _items(domain, name, typed, step="" if setting else NOT_KNOWN)
         for path in _data_files(folder):
@@ -201,12 +203,9 @@ class MacosSettings:
                 data.setdefault(path, {})[item.value.key] = item.value.value
             else:
                 tables.setdefault(domain, {})[name] = item.value
-        for path in set(_data_files(folder)) - data.keys():
-            path.unlink()
-        for path, entries in data.items():
-            files.replace(path, preferences.to_xml(self._runner, entries), 0o644)
+        saved_settings.store_data(self._runner, _data_files(folder), data)
         notes = {domain: {name: s.about for name, s in settings.items()} for domain, settings in self._known.items()}
-        files.replace_or_remove(folder / FILE, toml_file.dump(tables, notes))
+        saved_settings.store_tables(folder, tables, notes, apples=True)
 
     def gaps(self) -> Mapping[str, str]:
         return self._unsure
@@ -236,7 +235,7 @@ def _shown(key: str) -> str:
 
 
 def _data_files(folder: Path) -> list[Path]:
-    return sorted((folder / DATA).glob("*/*.plist"))
+    return sorted(path for path in (folder / DATA).glob("*/*.plist") if is_apples(path.parent.name))
 
 
 def _split(item: Item) -> tuple[str, str]:
@@ -266,7 +265,7 @@ def _with_items(
     problems = {}
     for item in items:
         kind = settings[_split(item)[1]].kind
-        value = _with_home(kind, item.value.value if isinstance(item.value, Entry) else item.value)
+        value = _swapped(kind, item.value.value if isinstance(item.value, Entry) else item.value, with_home)
         if kind in DOCK:
             value, missing = nested.with_dock_tiles(here, _split(item)[1], value)
             if missing:
@@ -327,28 +326,10 @@ def _typed(value: object, wanted: type) -> object | None:
     return None if wanted is int and not number.is_integer() else wanted(number)
 
 
-def _without_home(kind: str, value: object) -> Any:
-    """A path in the home folder with ~ in its place, since the account can have another name on another Mac."""
-    return _swapped(kind, value, _homes())
-
-
-def _with_home(kind: str, value: object) -> Any:
-    return _swapped(kind, value, [(short, home) for home, short in _homes()])
-
-
-def _homes() -> list[tuple[str, str]]:
-    """The home folder as a path and as a URL, which Finder uses, each with what is saved for it."""
-    return [(str(preferences.HOME), "~"), (preferences.HOME.as_uri(), "file://~")]
-
-
-def _swapped(kind: str, value: object, starts: Sequence[tuple[str, str]]) -> object:
-    """Only for what is a path. In any other text, a ~ can be part of a name, or what a key types."""
+def _swapped(kind: str, value: object, swap: Callable[[object], object]) -> Any:
+    """A value with swap done to what is a path. In any other text, a ~ can be part of a name, or what a key types."""
+    if kind in ("path", *DOCK):
+        return swap(value)
     if isinstance(value, dict):
-        return {key: _swapped("path" if key == nested.COMMAND else kind, v, starts) for key, v in value.items()}
-    if isinstance(value, list):
-        return [_swapped(kind, part, starts) for part in value]
-    if isinstance(value, str) and kind in ("path", *DOCK):
-        for old, new in starts:
-            if value == old or value.startswith(f"{old}/"):
-                return new + value.removeprefix(old)
+        return {key: _swapped("path" if key == nested.COMMAND else kind, v, swap) for key, v in value.items()}
     return value

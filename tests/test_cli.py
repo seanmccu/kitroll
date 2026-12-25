@@ -1,8 +1,10 @@
 """The command line: the options every command takes, what is printed on which stream, the exit codes and the log."""
 
+import errno
 import io
 import json
 import logging
+import os
 import re
 import runpy
 import sys
@@ -83,6 +85,9 @@ def test_version_prints_the_name_and_version(argv: list[str], capsys: Capture) -
     [
         (["--help"], "usage: kitroll [", "how a Mac is set up"),
         (["config", "--help"], "usage: kitroll config", "Changes nothing."),
+        (["add-mac", "--help"], "usage: kitroll add-mac", "Add this Mac to the settings repo as a new one"),
+        (["restore-mac", "--help"], "usage: kitroll restore-mac", "Make this Mac one that the settings repo has"),
+        (["restore-mac", "--help"], "usage: kitroll restore-mac", "Nothing in the repo changes"),
     ],
 )
 def test_help_says_what_it_is_for(argv: list[str], start: str, says: str, capsys: Capture) -> None:
@@ -90,7 +95,7 @@ def test_help_says_what_it_is_for(argv: list[str], start: str, says: str, capsys
         main(argv)
     assert stop.value.code == 0
     out = capsys.readouterr().out
-    assert out.startswith(start) and says in out
+    assert out.startswith(start) and says in " ".join(out.split())  # however wide the terminal is
     assert all(option in out for option in ("--config FILE", "--quiet", "--verbose", "--version", "--help"))
 
 
@@ -108,8 +113,17 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
         ["--conf", "x", "config"],
         ["capture"],
         ["--no"],
-        ["join", "https://example.com/m.git", "--copy", "desktop", "--as-is"],
         ["compare", "--take", "cask viewer"],  # from which Mac?
+        # Only save and apply can approve commands
+        ["add-mac", "https://example.com/m.git", "--approve-commands"],
+        ["restore-mac", "https://example.com/m.git", "--approve-commands"],
+        ["compare", "desktop", "--approve-commands"],
+        ["status", "--approve-commands"],
+        # It doesn't say what somebody agrees to: the option is --no-confirm
+        ["add-mac", "https://example.com/m.git", "--yes"],
+        ["restore-mac", "https://example.com/m.git", "--yes"],
+        ["save", "--yes"],
+        ["apply", "--yes"],
     ],
 )
 def test_what_kitroll_doesnt_know_is_wrong_usage(argv: list[str], capsys: Capture) -> None:
@@ -420,7 +434,7 @@ def asking(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 
     def ask(asker: Asker) -> None:
         answers.append(asker.text("What is this Mac called?", "desktop", "--name"))
-        answers.append(asker.yes("Save this?", "--yes"))
+        answers.append(asker.yes("Save this?", "--no-confirm"))
 
     monkeypatch.setattr(cli, "run", lambda args, home, settings, report, progress, asker: ask(asker))
     return answers
@@ -464,7 +478,30 @@ def test_a_question_without_an_answer_fails(
     assert answers == [] and capsys.readouterr().out == ""
     assert screen.getvalue() == (
         ("What is this Mac called? [desktop] \n" if why == "Ctrl+D" else "")
-        + 'kitroll: error: nothing was changed: "What is this Mac called?" needs an answer. '
-        "Give it at a terminal and without --quiet, or with --name\n"
+        + 'kitroll: error: stopped: "What is this Mac called?" needs an answer. '
+        "Give it at a terminal and without --quiet, or use --name\n"
         f"kitroll: the log is {logs(home)[0]}\n"
     )
+
+
+def test_output_that_nobody_reads_any_more_is_no_error(
+    home: Home, monkeypatch: pytest.MonkeyPatch, capfd: Capture
+) -> None:
+    """As in kitroll apply | head -1. A disk that is full is one: somebody wants to read that file."""
+    reading, writing = os.pipe()
+    os.close(reading)
+    doing(monkeypatch, everything)
+    with os.fdopen(writing, "w") as nobody:
+        monkeypatch.setattr(sys, "stdout", nobody)
+        assert main(["config", "--quiet"]) == 1
+        nobody.flush()  # as Python does at the end
+    assert capfd.readouterr().err.startswith("kitroll: the log is ") and "FAIL mas CotEditor" in log_text(home)
+    doing(monkeypatch, everything)
+    monkeypatch.setattr(sys, "stdout", FullDisk())
+    assert main(["config"]) == 1
+    assert "No space left on device" in capfd.readouterr().err
+
+
+class FullDisk(io.StringIO):
+    def write(self, _: str) -> int:
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))

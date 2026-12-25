@@ -90,7 +90,7 @@ PROCESSES = {process for round_ in ROUNDS for process in round_.restarts}
 def run(world: World, results: Results) -> None:
     world.values |= {SHOTS, SOUND}
     before = {domain: read(domain) for round_ in ROUNDS for domain in round_.wanted}
-    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
     saved = tomllib.loads(world.saved("settings.toml") or "")
     by_itself = {(domain, name) for domain, settings in saved.items() for name in settings}
     results.check("a save has what was chosen while the Mac was set up", by_itself >= SETUP, str(sorted(by_itself)))
@@ -104,7 +104,7 @@ def run(world: World, results: Results) -> None:
         for round_ in ROUNDS:
             for domain, settings in round_.wanted.items():
                 change(domain, settings)
-        world.kitroll("save", "--yes")
+        world.kitroll("save", "--no-confirm")
         saved = tomllib.loads(world.saved("settings.toml") or "")
         wanted = {domain: dict(settings) for round_ in ROUNDS for domain, settings in round_.wanted.items()}
         wanted["com.apple.screencapture"]["location"] = f"~/{SHOTS}"  # for an account with another name
@@ -132,7 +132,7 @@ def check(world: World, results: Results, round_: Round, which: str) -> None:
     others = {domain: untouched(domain, settings) for domain, settings in round_.wanted.items()}
     running = {process: ids(process) for process in PROCESSES}
     results.check(f"{which}every process was running", all(running.values()), str(running))
-    world.kitroll("apply", "--yes")
+    world.kitroll("apply", "--no-confirm")
     now = {domain: {name: read(domain).get(name) for name in settings} for domain, settings in round_.wanted.items()}
     results.check(f"{which}an apply sets all of them, with their types", same(now, round_.wanted), str(now))
     lost = [name for domain, kept in others.items() for name in kept if name not in read(domain)]
@@ -143,8 +143,8 @@ def check(world: World, results: Results, round_: Round, which: str) -> None:
     alone = {process for process in PROCESSES - round_.restarts if ids(process) != running[process]}
     results.check(f"{which}no other process was restarted", not alone, ", ".join(sorted(alone)))
     commits, running = world.commits(), {process: ids(process) for process in PROCESSES}
-    world.kitroll("save", "--yes")
-    world.kitroll("apply", "--yes")
+    world.kitroll("save", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     nothing = nothing and running == {process: ids(process) for process in PROCESSES}

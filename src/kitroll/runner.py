@@ -7,8 +7,8 @@ import shlex
 import signal
 import subprocess
 import time
-from collections.abc import Mapping, Sequence
-from contextlib import suppress
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -43,6 +43,10 @@ class CommandFailed(KitrollError):
         super().__init__(f"{shown} failed ({why})", unlogged=f":\n{tail}" if tail else "")
 
 
+class TimedOut(CommandFailed):
+    """A program took too long, and was stopped."""
+
+
 class NotInstalled(KitrollError):
     """There is no such program on this Mac."""
 
@@ -62,9 +66,17 @@ class Runner(Protocol):
         other than 0 raises CommandFailed.
 
         A program that takes longer than timeout seconds is stopped, with every program it started, and raises
-        CommandFailed. One with a timeout also has no terminal, so it can't wait there for a password.
+        TimedOut, also without check. One with a timeout also has no terminal, so it can't wait there for a password.
 
         An argument that is private has to be Hidden. input, env and the output are never logged."""
+        ...
+
+
+class TerminalRunner(Runner, Protocol):
+    """One that a command has, and that no part gets: a part never has something for the user to do."""
+
+    def hand_over(self, args: Sequence[str]) -> int:
+        """Run a program that has the terminal until it ends, such as an editor. Returns its exit code."""
         ...
 
 
@@ -90,7 +102,7 @@ class SubprocessRunner:
         except subprocess.TimeoutExpired:
             _ran(shown, "timed out", started)
             # from None: the text of TimeoutExpired has the arguments as they are
-            raise CommandFailed(shown, f"no answer after {timeout:g} s") from None
+            raise TimedOut(shown, f"no answer after {timeout:g} s") from None
         except OSError as e:
             if isinstance(e, FileNotFoundError) and e.filename == args[0]:  # else it is cwd that isn't there
                 _ran(shown, "not found", started)
@@ -104,6 +116,26 @@ class SubprocessRunner:
                 shown, f"exit {done.returncode}", stderr.strip() or done.stdout.decode("utf-8", "replace")
             )
         return Completed(done.returncode, done.stdout, stderr)
+
+    def hand_over(self, args: Sequence[str]) -> int:
+        shown, started = _shown(args), time.monotonic()
+        # What it prints goes where errors do, which is the terminal: kitroll's own output can go to a file.
+        # Ctrl+C is for the program. And if the connection drops, it ends by that, and kitroll can clean up after it
+        with subprocess.Popen(args, stdout=2) as process, _ignored(signal.SIGINT, signal.SIGHUP):
+            code = process.wait()
+        _ran(shown, f"exit {code}", started)
+        return code
+
+
+@contextmanager
+def _ignored(*signals: signal.Signals) -> Iterator[None]:
+    """For kitroll only. A program that starts in here would ignore them too, so it has to run already."""
+    before = {each: signal.signal(each, signal.SIG_IGN) for each in signals}
+    try:
+        yield
+    finally:
+        for each, handler in before.items():
+            signal.signal(each, handler)
 
 
 def _run(

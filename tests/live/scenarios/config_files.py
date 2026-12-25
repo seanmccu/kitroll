@@ -20,21 +20,21 @@ def run(world: World, results: Results) -> None:
     script = world.home / SCRIPT
     script.chmod(0o755)
 
-    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
     world.keep(*SAVED)
-    world.kitroll("save", "--yes")
+    world.kitroll("save", "--no-confirm")
     saved = {name: world.saved(f"files/{name}") for name in SAVED}
     results.check("a save puts the listed files in the settings repo", saved == SAVED)
 
     commits = world.commits()
     world.write(PROFILE, f"export TOKEN={TOKEN}\n")
-    world.kitroll("save", "--yes", fails=True)
+    world.kitroll("save", "--no-confirm", fails=True)
     results.check("a secret in a listed file stops a save", world.commits() == commits)
 
     world.write(PROFILE, CHANGED)
     (world.home / SETTINGS).unlink()
     script.chmod(0o644)
-    world.kitroll("apply", "--yes")
+    world.kitroll("apply", "--no-confirm")
     texts = {name: path.read_text() for name in SAVED if (path := world.home / name).exists()}
     results.check("an apply brings back a changed and a deleted file", texts == SAVED)
     results.check("an apply makes a script one that can be run again", script.stat().st_mode & 0o777 == 0o755)
@@ -42,8 +42,8 @@ def run(world: World, results: Results) -> None:
     kept = [path.read_text() for path in backups if path.name == PROFILE]
     results.check("an apply keeps what it replaced", kept == [CHANGED])
 
-    world.kitroll("save", "--yes")
-    world.kitroll("apply", "--yes")
+    world.kitroll("save", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     nothing = nothing and sorted((world.home / ".kitroll/backup").glob("*/files/*")) == backups

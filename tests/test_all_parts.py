@@ -3,19 +3,50 @@
 from pathlib import Path
 
 from brew import Brew
+from bundles import install
 from defaults import Defaults
 from macs import Programs
 
+from kitroll import approved
 from kitroll.all_parts import Mac, parts_of
-from kitroll.machine_file import MachineFile
+from kitroll.machine_file import App, MachineFile
 
 
-def test_each_part_gets_what_it_works_with(tmp_path: Path) -> None:
+def test_each_part_gets_what_it_works_with(tmp_path: Path, applications: Path) -> None:
     (tmp_path / ".zprofile").write_text("x")
     brew = Brew(tmp_path)
     brew.here = ['cask "viewer"']
+    brew.knows(viewer=("Viewer", "com.example.viewer"))
+    install(applications, "Viewer", "com.example.viewer")
     Defaults(tmp_path).set("com.apple.dock", {"autohide": True})
-    parts = parts_of(Mac(tmp_path, Programs(), MachineFile(files=(".zprofile",))))
-    first = [part.read()[0].name for part in parts]
-    assert first == ["file .zprofile", "cask viewer", "setting com.apple.dock autohide", "system power_ac_sleep"]
+    Defaults(tmp_path).set("com.example.viewer", {"theme": "dark"})
+    install(applications, "Editor", "com.example.editor")
+    editor = App(save='echo x > "$KITROLL_FILE"', apply="true")
+    choices = MachineFile(files=(".zprofile",), apps={"com.example.editor": editor})
+    parts = parts_of(Mac(tmp_path, Programs(), choices, tmp_path / "approved.json"))
+    for part in parts:
+        approved.add(tmp_path / "approved.json", part.commands())
+    assert [part.read()[0].name for part in parts] == [
+        "file .zprofile",
+        "cask viewer",
+        "setting com.apple.dock autohide",
+        "setting com.example.viewer theme",
+        "export com.example.editor",
+        "system power_ac_sleep",
+    ]
     assert len({part.noun for part in parts}) == len(parts)
+
+
+def test_homebrews_casks_are_read_only_once(tmp_path: Path, applications: Path) -> None:
+    """The file is large, and two parts need it: one for the cask of an app, and one for where it has its settings."""
+    brew = Brew(tmp_path)
+    brew.knows(viewer=("Viewer", "com.example.viewer", "~/.viewer"))
+    install(applications, "Viewer", "com.example.viewer")
+    (tmp_path / ".viewer").mkdir()
+    parts = parts_of(Mac(tmp_path, Programs(), MachineFile(), tmp_path / "approved.json"))
+    [cask] = parts[1].read()
+    assert cask.name == "cask viewer"
+    (file,) = tmp_path.rglob("*.payload")
+    file.write_text("damaged")
+    parts[3].read()
+    assert "~/.viewer" in parts[3].gaps()["setting com.example.viewer"]

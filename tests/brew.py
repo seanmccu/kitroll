@@ -33,11 +33,18 @@ class Brew:
         """Every line that it was asked to install."""
         return self._installs.read_text(encoding="utf-8").splitlines() if self._installs.exists() else []
 
-    def knows(self, **casks: tuple[str, str]) -> None:
-        """Write Homebrew's file of all casks, with these: a token, and the name and identifier of its app."""
+    def knows(self, **casks: tuple[str, ...]) -> None:
+        """Write Homebrew's file of all casks, with these: a token, the name and identifier of its app, and the paths
+        that its zap step removes."""
         data = {
-            token: {"raw_artifacts": [[":app", [f"{name}.app"]], [":uninstall", {":quit": identifier}]]}
-            for token, (name, identifier) in casks.items()
+            token: {
+                "raw_artifacts": [
+                    [":app", [f"{name}.app"]],
+                    [":uninstall", {":quit": identifier}],
+                    [":zap", {":trash": places}],
+                ]
+            }
+            for token, (name, identifier, *places) in casks.items()
         }
         path = self._cache / "api/internal/packages.made_up.jws.json.payload"
         path.parent.mkdir(parents=True, exist_ok=True)

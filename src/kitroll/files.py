@@ -1,7 +1,10 @@
-"""Writing a file so that a crash leaves the old version or the new one, never half of one."""
+"""Writing a file so that a crash leaves the old version or the new one, never half of one, and a place for a file that
+is soon gone."""
 
 import os
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -29,3 +32,11 @@ def replace_or_remove(path: Path, text: str) -> None:
         replace(path, text.encode(), 0o644)
     else:
         path.unlink(missing_ok=True)
+
+
+@contextmanager
+def throwaway(name: str) -> Iterator[Path]:
+    """A path for a file with this name, in a folder that only the user can read, and that is gone afterwards with all
+    that is in it."""
+    with tempfile.TemporaryDirectory(prefix="kitroll-", ignore_cleanup_errors=True) as folder:
+        yield Path(folder) / name

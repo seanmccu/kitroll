@@ -21,6 +21,18 @@ DATA = "api/internal/packages.*.jws.json.payload"
 # Any search for a cask makes Homebrew write the file if it is missing, out of date or damaged. brew update doesn't: it
 # stops early when there is nothing new
 FETCH = "brew search --cask brew"
+# Where an app can keep settings that a person chose, of all that its cask removes. Not in a container: macOS names a
+# sandboxed app's after the app, so no cask has to say where it is, and the others are of helpers or shared by apps
+PLACE = re.compile(
+    r"~/(\.(?!local/)"  # .local has programs and data
+    # Not what macOS keeps there, nor crash reports, which some apps send with one of two libraries
+    r"|Library/Application Support/"
+    r"(?!com\.(apple|bugsnag|crashlytics)\b|bugsnag-|(CrashReporter|CloudDocs|FileProvider)/)"
+    # The property lists are for the program defaults, and the app's own is read already. A * at the end stands for them
+    r"|Library/Preferences/(?!.*(\.plist|\*$)))"
+)
+# What has no settings in there. The last one is what an app adds to browsers, in the folder of each
+NO_PLACE = re.compile(r"[/.](caches?|logs?|NativeMessagingHosts)(/|\*?$)", re.IGNORECASE)
 
 _log = logging.getLogger(__name__)
 
@@ -38,6 +50,13 @@ class Cask:
     token: str  # what brew install takes
     apps: frozenset[str]  # what its apps are called once they are installed, without .app
     removes: str = field(repr=False)  # its uninstall and zap steps as text, which has the identifiers of its apps
+
+    @property
+    def places(self) -> list[str]:
+        """Where its apps may keep settings, as far as the steps tell. As Homebrew has them: with ~ for the home folder,
+        and perhaps with a * for any text. Most aren't there on every Mac."""
+        steps = [json.loads(text) for text in self.removes.split("\n") if text]
+        return [path for path in _paths(steps) if PLACE.match(path) and not NO_PLACE.search(path)]
 
 
 def apps_in(folder: Path) -> list[App]:
@@ -137,6 +156,21 @@ def _tap_cask(data: Any) -> Cask:
     apps = frozenset(PurePosixPath(artifact["target"]).stem for artifact in artifacts if "app" in artifact)
     removes = [artifact[key] for artifact in artifacts for key in ("uninstall", "zap") if key in artifact]
     return Cask(data["full_token"], apps, json.dumps(removes, ensure_ascii=False))
+
+
+def _paths(steps: Any) -> Iterator[str]:
+    """What the steps put in the Trash or delete. Not what they remove only if it is empty (rmdir): that is the folder
+    of a developer, around those of the apps."""
+    match steps:
+        case str():
+            yield steps
+        case [*several]:
+            for step in several:
+                yield from _paths(step)
+        case dict():
+            for name, paths in steps.items():
+                if name.removeprefix(":") in ("trash", "delete"):  # brew info has them without the :
+                    yield from _paths(paths)
 
 
 def _has(text: str, identifier: str) -> bool:

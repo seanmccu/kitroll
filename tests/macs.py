@@ -1,23 +1,26 @@
 """Macs for the tests of the commands: each has a home folder of its own, and all share one settings repo, a bare git
-repo on the disk. git is the real one. Homebrew, gitleaks, the programs that read or change settings and the check that
-the repo is private are stand-ins."""
+repo on the disk. git and the shell are the real ones. Homebrew, gitleaks, the programs that read or change settings and
+the check that the repo is private are stand-ins."""
 
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import defaults
 import pytest
 from brew import Brew
 from defaults import Defaults
+from desktop import Desktop
 from system import System
 from terminal import Terminal
 
-from kitroll import apps, cli, preferences
+from kitroll import apps, cli, preferences, waiting
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
 
@@ -27,7 +30,9 @@ SECRET = "made-up-5ecret"
 
 
 class Programs(SubprocessRunner):
-    """Runs git, and answers for the other programs."""
+    """Runs git, and the commands that a test puts in kitroll.toml, and answers for the other programs."""
+
+    desktop = Desktop()  # what runs on the Mac that kitroll runs on now
 
     def run(
         self,
@@ -39,7 +44,7 @@ class Programs(SubprocessRunner):
         timeout: float | None = None,
         check: bool = True,
     ) -> Completed:
-        if args[0] == "git":
+        if args[0] in ("git", "/bin/sh"):
             return super().run(args, input=input, env=env, cwd=cwd, timeout=timeout, check=check)
         system = System(Path(os.environ["HOME"]))
         if system.knows(args):
@@ -48,6 +53,8 @@ class Programs(SubprocessRunner):
             return Brew(Path(os.environ["HOME"])).run(args, input=input, env=env, check=check)
         if args[0] in defaults.PROGRAMS:
             return Defaults(Path(os.environ["HOME"])).run(args, input=input, check=check)
+        if args[0] == "osascript":
+            return self.desktop.run(args, input=input, timeout=timeout)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
         assert cwd is not None
         staged = super().run(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=d"], env=env, cwd=cwd)
@@ -84,12 +91,15 @@ class GitHub:
             name.removeprefix(prefix): self.git("show", f"main:{name}") for name in names if name.startswith(prefix)
         }
 
-    def edit(self, name: str, text: str) -> None:
-        """Change a file in the repo by hand, as somebody does on GitHub's page."""
+    def edit(self, name: str, text: str | None) -> None:
+        """Change a file in the repo by hand, as somebody does on GitHub's page. None deletes it."""
         clone = self.tmp_path / "by-hand"
         subprocess.run(["git", "clone", "--quiet", str(self.path), str(clone)], check=True)
         (clone / name).parent.mkdir(parents=True, exist_ok=True)
-        (clone / name).write_text(text, encoding="utf-8")
+        if text is None:
+            (clone / name).unlink()
+        else:
+            (clone / name).write_text(text, encoding="utf-8")
         who = ["-c", "user.name=somebody", "-c", "user.email=somebody@example.com", "-c", "commit.gpgsign=false"]
         for command in (
             ["add", "--all"],
@@ -102,6 +112,11 @@ class GitHub:
     def commits(self) -> list[str]:
         """The subject of each commit, the newest first."""
         return self.git("log", "--format=%s", "main").splitlines()
+
+
+def changing(command: str) -> str:
+    """An editor for Machine.run: this shell command gets the file, and what it prints is what the user saves."""
+    return f'change() {{ {{ {command}; }} < "$1" > "$1.new"; mv "$1.new" "$1"; }}; change'
 
 
 class Machine:
@@ -118,6 +133,7 @@ class Machine:
         self.brew = Brew(self.user)
         self.system = System(self.user)
         self.defaults = Defaults(self.user)
+        self.desktop = Desktop()
         self.applications = self.user / "Applications"  # in place of /Applications
         self.applications.mkdir()
 
@@ -133,22 +149,28 @@ class Machine:
         text = f"files = {json.dumps(names)}\nskip = {json.dumps(list(skip))}\n"
         (self.folder / "kitroll.toml").write_text(text, encoding="utf-8")
 
-    def run(self, *argv: str, typed: str | None = None) -> int:
-        """Run kitroll here. With typed, the user is at a terminal and types that."""
+    def run(self, *argv: str, typed: str | None = None, editor: str = "") -> int:
+        """Run kitroll here. With typed, the user is at a terminal and types that. editor is what they do in
+        their editor: a command for the shell, which gets the path of the file after it."""
         patch = self.github.monkeypatch
         patch.setenv("HOME", str(self.user))
         patch.setattr(apps, "APPLICATIONS", self.applications)
         patch.setattr(preferences, "HOME", self.user)
+        patch.setattr(Programs, "desktop", self.desktop)
         with patch.context() as terminal:
             self.screen = Terminal()
+            if editor:
+                terminal.setenv("GIT_EDITOR", editor)
             if typed is not None:
                 terminal.setattr(sys, "stdin", Terminal(typed))
                 terminal.setattr(sys, "stderr", self.screen)
             return cli.main(argv)
 
     def take_over(self) -> None:
-        """Set this Mac up with the folder that the repo has for its name. Nothing was applied yet."""
-        assert self.run("join", URL, "--name", self.name, "--yes", "--quiet") == 0
+        """Set this Mac up as the one that the repo has by its name, with a no to the apply. So all of it waits."""
+        with redirect_stdout(io.StringIO()):
+            self.run("restore-mac", URL, "--name", self.name, typed="n\nn\n")
+        assert self.home.repo.exists() and waiting.read(self.home.waiting) is None
 
     def log(self) -> str:
         return "".join(path.read_text(encoding="utf-8") for path in self.home.logs.glob("*.log"))
