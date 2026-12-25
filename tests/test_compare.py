@@ -14,6 +14,7 @@ from kitroll.compare import (
     compare,
     compare_folders,
     gaps,
+    never_got,
     only,
     still_waiting,
     store,
@@ -39,7 +40,7 @@ class Setup:
     def save(self) -> str:
         found = self.compare()
         store(found, self.folder)
-        waiting.write(self.list, still_waiting(found))
+        waiting.write(self.list, never_got(found))
         return summary(found)
 
     def apply(self) -> dict[str, str | None]:
@@ -240,8 +241,14 @@ def test_what_a_part_cant_tell_waits(tmp_path: Path) -> None:
     shelf.unsure = {"thing a": "no idea", "thing b": "no idea"}
     assert setup.save() == "1 thing"
     assert saved(setup, shelf).keys() == {"thing a", "thing b"}  # c is gone for sure
-    assert waiting.read(setup.list) == {"thing b": "no idea"}
+    assert still_waiting(setup.compare()) == {"thing b": "no idea"}
+    # Only until the part can tell again: this Mac had it, so a save then takes what it has
+    assert waiting.read(setup.list) == {}
+    shelf.mac["thing b"], shelf.unsure = "newer", {}
+    assert setup.save() == "1 thing" and saved(setup, shelf)["thing b"] == "newer"
     # One that is skipped goes, and one that waits already keeps its reason
+    del shelf.mac["thing b"]
+    shelf.unsure = {"thing b": "no idea"}
     waiting.write(setup.list, {"thing b": "why"})
     setup.save()
     assert waiting.read(setup.list) == {"thing b": "why"}

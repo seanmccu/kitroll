@@ -135,7 +135,33 @@ what it is:
 | a tool in `~/.local/bin`, which is named and not saved | `tool claude` |
 | a macOS setting, by its domain and its name | `setting com.apple.dock tilesize`, and `setting com.apple.dock` for all of a domain. A shortcut, an input source, a modifier key or a profile has its own name after that, such as `setting com.apple.Terminal Window Settings My Profile`. [macos-settings.md](macos-settings.md) has all of them |
 | a setting of an app that isn't Apple's, by the app's identifier and the name that the app gives it | `setting com.example.viewer zoom`, and `setting com.example.viewer` for all of the app's. [app-settings.md](app-settings.md) says what is saved |
+| what an app exports itself, by the app's identifier | `export com.example.viewer`. It needs [two commands](app-settings.md#a-pair-of-commands) in `kitroll.toml` |
 | a setting that needs an administrator, by its name in `checklist.toml` | `system remote_login`, `system power_ac_sleep`. [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) has all of them |
+
+### Commands in `kitroll.toml`
+
+An app that only exports its settings itself has [two commands](app-settings.md#a-pair-of-commands) in this Mac's
+`kitroll.toml`. They run only once you have approved them on this Mac. Only `save` and `apply` can do that: they show
+in full those that are new here or have changed, and ask, before they look at the Mac:
+
+```
+==> New or changed commands in kitroll.toml
+    !! export com.example.viewer: save: viewer --export "$KITROLL_FILE"
+    !! export com.example.viewer: apply: viewer --import "$KITROLL_FILE"
+Run these on this Mac, now and from then on? [y/N]
+```
+
+- **`--approve-commands` answers it.** The commands are shown all the same, also with `--quiet`, and then run. It is
+  only about the commands: `save` and `apply` still ask about their list.
+- **`--yes` doesn't.** It is about the list of changes. With only `--yes` or `--quiet`, or without somebody to ask, as
+  in a script, nothing new or changed runs. A line names the apps that this is about.
+- **An approval counts until one of the app's two commands changes.** Until then they run in every `save` and `apply`,
+  and `status` and `compare` run the one that exports. `~/.kitroll/approved.json` remembers it.
+- **Without an approval, the rest goes on.** Those apps wait, and the next `save` or `apply` asks again. An apply that
+  has something for one of them lists it as failed, with that reason.
+- **No other command shows them, asks or approves.** `status` names the apps whose commands weren't approved.
+
+In a command, a character that can't be seen is written out, such as `\x1b`.
 
 ## The commands
 
@@ -258,7 +284,7 @@ answers it.
 ### save
 
 ```
-kitroll save [--yes]
+kitroll save [--yes] [--approve-commands]
 ```
 
 Makes this Mac's folder in the settings repo match the Mac. It gets what the repo has, lists what changed here, asks,
@@ -280,8 +306,8 @@ Save this to the settings repo? [y/N] y
 |---|---|
 | `new` | adds it to the folder |
 | `changed`, or the old and the new value | records what this Mac has |
-| `gone` | takes it out of the folder, because this Mac doesn't have it any more |
-| `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it |
+| `gone` | takes it out of the folder, because this Mac doesn't have it any more, or `kitroll.toml` no longer has the commands for it |
+| `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it, or because the app has [commands](#commands-in-kitrolltoml) now and it is one of its settings |
 
 - **What waits for an apply stays in the folder.** [design.md](design.md#what-waits) says what waits and why.
 - **What it adds of an app is listed by name,** each setting on a line, so that you see what gets into the repo. What
@@ -295,12 +321,15 @@ Save this to the settings repo? [y/N] y
 - **If the push fails,** the save is committed on this Mac, and the next one pushes it.
 - **If a part of the setup can't be read,** such as a config file without permission, or the apps on a Mac without
   Homebrew, that part is left alone, with a `FAIL` line, and the others are saved.
+- **If an app's own export fails,** what the folder has of it stays, and waits with the reason. If the folder has
+  nothing of it, the save says so right after you approved [the commands](#commands-in-kitrolltoml), and later `status`
+  does.
 - **Other Macs' folders are never changed.**
 
 ### apply
 
 ```
-kitroll apply [--yes]
+kitroll apply [--yes] [--approve-commands]
 ```
 
 Makes this Mac match its folder in the settings repo. It gets what the repo has, lists what it would change here, asks,
@@ -343,6 +372,8 @@ Apply this to this Mac? [y/N] y
       !! Viewer: quits while its settings are set, and is started again
   Apply this to this Mac? [y/N]
   ```
+- **An app with [commands](#commands-in-kitrolltoml) imports what was saved itself.** If that fails, the reason says
+  where the file is, so that you can import it by hand.
 - **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it. For a
   setting, the value to set is at the end of the line:
 
@@ -415,6 +446,8 @@ says how many of its settings differ, and it is also one line under "On this Mac
 - **A config file has to be under `files` in this Mac's `kitroll.toml` first,** because kitroll never writes that file.
   Add what the list says, in the file it names, and run `compare` again. The edit doesn't have to be saved before: it
   goes into the same commit.
+- **What another Mac's app exported needs that app's `save` and `apply` in this Mac's `kitroll.toml` first,** in the
+  same way. The other Mac's `kitroll.toml` has them.
 - **What `skip` names on this Mac isn't listed.**
 - **What it replaces is kept, and what fails or is left to you waits,** as in [`apply`](#apply).
 - **It quits a running app while its settings are set, as `apply` does,** if you take some of that app's. Before the
@@ -434,7 +467,8 @@ kitroll status [--json]
 ```
 
 Shows what a save would change, what waits for an apply, and what kitroll sees on this Mac and doesn't save. It changes
-nothing and doesn't use the network, so it can't know what was pushed since the last save or apply.
+nothing and doesn't use the network, so it can't know what was pushed since the last save or apply. For an app with
+[commands](#commands-in-kitrolltoml) that were approved on this Mac, it runs the one that exports its settings.
 
 ```
 $ kitroll status
@@ -533,6 +567,7 @@ The settings file is this Mac's own. It is never synced.
 | `repo/` | the clone of the [settings repo](settings-repo.md) |
 | `repo.new/` | the clone while `init` or `join` is working on it |
 | `backup/` | what each [apply](#apply) and [compare](#compare) replaced, in a folder for each |
+| `approved.json` | which [commands in `kitroll.toml`](#commands-in-kitrolltoml) may run on this Mac: a hash of them for each app, and not their text |
 | `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |
 | `logs/` | the [logs](#the-log) |
 | `lock` | keeps two runs from overlapping: a second kitroll waits until the first one is done. An empty file that can stay, since a kitroll that ends lets go of it, also after a crash |

@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 from kitroll.errors import KitrollError
-from kitroll.parts import Item, Result
+from kitroll.parts import Commands, Item, Result
 
 
 class Shelf:
@@ -26,11 +26,15 @@ class Shelf:
         self.first: dict[str, str] = {}  # what needs an edit of kitroll.toml first, and which
         self.whole = False  # whether its groups are only taken as a whole
         self.told: list[str] = []  # the items that it was asked about before the last apply
+        self.runs: Mapping[str, Commands] = {}  # what it runs from kitroll.toml, by the name of the item it is for
 
     def _item(self, name: str, value: str) -> Item:
         words = name.split()
         group = " ".join(words[:2]) if len(words) > 2 else ""
         return Item(name, value, value, group, self.steps.get(name, ""), self.whole)
+
+    def commands(self) -> Mapping[str, Commands]:
+        return self.runs
 
     def read(self) -> list[Item]:
         if self.unreadable:

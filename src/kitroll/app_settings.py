@@ -5,7 +5,6 @@ kitroll knows no app by name: what isn't a setting that somebody chose is left o
 An app that runs would write its own settings over those that an apply sets, so it is quit for that moment."""
 
 import logging
-import re
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -15,14 +14,11 @@ from kitroll.app_rules import SHORTCUTS, left_out
 from kitroll.casks import apps_in
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
-from kitroll.parts import Item, Result, on_screen
+from kitroll.parts import Commands, Item, Result, on_screen
 from kitroll.runner import Runner
-from kitroll.saved_settings import is_apples, load_apps, store_apps, with_home, without_home
+from kitroll.saved_settings import IDENTIFIER, is_apples, load_apps, store_apps, with_home, without_home
 
 KIND = "setting"
-# An app can say that it has any identifier, and this one becomes the name of a file, and a domain for the program
-# defaults. That takes one with a / for a path, and -g and .GlobalPreferences for the settings that all apps share
-IDENTIFIER = re.compile(r"[A-Za-z0-9][\w.-]*", re.ASCII)
 LINE = 60  # how long a value can be to be shown
 
 _log = logging.getLogger(__name__)
@@ -37,10 +33,13 @@ class AppSettings:
         self._refused: dict[str, str] = {}  # and those that it didn't try to
         self._named: set[str] = set()  # the apps that the user was told of, which an apply may quit
 
+    def commands(self) -> Mapping[str, Commands]:
+        return {}
+
     def read(self) -> list[Item]:
         self._unsure, self._refused = {}, {}
         items = []
-        for identifier in _installed():
+        for identifier in installed():
             if not IDENTIFIER.fullmatch(identifier):
                 self._refused[_group(identifier)] = (
                     "its settings can't be saved, since the app's identifier has a character that none should have"
@@ -90,11 +89,11 @@ class AppSettings:
         by_app: dict[str, list[Item]] = {}
         for item in items:
             by_app.setdefault(_split(item)[0], []).append(item)
-        installed = _installed()
+        here = installed()
         for identifier, wanted in by_app.items():
             problem = None
             try:
-                if identifier not in installed:
+                if identifier not in here:
                     raise KitrollError("the app isn't on this Mac")
                 self._set(identifier, dict(_setting(item) for item in wanted))
             except KitrollError as e:
@@ -132,7 +131,7 @@ class AppSettings:
         return None
 
 
-def _installed() -> list[str]:
+def installed() -> list[str]:
     """The identifier of every app that isn't Apple's, each once."""
     found = (app.identifier for app in apps_in(apps.APPLICATIONS))
     return list(dict.fromkeys(identifier for identifier in found if identifier and not is_apples(identifier)))

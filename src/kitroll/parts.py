@@ -12,6 +12,10 @@ from kitroll.errors import KitrollError
 # from before the setting was taken out
 NOT_KNOWN = "update kitroll, since this version doesn't know the setting"
 
+# What an item has kitroll run of what somebody wrote in kitroll.toml: what each command is for, such as save, and the
+# command
+Commands = Sequence[tuple[str, str]]
+
 
 @dataclass(frozen=True)
 class Item:
@@ -50,6 +54,12 @@ class Part(Protocol):
     @property
     def noun(self) -> str:
         """What one item is called where they are counted, such as "app". More of them get an s."""
+        ...
+
+    def commands(self) -> Mapping[str, Commands]:
+        """The commands from kitroll.toml that this part runs, by the name of the item they are for. The user is shown
+        them before they run on this Mac for the first time, and the part runs none that wasn't approved
+        (approved.py)."""
         ...
 
     def read(self) -> Sequence[Item]:

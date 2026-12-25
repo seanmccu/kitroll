@@ -13,7 +13,7 @@ clean Mac in 20 minutes, not counting large downloads.
 - **Apps and command-line tools,** installed again by Homebrew.
 - **macOS settings,** such as the Dock and its apps, Finder, keyboard shortcuts and the trackpad, without picking them
   one by one. Terminal's profiles too.
-- **App settings,** for any app that keeps them where macOS expects them, and Safari's.
+- **App settings,** for any app that keeps them where macOS expects them or that can export them itself, and Safari's.
 - **Config files** you name, such as `.zprofile` and `.gitconfig`.
 - **A checklist** for what only you can do, such as privacy permissions and signing in.
 
@@ -66,8 +66,9 @@ By design, and `kitroll status` can't point these out to you:
 - **macOS settings that aren't on kitroll's list.**
   [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is. Those
   of Safari and Apple's other apps come later.
-- **What an app keeps in a place of its own,** such as a database. kitroll saves what is where macOS expects it, but for
-  what looks private or like the app's own state.
+- **What an app keeps in a place of its own,** such as a database, unless you add the commands with which the app
+  exports and imports it. kitroll shows them before it runs them on a Mac. Without them, it saves what is where macOS
+  expects it, but for what looks private or like the app's own state.
   [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) says how to tell, and what you
   can do.
 - **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
