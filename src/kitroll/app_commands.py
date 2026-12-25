@@ -2,7 +2,8 @@
 for such an app: save has the app write its settings to a file, and apply has it read them from one. In a Mac's folder
 the file is data/<identifier>/export. kitroll keeps it as it is, and knows nothing of what is in it.
 
-A command runs only once the user has seen it on this Mac (approved.py). Neither a command nor a file is ever logged."""
+A command runs only once the user has seen and approved it on this Mac (approved.py). Neither a command nor a file is
+ever logged."""
 
 import logging
 import tempfile
@@ -26,7 +27,7 @@ SECONDS = 60  # how long a command may take
 NOT_HERE = "the app isn't in /Applications"
 NOT_APPROVED = (
     "its commands in kitroll.toml are new on this Mac or have changed, so they weren't run. kitroll save and kitroll "
-    "apply show them and ask"
+    f"apply show them in full and run them once you approve them, at a terminal or with {approved.OPTION}"
 )
 
 _log = logging.getLogger(__name__)

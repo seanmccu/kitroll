@@ -118,6 +118,11 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
         ["--no"],
         ["join", "https://example.com/m.git", "--copy", "desktop", "--as-is"],
         ["compare", "--take", "cask viewer"],  # from which Mac?
+        # Only save and apply can approve commands
+        ["init", "https://example.com/m.git", "--approve-commands"],
+        ["join", "https://example.com/m.git", "--approve-commands"],
+        ["compare", "desktop", "--approve-commands"],
+        ["status", "--approve-commands"],
     ],
 )
 def test_what_kitroll_doesnt_know_is_wrong_usage(argv: list[str], capsys: Capture) -> None:

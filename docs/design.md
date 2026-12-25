@@ -315,7 +315,8 @@ to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the
 ## A command is shown before it runs
 
 A command in `kitroll.toml` can do anything that the user can, and that file can come from another Mac, or from GitHub.
-So kitroll runs one only after it has shown it on the same Mac, and got a yes. Everything else that it runs is its own.
+So kitroll runs one only after it has shown it on the same Mac, and the user approved it. Everything else that it runs
+is its own.
 
 - **What was approved is a file of this Mac's,** `~/.kitroll/approved.json`, and never in the settings repo. Otherwise
   whoever can change the commands there could approve them too.
@@ -326,7 +327,14 @@ So kitroll runs one only after it has shown it on the same Mac, and got a yes. E
   waits. `skip` is the place for a no that stays.
 - **Without somebody to ask, it is a no, and not an error.** A script that saves a Mac would otherwise stop because of
   one app.
-- **They are shown also if nobody is asked,** with `--yes` and with `--quiet`. That is the line about it that a log of a
+- **`--yes` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A command
+  that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an option
+  of its own, `--approve-commands`, which says what it does.
+- **Only `save` and `apply` approve.** They are what runs a pair for its purpose, and whoever starts them expects a
+  question. The other commands run only what was approved.
+- **An approval counts until a command changes.** One for each run would have to stand in every script, and then it says
+  no more than `--yes`.
+- **With `--approve-commands` they are shown too,** also with `--quiet`. That is the line about it that a log of a
   script has.
 - **Characters that can't be seen are written out.** Otherwise a command could hide a part of itself from whoever reads
   it.

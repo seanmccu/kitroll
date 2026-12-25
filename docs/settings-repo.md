@@ -85,8 +85,8 @@ apply = '''editor --import "$KITROLL_FILE"'''
 | `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it. [app-settings.md](app-settings.md#a-pair-of-commands) has an example, and says how they run | [#15](https://github.com/seanmccu/kitroll/issues/15) |
 
 - **kitroll already checks all of them,** but `steps` does nothing until its issue is done.
-- **A command runs only after you have seen it** on the Mac it runs on, and said yes. A change to it asks again:
-  [app-settings.md](app-settings.md#before-a-command-runs-for-the-first-time).
+- **A command runs only after you have seen it on the Mac it runs on, and approved it.** A change to it needs a new
+  approval: [app-settings.md](app-settings.md#before-a-command-runs-for-the-first-time).
 - **A name under `files` that kitroll doesn't take is an error:** see [config files](#config-files).
 - **The first three are lists of texts,** and have to be above the first app. In TOML, what comes after a line such as
   `[app."com.example.viewer"]` belongs to that app.

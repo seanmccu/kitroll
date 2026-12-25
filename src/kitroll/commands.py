@@ -55,26 +55,28 @@ class Kitroll:
         with hold(self.home.lock, lambda: self.note("another kitroll is running: waiting until it is done")):
             yield
 
-    def ask_to_run(self, folder: Path, *, yes: bool = False) -> Collection[str]:
+    def ask_to_run(self, folder: Path, *, yes: bool, approve: bool) -> Collection[str]:
         """Show the commands in this Mac's kitroll.toml that are new here or have changed, and ask whether to run them
         from now on. To call before a look, which runs none that wasn't approved. Returns the names of the items that
         they are for, if they may run now.
 
-        They are shown with --quiet too. Without somebody to ask, it is a no, and after a no the rest goes on."""
+        approve is the user's yes. yes isn't one: it is about what the list says, so with it nobody is asked. Without
+        an approval the rest goes on. Either is said with --quiet too."""
         commands = {name: each for part in self._parts(folder)[0] for name, each in part.commands().items()}
         new = approved.new(self.home.approved, commands)
         if not new:
             return ()
         self.report.heading("New or changed commands in kitroll.toml")
-        for name, each in new.items():
-            for what, command in each:
-                self.report.warn(f"{name}: {what}", _in_full(command))
-        question = "Run these on this Mac, now and from then on?"
-        if not yes and not (self.asker.can_ask and self.asker.yes(question, "the --yes of kitroll save or apply")):
-            self.report.warn("they weren't run: kitroll save and kitroll apply ask again, and --yes is a yes")
-            return ()
-        approved.add(self.home.approved, new)
-        return new.keys()
+        if approve or (self.asker.can_ask and not yes):
+            for name, each in new.items():
+                for what, command in each:
+                    self.report.warn(f"{name}: {what}", _in_full(command))
+            if approve or self.asker.yes("Run these on this Mac, now and from then on?", approved.OPTION):
+                approved.add(self.home.approved, new)
+                return new.keys()
+        how = f"To approve them, answer at a terminal or use {approved.OPTION}"
+        self.report.warn(f"not approved, so not run: {', '.join(new)}. {how}")
+        return ()
 
     def look(self, folder: Path, again: Sequence[Comparison] = ()) -> list[Comparison]:
         """Compare this Mac with its folder in the settings repo. again is what an earlier look found, for the same
@@ -248,13 +250,13 @@ def _finish(kitroll: Kitroll, config: str | None, waits: Mapping[str, str] | Non
     home.draft.rename(home.repo)
 
 
-def save(kitroll: Kitroll, *, yes: bool) -> None:
-    """Make this Mac's folder in the settings repo match the Mac."""
+def save(kitroll: Kitroll, *, yes: bool, approve: bool) -> None:
+    """Make this Mac's folder in the settings repo match the Mac. approve is about the commands in kitroll.toml."""
     with kitroll.alone():
         repo, name = _set_up(kitroll)
         with kitroll.progress.show("pulling the settings repo"):
             repo.pull(name)
-            new = kitroll.ask_to_run(repo.folder(name), yes=yes)
+            new = kitroll.ask_to_run(repo.folder(name), yes=yes, approve=approve)
             kitroll.progress.step("looking at this Mac")
             found = kitroll.look(repo.folder(name))
         by_hand = _by_hand(repo, name)
@@ -328,14 +330,15 @@ def _look(kitroll: Kitroll) -> Seen:
         return Seen(name, repo.last_saved(name), repo.is_pushed(), found, _by_hand(repo, name), unsaved)
 
 
-def apply(kitroll: Kitroll, *, yes: bool) -> None:
-    """Make this Mac match its folder in the settings repo. It never removes what only this Mac has."""
+def apply(kitroll: Kitroll, *, yes: bool, approve: bool) -> None:
+    """Make this Mac match its folder in the settings repo. It never removes what only this Mac has. approve is about
+    the commands in kitroll.toml."""
     report = kitroll.report
     with kitroll.alone():
         repo, name = _set_up(kitroll)
         with kitroll.progress.show("pulling the settings repo"):
             repo.pull(name)
-            kitroll.ask_to_run(repo.folder(name), yes=yes)
+            kitroll.ask_to_run(repo.folder(name), yes=yes, approve=approve)
             kitroll.progress.step("looking at this Mac")
             found = kitroll.look(repo.folder(name))
         wanted = [difference for c in found for difference in c.differences if difference.for_apply]
@@ -413,7 +416,6 @@ def compare_with(kitroll: Kitroll, other: str | None, take: Sequence[str]) -> No
             raise KitrollError(f"{name} is this Mac: kitroll status shows what differs between it and its folder")
         if other not in macs:
             raise KitrollError(f"the settings repo has no Mac called {other}, only {', '.join(macs)}")
-        kitroll.ask_to_run(repo.folder(name))
         with kitroll.progress.show("looking at this Mac"):
             found = kitroll.look_across(repo.folder(other), repo.folder(name))
         report.heading(f"{other}, {_saved_when(repo.last_saved(other))}")

@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
 
-from kitroll import __version__, commands
+from kitroll import __version__, approved, commands
 from kitroll.asking import Asker
 from kitroll.errors import KitrollError, SettingsError
 from kitroll.home import Home, find
@@ -53,12 +53,14 @@ def parser() -> argparse.ArgumentParser:
     start.add_argument("--as-is", action="store_true", help="give this Mac a new folder, with what is on it now")
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    init.add_argument("--yes", action="store_true", help="save what it lists without asking")
-    for p_yes, what in ((save, "save"), (apply, "apply")):
-        p_yes.add_argument(
-            "--yes",
+    for p_yes, what in ((init, "save"), (save, "save"), (apply, "apply")):
+        p_yes.add_argument("--yes", action="store_true", help=f"{what} what it lists without asking")
+    for p_runs in (save, apply):
+        p_runs.add_argument(
+            approved.OPTION,
             action="store_true",
-            help=f"{what} what it lists without asking, and run the new commands in kitroll.toml that it shows",
+            help="show the commands in kitroll.toml that are new on this Mac or have changed, and run them without "
+            "asking, now and from then on. --yes doesn't",
         )
     join.add_argument(
         "--yes",
@@ -220,9 +222,9 @@ def run(
     elif args.command == "join":
         commands.join(kitroll, args.url, args.name, copy=args.copy, as_is=args.as_is, yes=args.yes)
     elif args.command == "save":
-        commands.save(kitroll, yes=args.yes)
+        commands.save(kitroll, yes=args.yes, approve=args.approve_commands)
     elif args.command == "apply":
-        commands.apply(kitroll, yes=args.yes)
+        commands.apply(kitroll, yes=args.yes, approve=args.approve_commands)
     elif args.command == "compare":
         commands.compare_with(kitroll, args.mac, args.take)
     elif args.json:

@@ -1,5 +1,6 @@
 """kitroll save has an app export its settings with the command in kitroll.toml, and kitroll apply has it import them
-again. A command that changed isn't run before kitroll has shown it, and one that fails waits.
+again. A command that is new or has changed isn't run before the user approves it, which --yes doesn't, and one that
+fails waits.
 
 The app is made here. It keeps its settings in a file of its own, and has a command line that exports and imports
 them, as many apps do."""
@@ -40,10 +41,11 @@ def check(world: World, results: Results) -> None:
     world.kitroll("init", world.url, "--name", MAC, "--yes")
     commands(world, SAVE, APPLY)
     settings = world.write(DATABASE, CHOSEN)
+    world.kitroll("save", "--yes")
     status = world.status()
     named = ITEM in {gap["name"] for gap in status["not_saved"]}
-    results.check("before the commands were shown, status only names the app", named and not ran(world), str(status))
-    world.kitroll("save", "--yes")
+    results.check("before an approval, save --yes and status only name the app", named and not ran(world), str(status))
+    world.kitroll("save", "--yes", "--approve-commands")
     results.check("a save has what the app exported", exported(world) == f"made-up-format-1\n{CHOSEN}", exported(world))
 
     world.write(DATABASE, OTHER)
@@ -60,26 +62,28 @@ def check(world: World, results: Results) -> None:
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     results.check("a second save and apply find nothing to do", nothing, str(status))
 
-    # Nobody is there to ask, so without --yes it is a no
     mark = world.home / "it-ran"
     commands(world, f"touch '{mark}'; {SAVE}", APPLY)
-    waits = {item["name"] for item in world.status()["waiting"]}
-    results.check("status names an app with a command that changed", ITEM in waits, str(waits))
-    world.kitroll("save", fails=True)
-    world.kitroll("apply", fails=True)
-    results.check("a command that changed isn't run before a yes", not mark.exists())
-    world.kitroll("save", "--yes")
-    results.check("it is run after a yes", mark.exists())
-
-    commands(world, SAVE, "exit 3  # made-up-problem")
     world.write(DATABASE, OTHER)
+    world.kitroll("save", "--yes")
+    waits = {item["name"] for item in world.status()["waiting"]}
+    results.check("a command that changed isn't run with --yes", ITEM in waits and not mark.exists(), str(waits))
+    world.kitroll("save", "--yes", "--approve-commands")
+    saved = exported(world)
+    results.check("it is run once approved", mark.exists() and saved == f"made-up-format-1\n{OTHER}", saved)
+
+    mark.unlink()
+    commands(world, SAVE, f"touch '{mark}'; exit 3  # made-up-problem")
+    world.write(DATABASE, CHOSEN)
     world.kitroll("apply", "--yes", fails=True)
+    results.check("an import that changed isn't run with --yes", not mark.exists())
+    world.kitroll("apply", "--yes", "--approve-commands", fails=True)
     why = {item["name"]: item["why"] for item in world.status()["waiting"]}.get(ITEM, "it doesn't wait")
     file = world.home / f".kitroll/repo/machines/{MAC}/data/{IDENTIFIER}/export"
-    says = "exit 3" in why and str(file) in why and file.is_file()
+    says = mark.exists() and "exit 3" in why and str(file) in why and file.is_file()
     results.check("an import that fails waits, and the reason says where the file is", says, why)
     world.kitroll("save", "--yes")
-    results.check("a save leaves what waits", exported(world) == f"made-up-format-1\n{CHOSEN}", exported(world))
+    results.check("a save leaves what waits", exported(world) == f"made-up-format-1\n{OTHER}", exported(world))
 
 
 def make() -> None:

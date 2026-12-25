@@ -1,5 +1,5 @@
 """The commands from kitroll.toml that may run on this Mac, ~/.kitroll/approved.json: the user was shown each of them
-here, and said yes. kitroll.toml can come from another Mac or from GitHub, so what is in it isn't an answer.
+here, and approved it. kitroll.toml can come from another Mac or from GitHub, so what is in it isn't an answer.
 
 The file has a hash of the commands for each item, and never their text. It is this Mac's own."""
 
@@ -10,6 +10,8 @@ from pathlib import Path
 
 from kitroll import files
 from kitroll.parts import Commands
+
+OPTION = "--approve-commands"  # of save and apply, the only two that can approve one
 
 
 def new(path: Path, commands: Mapping[str, Commands]) -> dict[str, Commands]:

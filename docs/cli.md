@@ -141,8 +141,8 @@ what it is:
 ### Commands in `kitroll.toml`
 
 An app that only exports its settings itself has [two commands](app-settings.md#a-pair-of-commands) in this Mac's
-`kitroll.toml`. `save`, `apply` and `compare` show those that this Mac hasn't run before, or that have changed, and ask
-once, before they look at the Mac:
+`kitroll.toml`. They run only once you have approved them on this Mac. Only `save` and `apply` can do that: they show
+in full those that are new here or have changed, and ask, before they look at the Mac:
 
 ```
 ==> New or changed commands in kitroll.toml
@@ -151,12 +151,15 @@ once, before they look at the Mac:
 Run these on this Mac, now and from then on? [y/N]
 ```
 
-- **A yes counts from then on,** until one of the app's commands changes. `~/.kitroll/approved.json` remembers it.
-- **A no goes on without them.** Those apps wait, and the next command asks again. An apply that has something for one
-  of them lists it as failed, with that reason. Without somebody to ask, as in a script or with `--quiet`, it is a no.
-- **`--yes` of `save` and `apply` is a yes to this too.** The commands are shown all the same, also with `--quiet`.
-  `compare` has no option for it.
-- **`status` never asks.** It runs what was approved, and names the apps whose commands weren't.
+- **`--approve-commands` answers it.** The commands are shown all the same, also with `--quiet`, and then run. It is
+  only about the commands: `save` and `apply` still ask about their list.
+- **`--yes` doesn't.** It is about the list of changes. With only `--yes` or `--quiet`, or without somebody to ask, as
+  in a script, nothing new or changed runs. A line names the apps that this is about.
+- **An approval counts until one of the app's two commands changes.** Until then they run in every `save` and `apply`,
+  and `status` and `compare` run the one that exports. `~/.kitroll/approved.json` remembers it.
+- **Without an approval, the rest goes on.** Those apps wait, and the next `save` or `apply` asks again. An apply that
+  has something for one of them lists it as failed, with that reason.
+- **No other command shows them, asks or approves.** `status` names the apps whose commands weren't approved.
 
 In a command, a character that can't be seen is written out, such as `\x1b`.
 
@@ -281,7 +284,7 @@ answers it.
 ### save
 
 ```
-kitroll save [--yes]
+kitroll save [--yes] [--approve-commands]
 ```
 
 Makes this Mac's folder in the settings repo match the Mac. It gets what the repo has, lists what changed here, asks,
@@ -326,7 +329,7 @@ Save this to the settings repo? [y/N] y
 ### apply
 
 ```
-kitroll apply [--yes]
+kitroll apply [--yes] [--approve-commands]
 ```
 
 Makes this Mac match its folder in the settings repo. It gets what the repo has, lists what it would change here, asks,

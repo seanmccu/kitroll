@@ -182,12 +182,14 @@ This pair hasn't been tried yet.
   `cp "$KITROLL_FILE" "$KITROLL_FILE.json" && viewer --import "$KITROLL_FILE.json"`.
 - **`save` runs each time that kitroll looks at this Mac:** in `status`, `save`, `apply` and `compare`. So it should
   only read the app's settings.
-- **kitroll doesn't quit or start the app for it.** If an import needs that, put it in the command.
+- **kitroll never quits or starts the app for it.** Whether the app has to be open or closed for its export and its
+  import depends on the app. kitroll doesn't check it, so look in the app's own documentation, and write it in a comment
+  at the pair.
 
 ### Before a command runs for the first time
 
 `kitroll.toml` can come from another Mac or from GitHub. So kitroll runs a pair of commands only after it has shown both
-on this Mac, and you said yes:
+in full on this Mac, and you approved them:
 
 ```
 $ kitroll save
@@ -197,12 +199,14 @@ $ kitroll save
 Run these on this Mac, now and from then on? [y/N]
 ```
 
-- **`save`, `apply` and `compare` ask,** once for all that are new, before they look at this Mac. If you change one of
-  an app's commands, both are shown again.
-- **After a no, the rest goes on.** What the app exports waits, and the next command asks again. To end that, take the
-  commands out, or add the item to `skip`. If nobody is there to ask, it is a no too.
-- **`--yes` shows them and runs them,** also with `--quiet`.
-- **`status` never asks.** It names an app whose commands weren't approved on this Mac, and runs nothing for it.
+- **Only `save` and `apply` ask,** once for all that are new, before they look at this Mac.
+- **`--approve-commands` of `save` and `apply` is a yes without the question.** It shows the commands too, and then runs
+  them. `--yes` isn't one: it is only about the list of changes.
+- **An approval counts until one of the app's commands changes.** Then both are shown again.
+- **Without an approval, the rest goes on.** What the app exports waits, and the next `save` or `apply` asks again. To
+  end that, take the commands out, or add the item to `skip`.
+- **`status` and `compare` never ask.** They run what was approved. `status` names an app whose commands weren't, and
+  `compare` can take what another Mac has of it, which then waits for an apply.
 
 ### When a command fails
 
