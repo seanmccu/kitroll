@@ -15,7 +15,7 @@ from defaults import from_xml
 from macs import SECRET, URL, GitHub, Machine
 from shelf import Shelf
 
-from kitroll import all_parts, cli, commands, machine_file, progress, waiting
+from kitroll import all_parts, app_commands, cli, commands, machine_file, progress, waiting
 from kitroll.config_files import ConfigFiles
 from kitroll.errors import KitrollError
 from kitroll.parts import Commands, Item
@@ -1982,3 +1982,117 @@ def test_a_save_names_what_a_new_command_didnt_save(saved: Machine, runs: Shelf,
         assert saved.run("save", "--yes") == 0
         assert capsys.readouterr().out.endswith(f"{said}==> Nothing to save\n")
     assert "setting lamp" not in saved.log()
+
+
+SAVE, APPLY = 'cp made-up.db "$KITROLL_FILE"', 'cp "$KITROLL_FILE" made-up.db'
+EXPORT = f"export {VIEWER}"
+
+
+def add_commands(mac: Machine, save: str = SAVE, apply: str = APPLY) -> None:
+    """Give the viewer these commands in kitroll.toml, in place of those it has."""
+    path = mac.folder / "kitroll.toml"
+    text = path.read_text(encoding="utf-8").partition("\n[app.")[0]
+    path.write_text(
+        f"{text}\n[app.{json.dumps(VIEWER)}]\nsave = '''{save}'''\napply = '''{apply}'''\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def exported(saved: Machine, capsys: Capture) -> Machine:
+    """A Mac that has saved what an app exports."""
+    with_apps(saved, viewer={})
+    saved.write("made-up.db", "made-up-value")
+    add_commands(saved)
+    assert saved.run("save", typed="y\ny\n") == 0
+    return saved
+
+
+def test_an_app_that_exports_its_settings_is_saved_and_applied_on_another_mac(
+    github: GitHub, exported: Machine, capsys: Capture
+) -> None:
+    out = capsys.readouterr().out
+    assert out == (
+        "==> New or changed commands in kitroll.toml\n"
+        f"    !! {EXPORT}: save: {SAVE}\n"
+        f"    !! {EXPORT}: apply: {APPLY}\n"
+        "==> To save\n"
+        "    kitroll.toml: changed\n"
+        "    cask viewer: new\n"
+        f"    {EXPORT}: new\n"
+        "==> Saved desktop: 1 app, 1 app export, kitroll.toml\n"
+    )
+    assert github.files("desktop")[f"data/{VIEWER}/export"] == "made-up-value"
+    commits = github.commits()
+    assert exported.run("save") == 0 and github.commits() == commits
+    assert capsys.readouterr().out == "==> Nothing to save\n"
+
+    # Another Mac hasn't seen the commands, so nothing there runs one yet
+    new = with_apps(take_over(github, "new"), viewer={})
+    new.write("made-up.db", "other")
+    waiting.write(new.home.waiting, {"file .zprofile": ""})
+    assert new.run("status", "--json") == 0
+    assert {"name": EXPORT, "why": app_commands.NOT_APPROVED} in json.loads(capsys.readouterr().out)["waiting"]
+    assert "/bin/sh" not in new.log()
+    assert new.run("apply", typed="n\ny\n") == 1
+    assert f"    FAIL {EXPORT}: {app_commands.NOT_APPROVED}\n" in capsys.readouterr().out
+    assert (new.user / "made-up.db").read_text() == "other" and "/bin/sh" not in new.log()
+    assert new.run("apply", typed="y\ny\n") == 0
+    out = capsys.readouterr().out
+    assert f"==> To apply\n    {EXPORT}: changed\n" in out and f"    ok {EXPORT}\n" in out
+    assert (new.user / "made-up.db").read_text() == "made-up-value"
+    (backup,) = new.home.backup.glob(f"*/data/{VIEWER}/export")
+    assert backup.read_text() == "other"
+    assert new.run("apply") == 0 and new.run("status") == 0
+    assert "==> Nothing to apply\n" in capsys.readouterr().out
+
+    hidden = exported.log() + new.log() + github.git("log", "--format=%B", "main")
+    assert f"{EXPORT}: new" in hidden and "made-up" not in hidden and "KITROLL_FILE" not in hidden
+
+
+def test_an_import_that_fails_waits_with_the_file_and_shows_what_the_app_said(
+    exported: Machine, capsys: Capture
+) -> None:
+    exported.write("made-up.db", "other")
+    add_commands(exported, apply="echo made-up-problem >&2; false")
+    capsys.readouterr()
+    assert exported.run("apply", "--yes") == 1
+    file = exported.folder / f"data/{VIEWER}/export"
+    why = f"its apply command failed (exit 1). To import it by hand, the file is {file}"
+    assert f"    FAIL {EXPORT}: {why}: made-up-problem\n" in capsys.readouterr().out
+    assert waiting.read(exported.home.waiting) == {EXPORT: why} and "made-up" not in exported.log()
+    assert exported.run("save", "--yes") == 0
+    assert f"==> Waiting for an apply\n    {EXPORT}: {why}\n" in capsys.readouterr().out
+    assert file.read_text() == "made-up-value"
+
+
+def test_a_save_says_so_if_a_new_command_fails(exported: Machine, capsys: Capture) -> None:
+    exported.keep(".zprofile")
+    assert exported.run("save", "--yes") == 0  # without the commands, what was exported is gone
+    add_commands(exported, save="false")
+    capsys.readouterr()
+    assert exported.run("save", "--yes") == 0
+    assert f"==> Seen, not saved\n    !! {EXPORT}: its save command failed (exit 1)\n" in capsys.readouterr().out
+
+
+def test_what_another_mac_exported_needs_the_commands_in_kitroll_toml_first(
+    github: GitHub, exported: Machine, capsys: Capture
+) -> None:
+    laptop = Machine(github, "laptop")
+    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--yes") == 0
+    laptop.write("made-up.db", "other")
+    capsys.readouterr()
+    first = f'{EXPORT}: add save and apply under [app."{VIEWER}"]\n'
+    assert laptop.run("compare", "desktop") == 0
+    out = capsys.readouterr().out
+    assert first in out.partition(f"==> To take these, first edit {laptop.folder / 'kitroll.toml'}\n")[2]
+    assert laptop.run("compare", "desktop", "--take", EXPORT) == 1
+    assert "add save and apply under" in capsys.readouterr().err
+
+    add_commands(laptop)
+    with_apps(laptop, viewer={})
+    assert laptop.run("compare", "desktop", typed="y\n\n") == 0
+    capsys.readouterr()
+    assert laptop.run("compare", "desktop", "--take", EXPORT) == 0
+    assert f"==> Applying\n    ok {EXPORT}\n" in capsys.readouterr().out
+    assert (laptop.user / "made-up.db").read_text() == "made-up-value"
+    assert github.files("laptop")[f"data/{VIEWER}/export"] == "made-up-value"

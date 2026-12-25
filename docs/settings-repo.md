@@ -35,8 +35,6 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `data/` | property lists, as XML, with the settings that don't fit on a line in `settings.toml`, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
-**What apps export comes later,** with [#15](https://github.com/seanmccu/kitroll/issues/15).
-
 ## Working in the repo by hand
 
 The clone in `~/.kitroll/repo` is a normal git repo, and you can also edit on GitHub. kitroll only ever changes this
@@ -84,11 +82,11 @@ apply = '''editor --import "$KITROLL_FILE"'''
 | `skip` | what is never saved or applied, by the names that `kitroll status` shows. What is saved already is taken out at the next save | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `steps` | your own steps, at the end of the checklist | [#17](https://github.com/seanmccu/kitroll/issues/17) |
 | `download` | for an app that Homebrew doesn't have: the page to get it from | [#14](https://github.com/seanmccu/kitroll/issues/14) |
-| `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it | [#15](https://github.com/seanmccu/kitroll/issues/15) |
+| `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it. [app-settings.md](app-settings.md#a-pair-of-commands) has an example, and says how they run | [#15](https://github.com/seanmccu/kitroll/issues/15) |
 
-- **kitroll already checks all of them,** but `steps`, `save` and `apply` do nothing until their issue is done. An app
-  with `save` and `apply` isn't saved [the automatic way](app-settings.md#the-automatic-way) any more, so don't add them
-  yet.
+- **kitroll already checks all of them,** but `steps` does nothing until its issue is done.
+- **A command runs only after you have seen it** on the Mac it runs on, and said yes. A change to it asks again:
+  [app-settings.md](app-settings.md#before-a-command-runs-for-the-first-time).
 - **A name under `files` that kitroll doesn't take is an error:** see [config files](#config-files).
 - **The first three are lists of texts,** and have to be above the first app. In TOML, what comes after a line such as
   `[app."com.example.viewer"]` belongs to that app.
@@ -101,7 +99,8 @@ These are errors, and all of them are shown at once, by the name of the key and 
 
 - a key that kitroll doesn't know;
 - a value of the wrong type;
-- `save` without `apply`, or the other way round. Empty text counts as not there.
+- `save` without `apply`, or the other way round. Empty text counts as not there;
+- `save` and `apply` for one of Apple's apps, or for a name that no identifier has, such as one with a `/` in it.
 
 ## Config files
 
@@ -159,13 +158,15 @@ A table is a domain, as macOS calls the settings that belong together. Its name 
 | `NSGlobalDomain`, a name that starts with `com.apple.`, and either with `currentHost` in front | macOS's and those of Apple's apps. [macos-settings.md](macos-settings.md) says what is saved, and has every setting |
 | any other name, such as `com.example.viewer` | those of the app with this identifier, by the names that the app gives them. They have no comment, since only the app knows what they are. [app-settings.md](app-settings.md) says what is saved |
 
-`data/` has what doesn't fit on a line, as property lists. A file with nothing left in it goes.
+`data/` has what doesn't fit on a line, as property lists, and what apps export. A file with nothing left in it goes.
 
 - **For macOS,** it has a file for each
   [setting that holds several things](macos-settings.md#settings-that-hold-several-things), in a folder for its domain.
   The files have the names that kitroll's list has, whatever you call a profile.
 - **For any other app,** it has one file with all of its settings that aren't text, a number, true or false, or a list
   of those. The file has the app's identifier as its name, and the settings are in it by their names.
+- **For an app with [a pair of commands](app-settings.md#a-pair-of-commands),** it has what the app exported, as the app
+  wrote it: the file `export`, in a folder with the app's identifier as its name. kitroll refuses one that is a link.
 
 | File in `data/` | What is in it |
 |---|---|
@@ -175,6 +176,7 @@ A table is a domain, as macOS calls the settings that belong together. Its name 
 | `com.apple.HIToolbox/AppleEnabledInputSources.plist` | input sources, by the names that macOS has for them |
 | `currentHost NSGlobalDomain/com.apple.keyboard.modifiermapping.<numbers>.plist` | modifier keys of a keyboard, by Apple's number for each |
 | `com.example.viewer.plist` | what of the settings of the app `com.example.viewer` isn't in `settings.toml` |
+| `com.example.editor/export` | what the app `com.example.editor` exported |
 
 ```toml
 # checklist.toml
@@ -204,9 +206,9 @@ at its default isn't in the file. The default of those that are on or off is off
 | `power_<source>_<setting>` | a power setting, for each source of power that the Mac knows: `ac` is the power adapter, `battery` the battery, and `ups` a UPS | `sudo pmset` with `-c`, `-b` or `-u`, the setting and the value |
 
 **FileVault and the Mac's name aren't saved.** macOS can turn FileVault on by itself while a Mac is set up, and it makes
-a name from yours and the model. Nothing shows whether you chose either, so set them by hand on a new Mac. With FileVault
-on, a Mac waits for a password after a power failure. Without a screen, enter it with SSH, which needs Remote Login and
-macOS 26 or newer: `man apple_ssh_and_filevault` explains it.
+a name from yours and the model. Nothing shows whether you chose either, so set them by hand on a new Mac. With
+FileVault on, a Mac waits for a password after a power failure. Without a screen, enter it with SSH, which needs Remote
+Login and macOS 26 or newer: `man apple_ssh_and_filevault` explains it.
 
 The power settings have the names and values of `pmset`: `man pmset` explains them. Most of them are also in System
 Settings, under Energy or Battery and under Lock Screen, but not always with the same choices.

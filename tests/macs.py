@@ -1,6 +1,6 @@
 """Macs for the tests of the commands: each has a home folder of its own, and all share one settings repo, a bare git
-repo on the disk. git is the real one. Homebrew, gitleaks, the programs that read or change settings and the check that
-the repo is private are stand-ins."""
+repo on the disk. git and the shell are the real ones. Homebrew, gitleaks, the programs that read or change settings and
+the check that the repo is private are stand-ins."""
 
 import json
 import os
@@ -29,7 +29,7 @@ SECRET = "made-up-5ecret"
 
 
 class Programs(SubprocessRunner):
-    """Runs git, and answers for the other programs."""
+    """Runs git, and the commands that a test puts in kitroll.toml, and answers for the other programs."""
 
     desktop = Desktop()  # what runs on the Mac that kitroll runs on now
 
@@ -43,7 +43,7 @@ class Programs(SubprocessRunner):
         timeout: float | None = None,
         check: bool = True,
     ) -> Completed:
-        if args[0] == "git":
+        if args[0] in ("git", "/bin/sh"):
             return super().run(args, input=input, env=env, cwd=cwd, timeout=timeout, check=check)
         system = System(Path(os.environ["HOME"]))
         if system.knows(args):

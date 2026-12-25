@@ -73,7 +73,7 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 | `docs/several-macs.md` | how to use kitroll with several Macs, with an example |
 | `docs/apps.md` | which apps and tools are saved, and how they are installed |
 | `docs/macos-settings.md` | which macOS settings are saved, and when they take effect |
-| `docs/app-settings.md` | which settings of other apps are saved, and what an apply does to an app that runs |
+| `docs/app-settings.md` | which settings of other apps are saved, how an app exports them itself, and what an apply does to an app that runs |
 | `docs/design.md` | the design |
 | `pyproject.toml`, `uv.lock` | the project, its tools, and their pinned versions |
 | `.python-version` | the Python version uv uses (patch releases are taken as they come) |

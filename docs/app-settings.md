@@ -9,9 +9,9 @@ Those of macOS and of Apple's own apps are another list, in [macos-settings.md](
 
 | The app keeps its settings | What you do |
 |---|---|
-| where macOS has a place for them, named after the app's identifier | nothing. That is [the automatic way](#the-automatic-way), and the rest of this page is about it |
+| where macOS has a place for them, named after the app's identifier | nothing. That is [the automatic way](#the-automatic-way), and most of this page is about it |
 | in a file of its own, such as `~/.config/example/config.toml` | list the file under `files` in [`kitroll.toml`](settings-repo.md#kitrolltoml) |
-| in a database, or anywhere else that only the app can read | nothing yet. If the app can export and import its settings itself, two commands in `kitroll.toml` will do that. They come with [#15](https://github.com/seanmccu/kitroll/issues/15). Until then, export and import them by hand |
+| in a database, or anywhere else that only the app can read | if the app can export and import its settings itself, add [a pair of commands](#a-pair-of-commands) to `kitroll.toml`. If not, there is no way: set the app up by hand |
 
 ### Which one an app needs
 
@@ -22,7 +22,9 @@ Those of macOS and of Apple's own apps are another list, in [macos-settings.md](
 3. **If the app isn't listed at all, or only with things you never set, look for a file.** Common places are a folder in
    `~/.config`, one with a dot in front in the home folder, and `~/Library/Application Support/<app>`. A text file that
    changes when you change a setting is the one to list. Never list a database or a whole folder.
-4. **If there is none, look for an export** in the app's own menus or settings.
+4. **If there is none, look for an export that a command can start:** a command-line tool that comes with the app, or
+   what the app offers to AppleScript (File > Open Dictionary in Script Editor). If there is only one in the app's
+   menus, export and import by hand.
 
 This prints an app's identifier: `osascript -e 'id of app "Viewer"'`.
 
@@ -33,7 +35,7 @@ hasn't been tried yet with these apps.
 |---|---|---|
 | AutoRaise | `com.sbmpost.AutoRaise` | the automatic way: 5 of the 5 values it stores |
 | BetterDisplay | `pro.betterdisplay.BetterDisplay` | the automatic way: 537 of 652. Most are about the displays of that one Mac, so leave it out on a Mac with others |
-| BetterTouchTool | `com.hegenberg.BetterTouchTool` | the automatic way has 30 of 81, and few of them are what you set in it. Those are in its database, so export them by hand |
+| BetterTouchTool | `com.hegenberg.BetterTouchTool` | the automatic way has 30 of 81, and few of them are what you set in it. Those are in its database, so it needs [a pair of commands](#a-pair-of-commands) |
 | CotEditor | `com.coteditor.CotEditor` | not looked at: [macOS protects them](#apps-that-macos-protects), so kitroll needs Full Disk Access for the automatic way |
 | ProRDP | `com.prordp.prordp` | the automatic way: 4 of 8 |
 | Tailscale | `io.tailscale.ipn.macsys` | the automatic way: 6 of 20 |
@@ -55,7 +57,8 @@ stored in the place that macOS gives it, and saves what counts as chosen. Nobody
   (`NSUserKeyEquivalents`) and the language that you chose for it (`AppleLanguages`).
 - **A path in your home folder** is saved with `~` in place of the folder, also inside a list or a dictionary. So it
   works on a Mac where your account has another name.
-- **An app with `save` and `apply` in `kitroll.toml` isn't saved this way,** since it is to export its settings itself.
+- **An app with `save` and `apply` in `kitroll.toml` isn't saved this way.** It exports
+  [its settings itself](#a-pair-of-commands).
 - **Not read:** what an app stores for one Mac only (`defaults -currentHost`), and what several apps of one developer
   share (an app group). Nor apps in `~/Applications`.
 
@@ -143,6 +146,91 @@ apply. Connect again, and read what came of it in the newest log in `~/.kitroll/
   seconds, and leaves its settings as they were. If somebody answers later, the app quits and stays closed. The apply
   says how to start it.
 - **To keep such an app out of it,** put it under `skip` and set it up by hand.
+
+## A pair of commands
+
+For an app that keeps its settings where only the app can read them, and that can export and import them. You say how,
+with two commands in [`kitroll.toml`](settings-repo.md#kitrolltoml), under the app's identifier. For BetterTouchTool:
+
+```toml
+[app."com.hegenberg.BetterTouchTool"]
+save = '''osascript -e "tell application \"BetterTouchTool\" to export_preset \"Default\" outputPath \"$KITROLL_FILE\" with includeSettings"'''
+apply = '''osascript -e "tell application \"BetterTouchTool\" to import_preset \"$KITROLL_FILE\""'''
+```
+
+This pair hasn't been tried yet.
+
+- **`save` writes the app's settings to the file that `$KITROLL_FILE` names.** kitroll keeps that file as it is, with
+  any defaults in it, and doesn't look inside. In the settings repo it is `data/<identifier>/export`.
+- **`apply` reads them from the file that `$KITROLL_FILE` names.** It gets a copy, so it can't change the settings repo.
+- **In every command, the item is `export` and the app's identifier,** such as `export com.example.viewer`. No command
+  shows what is in the file, only that it is new or has changed. To leave it out, add that name to `skip`: then neither
+  command runs.
+- **An app that isn't in `/Applications`,** or one folder deeper, is left alone. `status` names it.
+- **Never write a secret in a command.** kitroll.toml is committed. And look at an export yourself before you save it
+  for the first time: it can have a license in it. [gitleaks](https://github.com/gitleaks/gitleaks) scans it as it does
+  the other files, and may not find one.
+
+### How the commands run
+
+- **With `/bin/sh -c`, in your home folder,** and without a terminal. Each has 60 seconds.
+- **The file is in a new folder that only you can read,** and that is deleted afterwards with all that is in it. So a
+  command can put other files next to it, such as one with the ending that the app wants:
+  `cp "$KITROLL_FILE" "$KITROLL_FILE.json" && viewer --import "$KITROLL_FILE.json"`.
+- **`save` runs each time that kitroll looks at this Mac:** in `status`, `save`, `apply` and `compare`. So it should
+  only read the app's settings.
+- **kitroll doesn't quit or start the app for it.** If an import needs that, put it in the command.
+
+### Before a command runs for the first time
+
+`kitroll.toml` can come from another Mac or from GitHub. So kitroll runs a pair of commands only after it has shown both
+on this Mac, and you said yes:
+
+```
+$ kitroll save
+==> New or changed commands in kitroll.toml
+    !! export com.example.viewer: save: viewer --export "$KITROLL_FILE"
+    !! export com.example.viewer: apply: viewer --import "$KITROLL_FILE"
+Run these on this Mac, now and from then on? [y/N]
+```
+
+- **`save`, `apply` and `compare` ask,** once for all that are new, before they look at this Mac. If you change one of
+  an app's commands, both are shown again.
+- **After a no, the rest goes on.** What the app exports waits, and the next command asks again. To end that, take the
+  commands out, or add the item to `skip`. If nobody is there to ask, it is a no too.
+- **`--yes` shows them and runs them,** also with `--quiet`.
+- **`status` never asks.** It names an app whose commands weren't approved on this Mac, and runs nothing for it.
+
+### When a command fails
+
+A command fails if it ends with another exit code than 0, or takes longer than 60 seconds. `save` also fails if it
+leaves no file, or an empty one. Only this one app is left alone then:
+
+| What failed | What happens |
+|---|---|
+| `save` | what the settings repo has of the app stays. `kitroll status` names the app, with the reason |
+| `apply` | the item waits for the next apply. The reason says where the saved file is, so that you can import it by hand |
+
+- **To see why, run the command yourself:** `KITROLL_FILE=/tmp/export sh -c '<command>'`. An apply also shows the errors
+  that the command printed.
+- **After 60 seconds, macOS can be waiting for an answer.** The first time that a command controls another app, as with
+  `osascript`, macOS asks on the Mac's screen whether it may. On a Mac without a screen nobody sees that. Connect with
+  Screen Sharing or a remote desktop and answer it, or look in System Settings > Privacy & Security > Automation. The
+  answer counts for the app that kitroll runs in, such as Terminal, so macOS can ask again when you use SSH.
+- **`apply` runs also if `save` fails on this Mac.** An app that was never opened may have nothing to export. There is
+  nothing of it in the backup then.
+
+### If an export is never the same
+
+Some apps write the date of the export in it, or an ID that is new each time. Then every save finds a change. kitroll
+can't tell that from a real one, so let the `save` command take it out. For a line with a date in a JSON file:
+
+```toml
+save = '''viewer --export "$KITROLL_FILE.json" && sed '/"exportedAt"/d' "$KITROLL_FILE.json" > "$KITROLL_FILE"'''
+```
+
+To find out what differs, export twice and compare the files with `diff`. If the file is a zip archive, unpack it there:
+an archive has the time of each file in it.
 
 ## Apps that macOS protects
 

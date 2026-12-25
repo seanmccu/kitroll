@@ -96,7 +96,7 @@ class Kitroll:
     def _parts(self, folder: Path) -> tuple[Sequence[Part], Collection[str]]:
         """The parts of this Mac's setup, and what is under skip, as the kitroll.toml in its folder says."""
         choices = machine_file.read(folder / MAC_FILE)
-        return parts_of(Mac(self.user, self.runner, choices)), choices.skip
+        return parts_of(Mac(self.user, self.runner, choices, self.home.approved)), choices.skip
 
 
 def init(kitroll: Kitroll, url: str, name: str | None, *, yes: bool) -> None:

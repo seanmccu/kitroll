@@ -8,6 +8,7 @@ from typing import Any
 
 from kitroll import toml_file
 from kitroll.errors import SettingsError
+from kitroll.saved_settings import IDENTIFIER, is_apples
 
 LISTS = ("files", "skip", "steps")
 APP_KEYS = ("download", "save", "apply")
@@ -99,6 +100,9 @@ def _app_problems(apps: Any) -> Iterator[str]:
                 yield f"{name}.{toml_file.quote_key(key)} isn't a key kitroll knows{hint}"
             elif not isinstance(value, str):
                 yield f"{name}.{key} must be text, in quotes"
+        # What an app exports gets a folder with this name in the settings repo
+        if app.get("save") and (is_apples(identifier) or not IDENTIFIER.fullmatch(identifier)):
+            yield f"{name} can't have save and apply: they are only for the identifier of an app that isn't Apple's"
         for one, other in (("save", "apply"), ("apply", "save")):
             if app.get(one) and not app.get(other):
                 yield f"{name} has {one} without {other}: add {other}, or take {one} out"
