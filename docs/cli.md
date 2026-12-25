@@ -132,6 +132,27 @@ what it is:
 | what an app exports itself, by the app's identifier | `export com.example.viewer`. It needs [two commands](app-settings.md#a-pair-of-commands) in `kitroll.toml` |
 | a setting that needs an administrator, by its name in `checklist.toml` | `system remote_login`, `system power_ac_sleep`. [settings-repo.md](settings-repo.md#settings-that-need-an-administrator) has all of them |
 
+### Full Disk Access
+
+macOS lets kitroll read or change some settings only if the app that kitroll runs in has Full Disk Access. If something
+needs it, every command that looks at this Mac says so once, before it asks anything, and goes on with the rest:
+
+```
+==> Full Disk Access
+    !! skipped without Full Disk Access: setting com.apple.TextEdit, setting com.example.viewer
+    !! to turn it on for Terminal, open System Settings > Privacy & Security > Full Disk Access. Then quit that app and open it again
+    !! everything that runs in that app can then read your mail, messages and the like
+```
+
+- **It names the app that kitroll runs in,** if macOS says which one that is. Over SSH, it says where the switch for SSH
+  is.
+- **What an apply couldn't set is in it too,** if there is something to apply: the settings for accessibility can be read
+  without Full Disk Access.
+- **It is no error by itself,** and it is shown with `--quiet` too. `status --json` has it as the `advice` for each name.
+- **What `skip` names isn't in it.**
+
+[full-disk-access.md](full-disk-access.md) says what else the access allows, and what works without it.
+
 ### Commands in `kitroll.toml`
 
 An app that only exports its settings itself has [two commands](app-settings.md#a-pair-of-commands) in this Mac's
@@ -500,7 +521,8 @@ or wait are one line, as in [`save`](#save).
 
 "Seen, not saved" also names each app that kitroll found no settings of, with
 [where to look for them](app-settings.md#where-to-look). It does so each time. To hide a line, add its name to `skip` in
-[`kitroll.toml`](settings-repo.md#kitrolltoml).
+[`kitroll.toml`](settings-repo.md#kitrolltoml). What kitroll can't read without Full Disk Access isn't there, but in
+[the message about that](#full-disk-access).
 
 `--json` prints one JSON object, for scripts. It has names and no values. If a part of the setup can't be read, it
 prints an error instead.
@@ -512,7 +534,7 @@ prints an error instead.
 | `pushed` | `false` if the last save couldn't be pushed yet |
 | `to_save` | a list of `name` and `change`, which is `new`, `changed`, `gone` or `under skip` |
 | `waiting` | a list of `name` and `why`, which is empty if it was never tried. For what is left to a person, it is what they have to do, without the value |
-| `not_saved` | a list of `name` and `advice` |
+| `not_saved` | a list of `name` and `advice`. What kitroll can't read without [Full Disk Access](#full-disk-access) is here, with how to turn it on |
 
 ### config
 

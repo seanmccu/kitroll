@@ -16,6 +16,7 @@ from kitroll.compare import (
     gaps,
     never_got,
     only,
+    protected,
     still_waiting,
     store,
     summary,
@@ -270,6 +271,23 @@ def test_gaps_leave_out_what_is_skipped_or_differs(tmp_path: Path) -> None:
     things.unsaved = {"thing a": "do this", "thing b": "do this", "thing c": "do this"}
     others.unsaved = {"other d": "do that"}
     assert gaps(setup.compare(), ["thing b"]) == {"thing c": "do this", "other d": "do that"}
+
+
+def test_what_needs_full_disk_access_is_what_cant_be_read_and_what_an_apply_couldnt_set(tmp_path: Path) -> None:
+    things, others = Shelf({"thing box a": "mac", "thing box b": "mac", "thing c": "mac"}), Shelf({}, "other")
+    setup = Setup(tmp_path, things, others)
+    things.store(setup.folder, [Item(name, "folder") for name in things.mac])
+    waiting.write(setup.list, {"thing c": "why"})
+    things.cant_change = ["thing box a", "thing box b", "thing c"]
+    others.cant_read = ["other d", "other e"]
+    # What waits is for an apply, whoever asks
+    assert protected(setup.compare(), ()) == ["thing c", "other d", "other e"]
+    assert protected(setup.compare(), ["thing box a"]) == ["thing box a", "thing c", "other d", "other e"]
+    # What is left out on purpose needs nothing, also if a part can't be read
+    setup.skip = ["thing c", "other d"]
+    assert protected(setup.compare(), ()) == ["other e"]
+    others.unreadable = KitrollError("why")
+    assert protected(setup.compare(), ()) == ["other e"]
 
 
 # Another Mac's folder in the place of this Mac

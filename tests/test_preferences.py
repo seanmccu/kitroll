@@ -10,7 +10,7 @@ from defaults import Defaults
 
 from kitroll import preferences
 from kitroll.errors import KitrollError
-from kitroll.preferences import Protected, read, write
+from kitroll.preferences import Protected, can_write, read, write
 from kitroll.runner import Completed, SubprocessRunner
 
 EDITOR = "com.example.editor"
@@ -61,18 +61,21 @@ def test_a_write_leaves_the_other_settings_alone(defaults: Defaults, this_mac_on
 def test_a_protected_domain_isnt_one_without_settings(defaults: Defaults, this_mac_only: bool, sandboxed: bool) -> None:
     assert read(defaults, EDITOR, this_mac_only=this_mac_only) == {}
     defaults.protect(EDITOR, this_mac_only=this_mac_only, sandboxed=sandboxed)
-    with pytest.raises(Protected, match=f"^macOS doesn't let kitroll read the settings of {EDITOR}. .* Full Disk Acc"):
+    with pytest.raises(Protected, match=r"^kitroll needs Full Disk Access to read it$"):
         read(defaults, EDITOR, this_mac_only=this_mac_only)
     with pytest.raises(Protected):
         write(defaults, EDITOR, {"size": 14}, this_mac_only=this_mac_only)
+    assert not can_write(EDITOR, this_mac_only=this_mac_only)
     assert read(defaults, EDITOR, this_mac_only=not this_mac_only) == {}
+    assert can_write(EDITOR, this_mac_only=not this_mac_only)
 
 
 def test_what_macos_lets_only_be_read_isnt_changed(defaults: Defaults) -> None:
     defaults.set(EDITOR, {"size": 12})
+    assert can_write(EDITOR)
     defaults.protect_from_changes(EDITOR)
-    assert read(defaults, EDITOR) == {"size": 12}
-    with pytest.raises(Protected, match=f"^macOS doesn't let kitroll change the settings of {EDITOR}. .* Full Disk Ac"):
+    assert read(defaults, EDITOR) == {"size": 12} and not can_write(EDITOR)
+    with pytest.raises(Protected, match=r"^kitroll needs Full Disk Access to change it$"):
         write(defaults, EDITOR, {"size": 14})
 
 

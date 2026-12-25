@@ -55,6 +55,7 @@ class Comparison:
     waiting: Mapping[str, str] = field(default_factory=dict)  # what still waits for an apply, and why
     unsure: Collection[str] = ()  # what of it waits only because the part can't tell now whether this Mac has it
     problem: KitrollError | None = None  # why this Mac can't be read. A save and an apply leave the part alone then
+    skip: Collection[str] = ()  # what is left out on purpose, by the names of items and groups
 
 
 def compare(
@@ -73,7 +74,7 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
         here = {item.name: item for item in part.read() if not is_named(item, skip)}
     except (KitrollError, OSError) as e:
         problem = e if isinstance(e, KitrollError) else KitrollError(str(e))
-        return Comparison(part, tuple(saved.values()), waiting=may_wait, problem=problem)
+        return Comparison(part, tuple(saved.values()), waiting=may_wait, problem=problem, skip=skip)
     # What may be here is no reason to take it out of the folder
     missing = saved.keys() - here.keys() - skipped - may_wait.keys()
     unsure = {name: reason for name in missing if (reason := part.why_unsure(saved[name]))}
@@ -84,7 +85,7 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
         if name in skipped or not _same(here.get(name), saved.get(name))
     )
     still = {difference.name: may_wait[difference.name] for difference in differences if difference.waiting}
-    return Comparison(part, tuple(saved.values()), differences, still, unsure.keys())
+    return Comparison(part, tuple(saved.values()), differences, still, unsure.keys(), skip=skip)
 
 
 def compare_folders(parts: Sequence[Part], other: Path, folder: Path, skip: Collection[str]) -> list[Comparison]:
@@ -135,6 +136,17 @@ def gaps(comparisons: Sequence[Comparison], skip: Collection[str]) -> dict[str, 
     known = {difference.name for comparison in comparisons for difference in comparison.differences} | set(skip)
     found = {name: advice for comparison in comparisons for name, advice in comparison.part.gaps().items()}
     return {name: advice for name, advice in found.items() if name not in known}
+
+
+def protected(comparisons: Sequence[Comparison], wanted: Collection[str]) -> list[str]:
+    """What needs Full Disk Access, by the names of items or groups: what can't be read without it, and what an apply
+    couldn't set of what is wanted, by name, or waits for one. Not what is under skip."""
+    return [
+        name
+        for c in comparisons
+        for name in c.part.protected([d.item for d in c.differences if d.waiting or d.name in wanted])
+        if name not in c.skip
+    ]
 
 
 def store(comparisons: Sequence[Comparison], folder: Path) -> None:

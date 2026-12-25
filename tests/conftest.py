@@ -7,7 +7,7 @@ from pathlib import Path
 import apples
 import pytest
 
-from kitroll import apps, log, preferences
+from kitroll import apps, full_disk_access, log, preferences
 from kitroll.home import Home
 
 
@@ -21,6 +21,13 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Home:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(preferences, "HOME", tmp_path)
     return Home(tmp_path / ".kitroll")
+
+
+@pytest.fixture(autouse=True)
+def started_by_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """So that no test depends on the app that it runs in, or on SSH."""
+    monkeypatch.delenv(full_disk_access.STARTED_BY, raising=False)
+    monkeypatch.delenv(full_disk_access.OVER_SSH, raising=False)
 
 
 @pytest.fixture(scope="session")

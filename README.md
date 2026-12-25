@@ -13,7 +13,7 @@ clean Mac in 20 minutes, not counting large downloads.
 - **Apps and command-line tools,** installed again by Homebrew.
 - **macOS settings,** such as the Dock and its apps, Finder, keyboard shortcuts and the trackpad, without picking them
   one by one. Terminal's profiles too.
-- **App settings,** for any app that keeps them where macOS expects them or that can export them itself, and Safari's.
+- **App settings,** for any app that keeps them where macOS expects them or that can export them itself.
 - **Config files** you name, such as `.zprofile` and `.gitconfig`.
 - **A checklist** for what only you can do, such as privacy permissions and signing in.
 
@@ -78,7 +78,10 @@ By design, and `kitroll status` can't point these out to you:
 - **Config files you didn't list.** `kitroll status` names the usual ones it sees, not every file there is.
 - **macOS settings that aren't on kitroll's list.**
   [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is. Those
-  of Safari and Apple's other apps come later.
+  of Apple's other apps come later, but for Safari's.
+- **Safari's settings, and which of its extensions are on.** The settings are few and quick to set by hand. Between Macs
+  with one Apple Account, iCloud syncs bookmarks, tabs, history and profiles, and "Share across devices" in Safari's
+  Extensions settings turns on the same extensions.
 - **What an app keeps in a place of its own,** such as a database, unless you add the commands with which the app
   exports and imports it. kitroll shows them before it runs them on a Mac. Without them, it saves what is where macOS
   expects it, but for what looks private or like the app's own state. `kitroll status` names the apps that it found
@@ -98,6 +101,7 @@ differs, `kitroll apply` says what to do.
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
 | [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and why to close your apps first |
+| [full-disk-access.md](https://github.com/seanmccu/kitroll/blob/main/docs/full-disk-access.md) | what Full Disk Access is for, how to turn it on, and what works without it |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) | how to use kitroll with several Macs, with an example |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |
