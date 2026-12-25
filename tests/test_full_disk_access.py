@@ -10,6 +10,7 @@ from desktop import Desktop
 
 from kitroll.full_disk_access import OVER_SSH, STARTED_BY, how_to_turn_on, steps, what_it_allows
 from kitroll.parts import Step
+from kitroll.permissions import PANES
 from kitroll.runner import Completed
 from kitroll.system_settings import SETTINGS
 
@@ -46,8 +47,13 @@ def test_it_names_the_app_that_kitroll_runs_in(
         monkeypatch.setenv(STARTED_BY, started_by)
     assert how_to_turn_on(programs) == f"to turn it on for {name}, {ON}"
     assert what_it_allows() == "everything that runs in that app can then read your mail, messages and the like"
-    todo = f"turn on Full Disk Access for {name}"
-    assert {step.todo for step in steps(programs, ["setting a"])} == {todo}
+    # As the step for an app that somebody allowed it, since both are one step then
+    todo, place = PANES["full_disk_access"].todo, PANES["full_disk_access"].place
+    assert steps(programs, ["setting a", "setting b"]) == [
+        Step(todo, f"for {name}, to get setting a, setting b", place),
+        Step(todo, "only if everything that runs in that app may read your mail, messages and the like", place),
+        Step(todo, "then quit that app and open it again", place),
+    ]
 
 
 def test_it_says_so_too_if_nothing_says_which_apps_run(programs: Programs, monkeypatch: pytest.MonkeyPatch) -> None:

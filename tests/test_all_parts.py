@@ -2,17 +2,19 @@
 
 from pathlib import Path
 
+import pytest
 from brew import Brew
 from bundles import install
 from defaults import Defaults
 from macs import Programs
+from privacy import Privacy
 
-from kitroll import approved
+from kitroll import approved, permissions
 from kitroll.all_parts import Mac, parts_of
 from kitroll.machine_file import App, MachineFile
 
 
-def test_each_part_gets_what_it_works_with(tmp_path: Path, applications: Path) -> None:
+def test_each_part_gets_what_it_works_with(tmp_path: Path, applications: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / ".zprofile").write_text("x")
     brew = Brew(tmp_path)
     brew.here = ['cask "viewer"']
@@ -21,6 +23,9 @@ def test_each_part_gets_what_it_works_with(tmp_path: Path, applications: Path) -
     Defaults(tmp_path).set("com.apple.dock", {"autohide": True})
     Defaults(tmp_path).set("com.example.viewer", {"theme": "dark"})
     install(applications, "Editor", "com.example.editor")
+    privacy = Privacy(tmp_path)
+    privacy.allow("kTCCServiceAccessibility", "com.example.viewer")
+    monkeypatch.setattr(permissions, "RECORD", privacy.record)
     editor = App(save='echo x > "$KITROLL_FILE"', apply="true")
     choices = MachineFile(files=(".zprofile",), apps={"com.example.editor": editor})
     parts = parts_of(Mac(tmp_path, Programs(), choices, tmp_path / "approved.json"))
@@ -32,6 +37,7 @@ def test_each_part_gets_what_it_works_with(tmp_path: Path, applications: Path) -
         "setting com.apple.dock autohide",
         "setting com.example.viewer theme",
         "export com.example.editor",
+        "permission accessibility com.example.viewer",
         "system power_ac_sleep",
     ]
     assert len({part.noun for part in parts}) == len(parts)

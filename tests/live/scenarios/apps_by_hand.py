@@ -55,7 +55,7 @@ def run(world: World, results: Results) -> None:
     world.brew("uninstall", "--quiet", "--cask", CASK)
 
 
-def make_up() -> None:
-    contents = MADE_UP / "Contents"
+def make_up(path: Path = MADE_UP, identifier: str = IDENTIFIER) -> None:
+    contents = path / "Contents"
     contents.mkdir(parents=True)
-    (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": IDENTIFIER}))
+    (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": identifier}))

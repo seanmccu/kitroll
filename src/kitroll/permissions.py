@@ -19,7 +19,7 @@ from kitroll import files, toml_file
 from kitroll.app_settings import installed
 from kitroll.casks import App
 from kitroll.errors import KitrollError
-from kitroll.parts import Commands, Item, Result
+from kitroll.parts import Commands, Item, Place, Result, Step, pane
 from kitroll.runner import Runner
 from kitroll.saved_settings import is_apples, without_home
 
@@ -39,32 +39,44 @@ class Pane:
 
     kind: str
     known_as: str  # what macOS calls it, in its record or in its list of extensions
-    label: str  # what System Settings calls it
+    todo: str
+    place: Place
+
+
+def _privacy(service: str, label: str, anchor: str) -> Pane:
+    todo = f"allow {label} in System Settings > Privacy & Security"
+    return Pane(PERMISSION, service, todo, pane(f"com.apple.settings.PrivacySecurity.extension?{anchor}"))
+
+
+def _extensions(category: str, label: str) -> Pane:
+    known_as = f"com.apple.system_extension.{category}"
+    todo = f"allow the extension in System Settings > General > Login Items & Extensions > {label}"
+    return Pane(EXTENSION, known_as, todo, pane(f"com.apple.ExtensionsPreferences?extensionPointIdentifier={known_as}"))
 
 
 # By the name of their table in the file. Which one an extension is in is saved, since a Mac that doesn't have the
-# extension yet can't tell
+# extension yet can't tell. Each was opened on macOS 27.2.1, but of those for extensions only the one for the network
 PANES = {
-    "accessibility": Pane(
-        PERMISSION, "kTCCServiceAccessibility", "Accessibility (Device Control and Data Access in macOS 27)"
+    "accessibility": _privacy(
+        "kTCCServiceAccessibility",
+        "Accessibility (Device Control and Data Access in macOS 27)",
+        "Privacy_Accessibility",
     ),
-    "camera_extension": Pane(EXTENSION, "com.apple.system_extension.cmio", "Camera Extensions"),
-    "driver_extension": Pane(EXTENSION, "com.apple.system_extension.driver_extension", "Driver Extensions"),
-    "endpoint_security": Pane(
-        EXTENSION, "com.apple.system_extension.endpoint_security", "Endpoint Security Extensions"
+    "camera_extension": _extensions("cmio", "Camera Extensions"),
+    "driver_extension": _extensions("driver_extension", "Driver Extensions"),
+    "endpoint_security": _extensions("endpoint_security", "Endpoint Security Extensions"),
+    "full_disk_access": _privacy("kTCCServiceSystemPolicyAllFiles", "Full Disk Access", "Privacy_AllFiles"),
+    "input_monitoring": _privacy("kTCCServiceListenEvent", "Input Monitoring", "Privacy_ListenEvent"),
+    "network_extension": _extensions("network_extension", "Network Extensions"),
+    "screen_recording": _privacy(
+        "kTCCServiceScreenCapture", "Screen & System Audio Recording", "Privacy_ScreenCapture"
     ),
-    "full_disk_access": Pane(PERMISSION, "kTCCServiceSystemPolicyAllFiles", "Full Disk Access"),
-    "input_monitoring": Pane(PERMISSION, "kTCCServiceListenEvent", "Input Monitoring"),
-    "network_extension": Pane(EXTENSION, "com.apple.system_extension.network_extension", "Network Extensions"),
-    "screen_recording": Pane(PERMISSION, "kTCCServiceScreenCapture", "Screen & System Audio Recording"),
 }
-TABLES = {pane.known_as: table for table, pane in PANES.items()}
-# Where System Settings has them
-WHERE = {PERMISSION: "Privacy & Security", EXTENSION: "General > Login Items & Extensions"}
+TABLES = {its.known_as: table for table, its in PANES.items()}
 
 COLUMNS = "enabled\tactive\tteamID\tbundleID (version)\tname\t[state]"
 # The first column is a * for one that is on, and the last one says more
-ROW = re.compile(r"(?P<on>\*?)\t\*?\t[^\t]*\t(?P<identifier>[^\t ]+) \([^\t]*\)\t(?P<name>[^\t]*)\t\[(?P<state>.+)\]")
+ROW = re.compile(r"(?P<on>\*?)\t\*?\t[^\t]*\t(?P<identifier>[^\t ]+) \([^\t]*\)\t[^\t]*\t\[(?P<state>.+)\]")
 # The states of an extension that nobody approved, that was turned off or that is on its way out. macOS has others that
 # are only on the way to on, such as while an app updates
 OFF = {
@@ -119,9 +131,10 @@ class Permissions:
     def _extensions(self, here: Collection[App]) -> Iterator[tuple[Item, bool | None]]:
         """The same for system extensions."""
         printed = self._runner.run(["systemextensionsctl", "list"]).stdout.decode("utf-8", "replace")
-        for table, identifier, name, allowed in _listed(printed):
-            if any(os.path.exists(app.path / INSIDE / f"{identifier}.systemextension") for app in here):
-                yield _item(table, identifier, name), allowed
+        for table, identifier, allowed in _listed(printed):
+            inside = f"{INSIDE}/{identifier}.systemextension"
+            if app := next((app for app in here if os.path.exists(app.path / inside)), None):
+                yield _item(table, identifier, app.name), allowed
             elif allowed:
                 _log.debug(f"{EXTENSION} {table} {identifier} isn't saved: no app here has it")
 
@@ -131,6 +144,9 @@ class Permissions:
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         """Nothing: every item has a step, so the core gives this none."""
         return iter(())
+
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
+        return {}
 
     def load(self, folder: Path) -> list[Item]:
         checklist = folder / CHECKLIST
@@ -166,10 +182,12 @@ class Permissions:
 
 
 def _item(table: str, identifier: str, name: str) -> Item:
-    """Only the identifier counts, as for a download: the name can change with a version."""
-    pane = PANES[table]
-    step = f"allow {name} in System Settings > {WHERE[pane.kind]} > {pane.label}"
-    return Item(f"{pane.kind} {table} {identifier}", shown=name, group=pane.kind, step=step)
+    """name is the app's. Only the identifier counts, as for a download: the name can change with a version."""
+    its = PANES[table]
+    about = f"for {name}"
+    if its.kind == EXTENSION:
+        about += ". Open the app first: its extension is in the list only after the app has asked for it"
+    return Item(f"{its.kind} {table} {identifier}", shown=name, group=its.kind, step=Step(its.todo, about, its.place))
 
 
 def _recorded() -> list[tuple[str, str, int, int]]:
@@ -186,10 +204,9 @@ def _recorded() -> list[tuple[str, str, int, int]]:
     return found
 
 
-def _listed(printed: str) -> Iterator[tuple[str, str, str, bool | None]]:
-    """The table, the identifier and the name of each extension, and whether it is on. None if that can't be told. The
-    first line has how many there are, and each category has a heading, the names of the columns, and a line for each
-    extension."""
+def _listed(printed: str) -> Iterator[tuple[str, str, bool | None]]:
+    """The table and the identifier of each extension, and whether it is on. None if that can't be told. The first line
+    has how many there are, and each category has a heading, the names of the columns, and a line for each extension."""
     first, *lines = printed.split("\n")
     table, found = "", []
     for line in lines:
@@ -204,4 +221,4 @@ def _listed(printed: str) -> Iterator[tuple[str, str, str, bool | None]]:
         )
     for table, row in found:
         on = False if row["state"] in OFF else True if row["on"] else None
-        yield table, row["identifier"], row["name"] or row["identifier"], on
+        yield table, row["identifier"], on
