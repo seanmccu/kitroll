@@ -3,7 +3,9 @@ does run in some of these tests, with a home folder in tmp_path."""
 
 import importlib.util
 import os
+import signal
 import subprocess
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
@@ -12,8 +14,8 @@ from zipfile import ZipFile
 import machines
 import pytest
 from git_server import PASSWORD
-from machines import TOKEN, Kitroll, Results, Stopped, World
-from scenarios import Scenario, Skip, every
+from machines import TOKEN, Kitroll, Results, Stopped, World, at_a_terminal
+from scenarios import Scenario, Skip, every, new_mac
 
 from kitroll.remote import why_not_private
 
@@ -127,6 +129,59 @@ def test_a_run_goes_on_after_a_failure_and_reports_every_scenario(
     with pytest.raises(SystemExit):
         live.main(["run", "--only", "passing"])
     assert "there is no scenario passing" in capsys.readouterr().err
+
+
+def test_a_scenario_that_needs_a_mac_of_its_own_runs_only_when_it_is_named(
+    live: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ran: list[str] = []
+    scenarios = [
+        Scenario("alone", "", lambda world, _: ran.append(world.kitroll("config") and "alone"), alone=True),
+        Scenario("one-of-many", "", lambda world, _: ran.append(world.kitroll("config") and "one-of-many")),
+    ]
+    monkeypatch.setattr(live, "every", lambda: scenarios)
+    assert live.main(["run"]) == 0
+    assert ran == ["one-of-many"] and "Not run: alone" in capsys.readouterr().out
+    assert live.main(["run", "--only", "alone"]) == 0
+    assert ran == ["one-of-many", "alone"]
+    assert [scenario.name for scenario in every() if scenario.alone] == ["new-mac"]
+
+
+def test_homebrew_is_never_taken_away_from_a_real_mac(monkeypatch: pytest.MonkeyPatch) -> None:
+    def too_late(*_: object, **__: object) -> None:
+        raise AssertionError("this may only be reached in a VM")
+
+    # Stand-ins for all that it uses, since these tests run on real Macs, and in CI in a VM too
+    monkeypatch.setattr(machines, "vm_flag", lambda: "0")
+    monkeypatch.setattr(new_mac, "urlopen", too_late)
+    monkeypatch.setattr(subprocess, "run", too_late)
+    with pytest.raises(SystemExit, match="nothing was run, since this isn't a Mac in a VM"):
+        new_mac.take_homebrew_away()
+
+
+def test_the_script_for_a_new_mac_installs_the_kitroll_under_test(tmp_path: Path) -> None:
+    ours = (machines.ROOT / "setup.sh").read_text(encoding="utf-8").splitlines()
+    tested = new_mac.script(tmp_path / "kitroll.whl").splitlines()
+    changed = [line for line, was in zip(tested, ours, strict=True) if line != was]
+    assert changed == [f'KITROLL="{tmp_path}/kitroll.whl"']
+
+
+def test_a_scenario_can_close_the_window_that_something_runs_in(tmp_path: Path) -> None:
+    here, late = tmp_path / "here", tmp_path / "late"
+    # The one that it started goes too
+    command = ["/bin/sh", "-c", f'(sleep 3; touch "{late}") & touch "{here}"; echo shown >&2; wait']
+    started = time.monotonic()
+    done = at_a_terminal(command, "", env=os.environ, cwd=tmp_path, until=here.exists)
+    assert done.returncode == -signal.SIGHUP and "shown" in done.stderr
+    assert time.monotonic() - started < 3 and not late.exists()
+
+
+def test_what_a_program_left_running_doesnt_hold_up_a_scenario(tmp_path: Path) -> None:
+    command = ["/bin/sh", "-c", "echo shown >&2; sleep 3 & exit 4"]
+    started = time.monotonic()
+    done = at_a_terminal(command, "", env=os.environ, cwd=tmp_path)
+    assert done.returncode == 4 and "shown" in done.stderr
+    assert time.monotonic() - started < 2
 
 
 def test_the_settings_repo_is_private_and_git_is_signed_in_to_it(

@@ -2,7 +2,8 @@
 and apps. pytest doesn't run it, and it refuses to run on a Mac that isn't a VM. CI runs it on pull requests into main.
 
   uv run --locked python tests/live list                      what each scenario checks
-  uv run --locked python tests/live run                       every scenario, with this checkout's kitroll
+  uv run --locked python tests/live run                       every scenario, with this checkout's kitroll, but not
+                                                              one that needs a Mac of its own
   uv run --locked python tests/live run --only config-files   one scenario
   uv run --locked python tests/live run --kitroll <wheel>     with the kitroll in that wheel
 
@@ -39,9 +40,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.what == "list":
         for scenario in scenarios:
             print(f"{scenario.name}\n  {scenario.about}")
+            if scenario.alone:
+                print("  It needs a Mac of its own, so it runs only with --only.")
         return 0
     refuse_a_real_mac()
-    chosen = [scenario for scenario in scenarios if not args.only or scenario.name in args.only]
+    chosen = [scenario for scenario in scenarios if (scenario.name in args.only if args.only else not scenario.alone)]
     if unknown := set(args.only or ()) - {scenario.name for scenario in chosen}:
         parser.error(f"there is no scenario {', '.join(sorted(unknown))}: list shows them")
 

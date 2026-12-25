@@ -24,8 +24,9 @@ from the other one with [`kitroll compare`](cli.md#compare).
 ## Set up the laptop like the desktop
 
 The desktop is in the repo already. It has no screen, and is always on. The laptop is new. It needs
-[what the first Mac needed](../README.md#start): Homebrew, gitleaks, and git that is signed in. Add it as it is, but for
-what you delete from [the list](cli.md#the-list-in-your-editor) that opens:
+[what the first Mac needed](../README.md#start): Homebrew, gitleaks, and git that is signed in.
+[The command for a new Mac](new-mac.md) installs that, without a URL. Add the laptop as it is, but for what you delete
+from [the list](cli.md#the-list-in-your-editor) that opens:
 
 ```
 kitroll add-mac https://github.com/you/my-macs.git --name laptop

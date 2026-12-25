@@ -99,6 +99,30 @@ the settings repo as a new one, and `kitroll restore-mac` restores one that the 
   [waits](#what-waits) until the apply. It removes a list that is there from an earlier time. That one could say that
   nothing waits, and the next save would empty the folder.
 
+## One command for a new Mac
+
+`setup.sh` installs what kitroll needs and kitroll, and hands over to `kitroll restore-mac`. [new-mac.md](new-mac.md)
+says what it does.
+
+- **It is a bash script,** because a new Mac has nothing else: Python and git come only with Apple's command line tools.
+  So it does as little as it can, and all that is about the setup itself is kitroll's.
+- **It keeps no notes on how far it got.** Each step looks whether its result is there, so a run that was stopped, and a
+  step that somebody did by hand, are the same to it.
+- **It is started with `/bin/bash -c "$(curl ...)"`,** as Homebrew's installer is, and not with a pipe. A pipe would be
+  its input, and nobody could answer a question. Its last line starts it, so half a download does nothing.
+- **It installs one kitroll, which it names.** Homebrew and the tools are the newest, as
+  [apps](#homebrew-installs-the-apps) are.
+- **Full Disk Access comes first,** since macOS gives it only to an app that starts after it was turned on.
+  [kitroll says it too](#full-disk-access-is-said-once), but only after the install and the sign-in. macOS has no way to
+  ask whether it is on, so the script looks whether it could read a file that needs it. It isn't the list of these
+  permissions itself (`TCC.db`), which macOS 27 keeps from every app.
+- **The password is asked by `sudo`, and the script never has it.** While Homebrew is being installed, the script keeps
+  `sudo` from forgetting it, and then makes it forget. During the apps, Homebrew asks again: it makes `sudo` forget the
+  password before its own first use. Storing it, or turning that off, would leave the Mac open to all that is installed.
+- **An apply that leaves something waiting isn't an error of the script,** though kitroll exits with 1. On a new Mac it
+  is normal, and the Mac is set up.
+- **It has no log.** What it runs shows its output as always, and kitroll logs what it does.
+
 ## Taking something from another Mac
 
 With a complete folder for each Mac, a change that is wanted on every Mac is made once and then taken on each of the

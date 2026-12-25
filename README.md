@@ -24,13 +24,26 @@ you choose it.
 
 **What it's not for:** Windows and Linux, documents and photos, and passwords, licenses or any other secret.
 
+## Set up a new Mac
+
+One command in Terminal, for a Mac that your settings repo has: it was wiped, or takes the place of an old one.
+
+```
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/seanmccu/kitroll/main/setup.sh)" setup https://github.com/you/my-macs.git --name desktop
+```
+
+It installs Homebrew, git, kitroll and what that needs, signs in to GitHub, and restores the Mac called `desktop`. It
+asks before it changes your setup. If it stops, run it again: it goes on from there.
+[docs/new-mac.md](https://github.com/seanmccu/kitroll/blob/main/docs/new-mac.md) says what each step does, what differs
+over SSH, and what to run while this repo is private.
+
 ## Start
 
-It needs [Homebrew](https://brew.sh), git, signed in to where your repos are, and
-[gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save. And it needs a private repo
-of your own, which can be empty.
+**Your first Mac** needs a private git repo of your own, which can be empty, and what kitroll needs. The command above
+installs that if you leave out what comes after `setup`. By hand, it is [Homebrew](https://brew.sh), git, signed in to
+where your repos are, and [gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save.
 
-**Add this Mac to the settings repo as a new one,** such as your first Mac:
+**Add this Mac to the settings repo as a new one:**
 
 ```
 kitroll add-mac https://github.com/you/my-macs.git
@@ -100,6 +113,7 @@ and what you allowed an app, such as Accessibility, Full Disk Access or a system
 | Page | What it's for |
 |---|---|
 | [cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) | the command-line interface |
+| [new-mac.md](https://github.com/seanmccu/kitroll/blob/main/docs/new-mac.md) | the one command for a new Mac: its steps, its questions, and how it goes over SSH |
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
 | [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and why to close your apps first |
