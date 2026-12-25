@@ -475,11 +475,16 @@ $ kitroll status
     file .vimrc
 ==> Seen, not saved
     !! file .gitconfig: to keep it, add it to files in kitroll.toml
+    !! setting com.example.viewer: no settings of Viewer found. Look for a config file in ~/.viewer
 ```
 
 What is only different is under "To save", because kitroll can't tell which side is newer:
 [an apply](design.md#which-side-wins) would put back what the folder has. The settings of an app that leave the folder
 or wait are one line, as in [`save`](#save).
+
+"Seen, not saved" also names each app that kitroll found no settings of, with
+[where to look for them](app-settings.md#where-to-look). It does so each time. To hide a line, add its name to `skip` in
+[`kitroll.toml`](settings-repo.md#kitrolltoml).
 
 `--json` prints one JSON object, for scripts. It has names and no values. If a part of the setup can't be read, it
 prints an error instead.

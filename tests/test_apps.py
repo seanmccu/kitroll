@@ -9,6 +9,7 @@ from brew import Brew
 from bundles import install
 
 from kitroll.apps import Apps
+from kitroll.casks import read_casks
 from kitroll.compare import apply, compare, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
@@ -32,7 +33,7 @@ def brew(tmp_path: Path) -> Brew:
 
 
 def part_of(brew: Brew, choices: MachineFile | None = None) -> Apps:
-    return Apps(brew.home, brew, choices or MachineFile())
+    return Apps(brew.home, brew, choices or MachineFile(), lambda: read_casks(brew))
 
 
 def items(*names: str) -> list[Item]:

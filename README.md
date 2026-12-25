@@ -70,7 +70,8 @@ By design, and `kitroll status` can't point these out to you:
   of Safari and Apple's other apps come later.
 - **What an app keeps in a place of its own,** such as a database, unless you add the commands with which the app
   exports and imports it. kitroll shows them before it runs them on a Mac. Without them, it saves what is where macOS
-  expects it, but for what looks private or like the app's own state.
+  expects it, but for what looks private or like the app's own state. `kitroll status` names the apps that it found
+  nothing of, with where to look.
   [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) says how to tell, and what you
   can do.
 - **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
