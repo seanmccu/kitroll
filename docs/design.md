@@ -115,7 +115,8 @@ says what it does.
 - **Full Disk Access comes first,** since macOS gives it only to an app that starts after it was turned on.
   [kitroll says it too](#full-disk-access-is-said-once), but only after the install and the sign-in. macOS has no way to
   ask whether it is on, so the script looks whether it could read a file that needs it. It isn't the list of these
-  permissions itself (`TCC.db`), which macOS 27 keeps from every app.
+  permissions itself (`TCC.db`): Apple's notes for macOS 27.0 say that apps can no longer access it directly, so the
+  script doesn't rely on it.
 - **The password is asked by `sudo`, and the script never has it.** While Homebrew is being installed, the script keeps
   `sudo` from forgetting it, and then makes it forget. During the apps, Homebrew asks again: it makes `sudo` forget the
   password before its own first use. Storing it, or turning that off, would leave the Mac open to all that is installed.
@@ -474,6 +475,9 @@ part `permissions.py` reads both, and each item is a step for a person. What is 
 
 - **kitroll never changes the record.** macOS lets only a person allow something, and a tool that could get around that
   is what the record protects from. It is opened read-only, and never copied.
+- **A later macOS may close it.** Apple's
+  [notes for macOS 27.0](https://developer.apple.com/documentation/macos-release-notes/macos-27-release-notes)
+  say that apps can no longer access it directly. On 27.2.1, Terminal and SSH can still read it with Full Disk Access.
 - **An entry counts if it is allowed, and is for an app that is here and isn't Apple's.** The record also has what was
   refused, what programs without an app were allowed, and entries that System Settings doesn't show. Those seem to be of
   apps that are gone, though nothing that Apple documents says so. A step for one would be about something that isn't
