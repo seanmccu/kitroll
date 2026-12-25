@@ -12,6 +12,7 @@ the same pull request. Why kitroll works the way it does is in [design.md](desig
 | [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
 | [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
 | [`kitroll compare`](#compare) | shows what differs from another Mac in the settings repo, asks what to take, and gets it | this Mac, and its folder in the settings repo |
+| [`kitroll checklist`](#checklist) | goes through what only you can do on this Mac, and opens the right place for each step | nothing |
 | [`kitroll status`](#status) | shows what differs, what waits for an apply and what isn't saved | nothing |
 | [`kitroll config`](#config) | shows the settings and where each came from | nothing |
 
@@ -69,19 +70,22 @@ error, standard output is empty. A script should ignore fields it doesn't know.
 A command that needs an answer asks on standard error, and reads the answer from standard input. It only asks when both
 are a terminal, and without `--quiet`, so it never waits for an answer in a script. Every question has an option to use
 instead, such as `--no-confirm`: with that one, a command goes ahead with what it lists, without asking. It is no answer
-to anything else, such as what this Mac is called.
+to anything else, such as what this Mac is called. Only the questions of [`checklist`](#checklist) have no option, since
+they decide nothing. `restore-mac` leaves them out with `--no-confirm`.
 
 | Question | Answers |
 |---|---|
 | `<question> [y/N]` | `y` or `yes`. `n`, `no` or only Return is a no |
 | `<question> [<default>]` | a text. Only Return takes the default |
 | `<question> [numbers such as 3 5-8, or Return for none]` | any numbers from the list above it, and ranges of them. Only Return picks none |
+| `<question> [Return opens it, n is the next step, q stops]` | only Return, or one of the letters. Ctrl+D stops too |
 
 An answer that doesn't fit is asked again, also if only a part of it is wrong. [`add-mac`](#the-list-in-your-editor)
 also opens a list in your editor.
 
 Without an answer, the command stops there and exits with 1, and the error names the option to use instead. Only
-[`compare`](#compare) does without one in a script: it shows what differs, and that is no error.
+[`compare`](#compare) and [`checklist`](#checklist) do without one in a script: they show what differs or is left to do,
+and that is no error.
 
 ```
 kitroll: error: stopped: "Save this?" needs an answer. Give it at a terminal and without --quiet, or use --no-confirm
@@ -107,10 +111,10 @@ version and wrong usage leave none.
   how long it took, what was printed and asked, and where in the code an error nobody expected came from. So it names
   apps, settings and folders, and also Terminal's profiles, input sources and the menu items that have a shortcut. It
   also names what an app has stored and isn't saved, with [the reason](app-settings.md#what-is-left-out).
-- **What never is:** the value of a setting, the answer to a question, what a program was given on standard input or in
-  its environment, what it printed, and the text of a config file or of an app's export. `***` stands in the place of a
-  value, and of what signs in to a host in a URL. The screen does show values, and the end of what a failed program
-  printed.
+- **What never is:** the value of a setting, the answer to a question, your own steps for the checklist, what a program
+  was given on standard input or in its environment, what it printed, and the text of a config file or of an app's
+  export. `***` stands in the place of a value, and of what signs in to a host in a URL. The screen does show values,
+  and the end of what a failed program printed.
 
 `--verbose` shows the log's lines on standard error as they happen, and so does the environment variable
 `KITROLL_DEBUG=1`. The format of the log can change in any version.
@@ -150,6 +154,7 @@ needs it, every command that looks at this Mac says so once, before it asks anyt
   without Full Disk Access.
 - **It is no error by itself,** and it is shown with `--quiet` too. `status --json` has it as the `advice` for each name.
 - **What `skip` names isn't in it.**
+- **[`checklist`](#checklist) has it as a step instead,** if something waits for an apply because of it.
 
 [full-disk-access.md](full-disk-access.md) says what else the access allows, and what works without it.
 
@@ -172,7 +177,7 @@ Run these on this Mac, now and from then on? [y/N]
 - **`--no-confirm` doesn't approve them.** It is about the list of changes. With only `--no-confirm` or `--quiet`, or
   without somebody to ask, as in a script, nothing new or changed runs. A line names the apps that this is about.
 - **An approval counts until one of the app's two commands changes.** Until then they run in every `save` and `apply`,
-  and `status` and `compare` run the one that exports. `~/.kitroll/approved.json` remembers it.
+  and `status`, `compare` and `checklist` run the one that exports. `~/.kitroll/approved.json` remembers it.
 - **Without an approval, the rest goes on.** Those apps wait, and the next `save` or `apply` asks again. An apply that
   has something for one of them lists it as failed, with that reason.
 - **No other command shows them, asks or approves.** `status` names the apps whose commands weren't approved.
@@ -278,6 +283,7 @@ command puts that back.
    was last saved.
 3. It writes `repo.url` and `machine.name` to the settings file. From here on, this Mac is set up.
 4. It goes on as [`kitroll apply`](#apply) does: it lists what it would change on this Mac, asks, and does it.
+5. It ends with [the checklist](#checklist), for what is left to you.
 
 ```
 $ kitroll restore-mac https://github.com/you/my-macs.git --name desktop
@@ -292,8 +298,15 @@ Apply this to this Mac? [y/N] y
     ok file .zprofile
     ok cask viewer
     ok setting com.apple.dock tilesize
+==> Step 1 of 1: Clone your repos
+Go on? [Return or n is the next step, q stops]
 ```
 
+- **The checklist comes too if something failed, or if there was nothing to apply.** It doesn't after a no. If you stop
+  it with `q`, `kitroll checklist` shows it again.
+- **With `--no-confirm` or without a terminal,** it ends with one line in place of the checklist, which says how many
+  steps that has. Your own `steps` count here, unlike in the line of [`apply`](#apply): none of them is done on a Mac
+  that was just restored.
 - **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
 - **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with
   [`add-mac`](#add-mac).
@@ -404,14 +417,15 @@ Apply this to this Mac? [y/N] y
   ```
 - **An app with [commands](#commands-in-kitrolltoml) imports what was saved itself.** If that fails, the reason says
   where the file is, so that you can import it by hand.
-- **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it. For a
-  setting, the value to set is at the end of the line:
+- **What kitroll can't do itself is on [the checklist](#checklist),** and the apply ends with how many steps that has.
+  It waits until this Mac has it. The checklist and [`status`](#status) have the value to set:
 
   ```
-  ==> Left to you
-      system power_ac_sleep: run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never): 0
-      system remote_login: set Remote Login in System Settings > General > Sharing: on
+  ==> 2 steps are left to you: run kitroll checklist
   ```
+
+  There is no such line if the only step is to apply again, since the apply has just listed what failed. Your own
+  `steps` don't count either: kitroll can't tell whether they are done, and would name them after every apply.
 - **If it is stopped halfway,** such as when an SSH connection drops, the rest waits for the next apply.
 - **It changes nothing in the settings repo.**
 
@@ -492,6 +506,37 @@ and not on desktop".
   [settings-repo.md](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret) has more about that file.
 - **If a part of this Mac can't be read,** it is left alone, with a `FAIL` line, and you can take from the others.
 - **The other Mac's folder is never changed.**
+
+### checklist
+
+```
+kitroll checklist
+```
+
+Goes through what only you can do on this Mac, one step at a time: apps to download, settings that need an
+administrator, what an apply waits for, such as an app to close, and your own `steps` from
+[`kitroll.toml`](settings-repo.md#kitrolltoml). [checklist.md](checklist.md) says what is on it, and why.
+[`restore-mac`](#restore-mac) ends with it. It changes nothing and doesn't use the network: like [`status`](#status), it
+goes by what the last save or apply got from the settings repo.
+
+```
+$ kitroll checklist
+==> Step 1 of 2: download Viewer
+    from https://example.com/download
+Open this page? [Return opens it, n is the next step, q stops]
+==> Step 2 of 2: Clone your repos
+Go on? [Return or n is the next step, q stops]
+```
+
+- **Return opens the page, the app or the pane of System Settings, and goes on to the next step.** That one waits until
+  you are back. `n` goes on without opening anything, and `q` stops.
+- **Without a terminal it prints all steps,** asks and opens nothing, and exits with 0. That is also so if only the
+  output isn't one, as in `kitroll checklist > steps.txt`: somebody has to see a step to answer the question about it.
+- **With `--quiet` it says nothing about the steps,** and asks nothing. It prints only what went wrong.
+- **If something doesn't open,** a `!!` line says so, and the list goes on. That is no error.
+- **If a part of this Mac can't be read,** such as the apps on a Mac without Homebrew, a `FAIL` line says so and the
+  exit code is 1. All steps of that part are on the list then, since kitroll can't see which ones are done.
+- **It has no `--json`.** For a script, [`status --json`](#status) has what waits.
 
 ### status
 

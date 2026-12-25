@@ -20,7 +20,7 @@ from kitroll.compare import Comparison, compare, gaps, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.full_disk_access import STARTED_BY
 from kitroll.machine_file import App, MachineFile
-from kitroll.parts import Item
+from kitroll.parts import Item, Step
 from kitroll.runner import Completed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -468,6 +468,23 @@ def test_the_app_that_kitroll_runs_in_needs_another_way(
     way = "Viewer is running, and kitroll runs in it: close it, and run kitroll in another terminal or over SSH"
     assert said == ["Editor is running", way] and lost.written == []
     assert failed[f"setting {VIEWER} tabs"] == way and failed[f"setting {EDITOR} tabs"].endswith("apply again")
+
+
+def test_an_app_is_a_step_only_while_it_runs(lost: Mac, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever the reason was when an apply came to it."""
+    found = look(lost, folder)
+    waits = [(change.saved, "the app isn't on this Mac") for change in found.differences if change.saved]
+    settings = [item.name for item, _ in waits if item.group == f"setting {VIEWER}"]
+    assert settings and len(settings) < len(waits) and found.part.to_do(waits) == {}
+    lost.desktop.running.append(lost.applications / "Viewer.app")
+    close = Step("close Viewer", "with Quit in its menu, so that an apply can set its settings", then_apply=True)
+    assert found.part.to_do(waits) == dict.fromkeys(settings, close)
+    # Closing the one that kitroll runs in would stop kitroll
+    monkeypatch.setenv(STARTED_BY, VIEWER)
+    (step,) = set(found.part.to_do(waits).values())
+    assert step.text == "close Viewer and run kitroll in another terminal or over SSH, since kitroll runs in it"
+    lost.desktop.fails = True
+    assert found.part.to_do(waits) == {}
 
 
 def test_an_app_that_isnt_installed_waits(lost: Mac, folder: Path) -> None:

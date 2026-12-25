@@ -2,6 +2,7 @@
 ones that only touch files in the test's own home folder."""
 
 import json
+import shutil
 import stat
 import tomllib
 from collections.abc import Callable, Sequence
@@ -12,9 +13,10 @@ from bundles import install
 
 from kitroll import app_commands, approved
 from kitroll.app_commands import AppCommands
-from kitroll.compare import Comparison, compare, gaps, still_waiting, store
+from kitroll.compare import INTERRUPTED, Comparison, compare, gaps, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
+from kitroll.parts import Place, Step
 from kitroll.runner import SubprocessRunner
 
 VIEWER, EDITOR = "com.example.viewer", "com.example.editor"
@@ -197,6 +199,33 @@ def test_an_import_that_reports_no_error_counts_only_if_the_app_exports_somethin
     assert problem and problem.unlogged == (":\nmade-up-problem" if "problem" in save else "")
 
 
+@pytest.mark.parametrize("apply", ["false", "true"])  # the second one reports no error, and imports nothing
+def test_an_import_that_failed_is_left_to_a_person_as_long_as_it_would_fail_again(apply: str, mac: Mac) -> None:
+    mac.apps = {VIEWER: App(save=PAIR.save, apply=apply)}
+    mac.approve()
+    mac.save()
+    (mac.home / "made-up.db").write_bytes(b"other")
+    (problem,) = mac.apply().values()
+    (item,) = mac.look().saved
+
+    def to_do(why: str) -> Step | None:
+        part = mac.part()
+        part.load(mac.folder)
+        return part.to_do([(item, why)]).get(EXPORT)
+
+    about = f"in the app itself, since kitroll couldn't. The file is {mac.saved}"
+    assert to_do(str(problem)) == Step("import the settings of Viewer", about, Place("Viewer", VIEWER, app=True))
+    # None of these says that an import failed
+    for why in ("", INTERRUPTED, app_commands.NOT_APPROVED, app_commands.NOT_HERE, "taken from laptop"):
+        assert to_do(why) is None
+    # With another command it may work, once somebody has approved that
+    mac.apps = {VIEWER: PAIR}
+    assert to_do(str(problem)) is None
+    mac.apps = {VIEWER: App(save=PAIR.save, apply=apply)}
+    shutil.rmtree(mac.applications / "Viewer.app")
+    assert to_do(str(problem)) is None
+
+
 def test_an_import_runs_also_if_the_app_has_nothing_to_export_yet(mac: Mac) -> None:
     """As on a new Mac, where the app was never opened."""
     mac.save()
@@ -248,13 +277,13 @@ def test_an_export_without_commands_is_left_to_a_person(mac: Mac) -> None:
     found = mac.look()
     (change,) = found.differences
     first = f'add save and apply under [app."{VIEWER}"]'
-    assert change.step == f"{first} in kitroll.toml"
+    assert change.step and change.step.text == f"{first} in kitroll.toml"
     assert change.saved and found.part.needs_first(change.saved) == first
     assert mac.save() == {} and not mac.saved.exists()  # and a save takes it for something that is gone
     mac.apps = {VIEWER: PAIR}
     mac.save()
     (item,) = mac.part().load(mac.folder)
-    assert item.step == "" and mac.part().needs_first(item) is None
+    assert item.step is None and mac.part().needs_first(item) is None
 
 
 def test_skip_leaves_the_commands_out(mac: Mac) -> None:

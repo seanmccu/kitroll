@@ -88,6 +88,9 @@ the settings repo as a new one, and `kitroll restore-mac` restores one that the 
 - **`add-mac` never takes over a folder.** A name that the repo has is an error, which names `restore-mac`.
 - **`restore-mac` goes on to the apply.** What the other Mac has is what somebody runs it for. It is the code of
   `kitroll apply`, with the same list and question, so there is one apply and not two.
+- **It ends with [the checklist](#the-checklist-comes-from-the-parts),** since somebody who restores a Mac is there to
+  set it up. It doesn't after a no: what is left depends on the apply. The lock is released before it, or the step to
+  run `kitroll apply` in another terminal would wait for the checklist.
 - **It says how to go on later before the apply starts,** since nothing after that is sure to be shown: the question can
   be answered with a no, and the run can be stopped or lose its connection.
 - **Without a terminal, `restore-mac` checks at its start that it can do without its question.** Otherwise a script
@@ -190,8 +193,10 @@ the rest, without knowing any part by name:
 1. **Read this Mac's items,** as a name and a value.
 2. **Get items on this Mac.**
 3. **Store items in a Mac's folder, and load them.**
-4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
-   the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
+4. **Say what is left to a person:** an item that kitroll can't set has a step, in words, with what
+   [the checklist](#the-checklist-comes-from-the-parts) opens for it. It waits like any other until the Mac has it. The
+   step is logged as the reason, so it never has the value in it: the screen adds that after it. The part also says what
+   somebody has to do first for an item that an apply couldn't get (`to_do`), such as to close an app.
 
 It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
 can [take one from another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get
@@ -219,6 +224,9 @@ macOS keeps the settings of some apps from other programs, unless the app that k
   An item that waits or fails because of it has only a short reason.
 - **It comes after the look at this Mac and before any question,** so that somebody can stop there, turn it on and start
   again. `add-mac` has it before it opens the list in the editor, since what is missing there isn't seen.
+- **In `kitroll checklist` it is a step instead,** if something waits for an apply because of it. It opens the right
+  pane, and says what else the access allows. The message comes there only if nothing waits for it, such as for settings
+  that a save can't read.
 - **Without it, the rest goes on.** Most of a Mac needs no such access, and it is a lot to give: everything that runs in
   that app gets it too. So the message says that, and kitroll doesn't insist.
 - **Each part says what needs it** (`protected`), and the core leaves out what is under `skip`. What can be read and not
@@ -433,3 +441,47 @@ a person. They matter most on a Mac without a screen, which nobody can reach if 
   on another Mac each would be a step that nobody should do.
 - **A service that launchd doesn't list is off.** It lists Remote Login and Screen Sharing only once somebody has turned
   them on or off.
+
+## The checklist comes from the parts
+
+What only a person can do takes minutes with a list, and a search through System Settings without one. `kitroll
+checklist` makes that list (`checklist.py`) from the steps that the parts give their items and what waits for an apply.
+The user's own steps come after those. [checklist.md](checklist.md) says what is on it.
+
+- **A step has what to do, the rest of the sentence, and the place that it opens** (`Step` in `parts.py`). A new kind of
+  step needs no change to the core.
+- **Items that open the same place are one step,** so nobody opens a pane twice. The place counts with what is after the
+  `?` in its address: Remote Login and Screen Sharing are in one pane, and each has its own address there. Items that
+  open nothing are one step if they have the same thing to do.
+- **A place can have something to do before the next step** (`Place.then`). macOS opens nothing while a sheet is open in
+  System Settings, and `open` still ends with 0. So kitroll can't tell, and the step has to say to close it.
+- **The order is that of the parts.** Apps come before settings there already, and a later step can need an app. In a
+  part, what the next apply needs comes first.
+- **The next apply is one step,** right after the last part of which something waits. A step of a later part can need
+  what it gets. Only what an apply can get counts for it: one that failed and that somebody has to do by hand would
+  fail again.
+- **It compares this Mac with its folder each time.** So a step is gone as soon as somebody has done it. The waiting
+  list only adds why something waits. If kitroll can't tell whether a person has done a step, that stays on the list: a
+  step too many costs a moment, and a missing one is found out much later. For an apply it is the other way around,
+  since one could put back [what is older](#what-waits).
+- **A part goes by what is so now, if it can.** An app to close is one that runs now, not one that ran in the last
+  apply. Only a failed import goes by the reason on the waiting list, since nothing on the Mac shows it. The part knows
+  it by the sentence that it ends such a reason with itself, so the list needs no field for it.
+- **`apply` and `compare --take` end with one line,** which says how many steps there are. The steps themselves would be
+  the same text twice, and they need somebody who goes through them. So the value to set is in the checklist and in
+  `status`, and not in what an apply prints.
+  - **There is no line if the only step is another apply.** The apply has just listed what waits for that.
+  - **The user's own steps are no reason for it.** kitroll can't tell whether they are done, so every apply would say it
+    for good. Only the line after a restore counts them, since none of them is done on that Mac yet.
+  - **It costs no second look at the Mac.** The apply knows what came of each item, and a look runs an app's own export
+    once more.
+- **No answer is remembered.** The list is used about once for each Mac, and that isn't worth a file.
+- **Return opens the place and goes on.** The next question waits while somebody is in System Settings, so there is
+  nothing to press in between.
+- **Nothing opens by itself, and an address from `kitroll.toml` only if it is a web page.** macOS's `open` starts apps
+  and files too, and that file can come from another Mac or from GitHub. The page is on the screen before the question,
+  with what can't be seen written out. `open -u` takes only an address, so a file by the same name doesn't count.
+- **It asks only if its output is on a terminal too.** Otherwise somebody would answer a question about a step that is in
+  a file.
+- **It takes no lock,** as `status` doesn't: it changes nothing, and it can be open for as long as a download takes.
+- **The user's own steps are never logged.** They are free text, and can be about anything.

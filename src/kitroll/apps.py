@@ -14,7 +14,7 @@ from kitroll import files, toml_file
 from kitroll.casks import Cask, apps_in, find_cask, read_tap_casks
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
-from kitroll.parts import Commands, Item, Result
+from kitroll.parts import Commands, Item, Place, Result, Step
 from kitroll.runner import Runner
 
 FILE = "Brewfile"
@@ -25,6 +25,9 @@ APPLICATIONS = Path("/Applications")
 TOOLS, UVS_OWN = Path(".local/bin"), Path(".local/share/uv")
 # A kind, a name and perhaps options, as in: cask "you/tap/viewer", trusted: true
 LINE = re.compile(r'([a-z]+) "((?:[^"\\]|\\.)+)"(?:, .+)?')
+WEB_PAGE = re.compile(r"https?://[^/\s]\S*", re.IGNORECASE)
+# As macOS's own notification about updates has it, in macOS 27.2.1. The window has the sign-in too
+APP_STORE = Place("the App Store", "macappstore://showUpdatesPage")
 
 # The programs that Homebrew asks for what it doesn't install itself, by the kind of line. One of them is enough.
 # Without any, it leaves the kind out and says nothing
@@ -57,7 +60,7 @@ class Apps:
         # An update of Homebrew takes long, and status doesn't use the network
         done = self._runner.run(dump, env={"HOMEBREW_NO_AUTO_UPDATE": "1"})
         listed = _items(done.stdout.decode("utf-8", "replace"), "what brew bundle dump printed")
-        by_hand = list(self._by_hand([item.name.partition(" ")[2] for item in listed if _kind(item) == "cask"]))
+        by_hand = list(self._by_hand([_name(item) for item in listed if _kind(item) == "cask"]))
         self._find_tools()
         return listed + by_hand
 
@@ -109,8 +112,8 @@ class Apps:
     def _download(self, identifier: str, name: str) -> Item:
         """An app that a person has to download. Only its identifier counts: the name can change with a version."""
         page = self._page(identifier)
-        step = f"download {name} from {page}" if page else f"download {name}. kitroll.toml doesn't say from where"
-        return Item(f"app {identifier}", shown=name, step=step)
+        about = f"from {page}" if page else "from a page that kitroll.toml doesn't name"
+        return Item(f"app {identifier}", shown=name, step=Step(f"download {name}", about, _web_page(page or "")))
 
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
@@ -131,6 +134,15 @@ class Apps:
             else:
                 yield Result(item.name)
 
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
+        """Nothing says whether somebody is signed in to the App Store. So it is a step for as long as an app from there
+        waits, whatever the reason."""
+        return {
+            item.name: Step("sign in to the App Store", f"to get {_name(item)}", APP_STORE, then_apply=True)
+            for item, _ in waits
+            if _kind(item) == "mas"
+        }
+
     def load(self, folder: Path) -> list[Item]:
         path, checklist = folder / FILE, folder / CHECKLIST
         items = _items(path.read_text(encoding="utf-8"), str(path)) if path.exists() else []
@@ -140,7 +152,7 @@ class Apps:
         return items + [self._download(identifier, name) for identifier, name in downloads.items()]
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
-        downloads = {item.name.partition(" ")[2]: item.shown for item in items if _kind(item) == "app"}
+        downloads = {_name(item): item.shown for item in items if _kind(item) == "app"}
         files.replace_or_remove(folder / FILE, _text([item for item in items if _kind(item) != "app"]))
         checklist = folder / CHECKLIST
         text = checklist.read_text(encoding="utf-8") if checklist.exists() else ""
@@ -160,6 +172,13 @@ class Apps:
 
     def needs_first(self, item: Item) -> None:
         return None
+
+
+def _web_page(address: str) -> Place | None:
+    """What a step opens for an address in kitroll.toml. Nothing if it isn't a web page: that file can come from another
+    Mac or from GitHub, and any other address could name a file or an app. Nor with a character that isn't seen, since
+    the user looks at the address before it is opened."""
+    return Place("this page", address) if WEB_PAGE.fullmatch(address) and address.isprintable() else None
 
 
 def _items(text: str, where: str) -> list[Item]:
@@ -184,9 +203,13 @@ def _kind(item: Item) -> str:
     return item.name.partition(" ")[0]
 
 
+def _name(item: Item) -> str:
+    return item.name.partition(" ")[2]
+
+
 def _not_installed(item: Item, printed: str) -> KitrollError:
     """The error for an item that isn't here after an install, with the lines that may say why."""
-    last = item.name.partition(" ")[2].rpartition("/")[2]  # without its tap
+    last = _name(item).rpartition("/")[2]  # without its tap
     name = re.compile(rf"(?<![\w.-]){re.escape(last)}(?![\w-])")
     # Homebrew says which ones failed at the end, without the reason
     lines = [line.strip() for line in printed.splitlines() if not line.endswith("has failed!")]

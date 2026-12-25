@@ -18,7 +18,7 @@ from kitroll.casks import App, Cask, apps_in, find_cask
 from kitroll.errors import KitrollError
 from kitroll.full_disk_access import STARTED_BY
 from kitroll.machine_file import MachineFile
-from kitroll.parts import Commands, Item, Result, on_screen
+from kitroll.parts import Commands, Item, Result, Step, on_screen
 from kitroll.runner import Runner
 from kitroll.running import running
 from kitroll.saved_settings import IDENTIFIER, is_apples, load_apps, store_apps, with_home, without_home
@@ -79,12 +79,16 @@ class AppSettings:
         return chosen
 
     def to_close(self, items: Sequence[Item]) -> list[str]:
+        return sorted(_in_use(identifier, name) for identifier, name in self._running(items).items())
+
+    def _running(self, items: Sequence[Item]) -> dict[str, str]:
+        """The apps that these settings are of and that run now, by identifier, each with its name."""
         wanted = {_split(item)[0] for item in items if item.group not in self._unsure}
         try:
             here = running(self._runner)
         except KitrollError:  # the apply says so, for each app
-            return []
-        return sorted(_in_use(identifier, name) for identifier, name in here.items() if identifier in wanted)
+            return {}
+        return {identifier: name for identifier, name in here.items() if identifier in wanted}
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         by_app: dict[str, list[Item]] = {}
@@ -105,6 +109,12 @@ class AppSettings:
             except KitrollError as e:
                 problem = e
             yield from (Result(item.name, problem) for item in wanted)
+
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
+        """Only for an app that runs now, and not for one that did when an apply came to it."""
+        items = [item for item, _ in waits]
+        here = self._running(items)
+        return {item.name: _close(app, here[app]) for item in items if (app := _split(item)[0]) in here}
 
     def load(self, folder: Path) -> list[Item]:
         saved = self._saved = load_apps(self._runner, folder)
@@ -178,6 +188,15 @@ def _in_use(identifier: str, name: str, to_do: str = "") -> str:
     if identifier == os.environ.get(STARTED_BY):
         to_do = ", and kitroll runs in it: close it, and run kitroll in another terminal or over SSH"
     return f"{name} is running{to_do}"
+
+
+def _close(identifier: str, name: str) -> Step:
+    """The step for an app that is running. It can have no window, so it says how."""
+    if identifier == os.environ.get(STARTED_BY):
+        about = "and run kitroll in another terminal or over SSH, since kitroll runs in it"
+    else:
+        about = "with Quit in its menu, so that an apply can set its settings"
+    return Step(f"close {name}", about, then_apply=True)
 
 
 def _group(identifier: str) -> str:

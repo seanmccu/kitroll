@@ -53,7 +53,23 @@ class Asker:
             if numbers is not None:
                 return numbers
 
+    def letter(self, question: str, hint: str, letters: str, *, at_end: str) -> str:
+        """One of these letters, or nothing for Return. The hint says what each is for. If there is no answer, such as
+        after Ctrl+D, it is at_end: this is for a question that decides nothing, so it has no option to use instead."""
+        while line := self._read(question, hint):
+            answer = line.strip().lower()
+            if answer in ("", *letters):
+                return answer
+        return at_end
+
     def _ask(self, question: str, hint: str, option: str) -> str:
+        answer = self._read(question, hint)
+        if not answer:
+            raise _unanswered(question, option)
+        return answer.strip()
+
+    def _read(self, question: str, hint: str) -> str:
+        """The line that the user types, with its end. Nothing if there is none."""
         answer = ""
         if self._terminal is not None:
             _log.info(f"asked: {question}", extra={"printed": True})
@@ -64,9 +80,7 @@ class Asker:
                 finally:
                     if not answer.endswith("\n"):  # Ctrl+D or Ctrl+C: what comes next gets a line of its own
                         self._show("\n")
-        if not answer:
-            raise _unanswered(question, option)
-        return answer.strip()
+        return answer
 
 
 def _unanswered(question: str, option: str) -> KitrollError:

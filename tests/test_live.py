@@ -257,6 +257,9 @@ def test_a_scenario_can_answer_what_kitroll_asks_at_the_terminal(world: World, t
         assert "Really? [y/N]\n" in (laptop.folder / "kitroll.txt").read_text()
         with pytest.raises(Stopped, match="kitroll restore-mac had to work"):
             laptop.kitroll("restore-mac", typed="no\nand more\n")
+        asks.write_text('#!/bin/sh\ntest -t 0 && test -t 1 && test -t 2 || exit 3\necho "for $1"\n')
+        assert "for checklist\n" in laptop.kitroll("checklist", typed="", all_on_screen=True)
+        assert "for checklist\n" in (laptop.folder / "kitroll.txt").read_text()
     finally:
         laptop.close(keep=False)
 
