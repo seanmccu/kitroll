@@ -1,0 +1,46 @@
+# The live test (tests/live), on a Mac that is thrown away afterwards. ci.yml calls it to run every scenario. Started by
+# hand, it runs without CI's other checks, and can run only one scenario: CI has one Mac, which runs one job at a time.
+name: Live test
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Run only this scenario. Empty runs all of them
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: macos
+    runs-on: [self-hosted, runshed-macos]
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: 0.13.10
+          enable-cache: false
+      - name: The scenarios, with the wheel
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+        run: |
+          uv build --wheel -o "$RUNNER_TEMP/wheels"
+          uv run --locked python tests/live run --kitroll "$RUNNER_TEMP"/wheels/kitroll-*.whl \
+            ${SCENARIO:+--only "$SCENARIO"}
+      # A scenario that fails keeps its folder
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-scenarios
+          path: ${{ runner.temp }}/kitroll-live-*
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

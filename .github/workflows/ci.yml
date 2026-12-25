@@ -1,13 +1,12 @@
-# CI for kitroll: runs on every pull request, whatever branch it goes into, on every push to main and to feature/**
-# branches, and weekly on main. Actions are pinned by commit, tools by exact version.
+# CI for kitroll: runs on every pull request, whatever branch it goes into, on every push to main, and weekly on main.
+# Actions are pinned by commit, tools by exact version.
 name: CI
 
 on:
   pull_request:
-  # feature/**: branches that collect several PRs before one PR to main. A merge there gets its own run, since two
-  # PRs that pass on their own can still break each other.
+  # Not on feature/** branches, which collect several PRs before one PR to main: that last PR checks them together
   push:
-    branches: [main, "feature/**"]
+    branches: [main]
   # Weekly, on main: the live test, to show when a new Homebrew, app or macOS breaks kitroll
   schedule:
     - cron: "0 9 * * 1"
@@ -98,39 +97,13 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .
 
   live:
-    # The live test (tests/live): every scenario, with the wheel, on this job's Mac, which is thrown away afterwards. On
-    # pull requests into main, weekly on main, and when the workflow is started by hand, for any branch. Skipped
-    # otherwise: pull requests into other branches, and pushes.
-    name: Live test (macos)
+    # Every scenario of the live test. On pull requests into main, weekly on main, and when this workflow is started by
+    # hand, for any branch. Skipped otherwise: pull requests into other branches, and pushes.
+    name: Live test
     if: >-
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
       || (github.event_name == 'pull_request' && github.base_ref == 'main')
-    runs-on: [self-hosted, runshed-macos]
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: 0.13.10
-          enable-cache: false
-      - name: Every scenario, with the wheel
-        run: |
-          uv build --wheel -o "$RUNNER_TEMP/wheels"
-          uv run --locked python tests/live run --kitroll "$RUNNER_TEMP"/wheels/kitroll-*.whl
-      # A scenario that fails keeps its folder
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: failed-scenarios
-          path: ${{ runner.temp }}/kitroll-live-*
-          include-hidden-files: true
-          if-no-files-found: ignore
-          retention-days: 14
+    uses: ./.github/workflows/live.yml
 
   # The one check main's ruleset requires: it passes only when every job above passed or was skipped, so adding a
   # job here needs no change to the ruleset.
