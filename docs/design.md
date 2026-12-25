@@ -171,10 +171,10 @@ the rest, without knowing any part by name:
    the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
 
 It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
-can [take one from another](#taking-something-from-another-mac), what getting items on this Mac interrupts, such as an
-app that has to quit for it, and [which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And
-it names its own gaps: what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under `skip`
-is left out on purpose, so it isn't one.
+can [take one from another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get
+items, and [which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps:
+what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose,
+so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
   at once, so an interface for one item at a time would only fit config files and settings.
@@ -275,13 +275,15 @@ rules, and what they get wrong.
 - **`~` stands for the home folder in every value,** other than in macOS's settings, where a list says which ones hold a
   path. Here nothing says so, and an app that gets a folder of another account doesn't find it. Only the shortcuts for
   menu items are left as they are, since `~` is the Option key there.
-- **An app that runs is quit while its settings are set.** It has them in memory, and writes its own over the new ones.
-  All of one app's settings are set in one go, so it is closed only for a moment, and it is started again whatever
-  happens in between (`running.py`).
-- **Only an app that was named before the question is quit.** The answer is a yes to that list. One that was opened
-  since waits, and so does the app that kitroll runs in, which would take kitroll with it.
-- **An app that couldn't be started again is a failure,** although its settings are set. Only this says what to do, and
-  it can be the way to reach the Mac.
+- **kitroll never quits or starts an app.** That is up to whoever uses it. The app can have unsaved work, or be the VPN
+  or the remote desktop server that the connection to the Mac goes through.
+- **The settings of an app that runs wait.** It has its own in memory, and many apps write all of them as they quit.
+  That would undo what was set, and the next save would take the old values for a change.
+- **An apply looks twice for what runs** (`running.py`): before the question, to name the apps to close, and right
+  before it sets the settings of each app. So somebody can close one and then say yes, and one that its installer has
+  just started is left alone. If kitroll can't tell what runs, it sets no app's settings.
+- **A save doesn't look.** It takes what each app has stored so far. What one stores only as it quits is in the next
+  save.
 
 ## An app can export its settings itself
 

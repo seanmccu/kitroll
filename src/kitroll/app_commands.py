@@ -81,7 +81,7 @@ class AppCommands:
         return content
 
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
-        return ()  # whether it has to be is up to its commands
+        return ()  # whether an app has to be closed for its commands, only the user knows
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         here, new = installed(), self._new()
