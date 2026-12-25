@@ -67,12 +67,10 @@ class Part(Protocol):
         is gone, and a save takes it out of the folder."""
         ...
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
-        """What an apply of these items does to what runs on this Mac, such as an app that it quits and starts again:
-        a line for each, for the user to see before the question. It is logged, so it never has a value in it.
-
-        The apply of the same part that comes after it interrupts nothing else. So one that was never asked for this
-        interrupts nothing at all."""
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
+        """The apps that run now, and have to be closed before an apply can get these items: a line for each, for the
+        user to see before the question. It is logged, so it never has a value in it. An apply looks again, and what
+        needs an app that still runs then has that as its problem."""
         ...
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:

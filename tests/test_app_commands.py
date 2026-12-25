@@ -54,7 +54,7 @@ class Mac:
         """Apply the folder, and return what came of each item."""
         found = self.look()
         items = [change.saved for change in found.differences if change.saved and not change.step]
-        assert found.part.interrupts(items) == ()
+        assert found.part.to_close(items) == ()
         return {result.name: result.problem for result in found.part.apply(items)}
 
 

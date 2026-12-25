@@ -1,23 +1,22 @@
-"""The settings of apps that aren't Apple's: which are saved, what is in a Mac's folder, and what an apply sets, quits
-and starts. All apps are made up, and defaults and the apps that run are stand-ins."""
+"""The settings of apps that aren't Apple's: which are saved, what is in a Mac's folder, and what an apply sets.
+All apps are made up, and defaults and the apps that run are stand-ins."""
 
 import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 
-import desktop
 import pytest
 from bundles import install
 from defaults import Defaults
-from desktop import SHELL, Desktop
+from desktop import Desktop
 
-from kitroll import preferences, running
-from kitroll.app_settings import AppSettings
+from kitroll import preferences
+from kitroll.app_settings import STARTED_BY, AppSettings
 from kitroll.compare import Comparison, compare, gaps, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
-from kitroll.parts import Item, Result
+from kitroll.parts import Item
 from kitroll.runner import Completed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,8 +30,7 @@ class Mac(Defaults):
         super().__init__(home)
         self.applications, self.desktop = applications, Desktop()
         self.asked: list[str] = []  # each domain that was read or written
-        self.closed_at_write: list[bool] = []  # whether no app ran, each time that something was written
-        self.writes_as_it_quits: dict[str, object] = {}  # what every app that is quit sets again, from its memory
+        self.written: list[str] = []  # each domain that was written, each time
 
     def install(self, name: str, identifier: str, settings: Mapping[str, object] | None = None) -> Path:
         if settings is not None:
@@ -49,26 +47,18 @@ class Mac(Defaults):
         timeout: float | None = None,
         check: bool = True,
     ) -> Completed:
-        if args[0] in desktop.PROGRAMS:
-            before = {copy.identifier for copy in self.desktop.copies}
-            done = self.desktop.run(args, input=input, timeout=timeout, check=check)
-            if input.decode() == running.QUIT:
-                for identifier in before:
-                    self.set(identifier, self.here(identifier) | self.writes_as_it_quits)
-            return done
+        if args[0] == "osascript":
+            return self.desktop.run(args, input=input, timeout=timeout)
         if args[0] == "defaults":
             self.asked.append(args[2])
             if args[1] == "import":
-                self.closed_at_write.append(self.desktop.running == [])
+                self.written.append(args[2])
         return super().run(args, input=input, check=check)
 
 
 @pytest.fixture
-def mac(tmp_path: Path, applications: Path, monkeypatch: pytest.MonkeyPatch) -> Mac:
-    mac = Mac(tmp_path, applications)
-    monkeypatch.setattr(running, "time", mac.desktop)
-    monkeypatch.delenv(running.STARTED_BY, raising=False)  # this may run in an app
-    return mac
+def mac(tmp_path: Path, applications: Path) -> Mac:
+    return Mac(tmp_path, applications)
 
 
 @pytest.fixture
@@ -92,11 +82,13 @@ def save(mac: Mac, folder: Path, choices: MachineFile | None = None) -> dict[str
     return still_waiting(found)
 
 
-def apply(mac: Mac, folder: Path, *, told: bool = True) -> tuple[list[str], dict[str, str]]:
-    """Apply the folder, and return what the user was told of it first, and why each item that failed did."""
+def apply(mac: Mac, folder: Path, meanwhile: Callable[[], object] = lambda: None) -> tuple[list[str], dict[str, str]]:
+    """Apply the folder, and return which apps the user was told to close first, and why each item that failed did.
+    meanwhile is what happens in between."""
     found = look(mac, folder)
     items = [change.saved for change in found.differences if change.saved]
-    said = list(found.part.interrupts(items)) if told else []
+    said = list(found.part.to_close(items))
+    meanwhile()
     results = list(found.part.apply(items))
     assert [result.name for result in results] == [item.name for item in items]
     return said, {result.name: str(result.problem) for result in results if result.problem}
@@ -216,10 +208,9 @@ def test_a_protected_app_stays_in_the_folder_and_is_a_gap(mac: Mac, folder: Path
         f'["{EDITOR}"]\ntheme = "light"\n\n["{VIEWER}"]\ntabs = true\ntheme = "dark"\n'
     )
     assert gaps([look(mac, folder, {})], []).keys() == {f"setting {VIEWER}"}
-    # An apply quits nothing for it
-    mac.desktop.start(mac.applications / "Viewer.app")
-    said, failed = apply(mac, folder)
-    assert said == [] and failed.keys() == waits.keys() and mac.desktop.started == []
+    # Closing it wouldn't help
+    mac.desktop.running.append(mac.applications / "Viewer.app")
+    assert apply(mac, folder) == ([], waits)
 
 
 def test_an_app_whose_settings_cant_be_read_doesnt_stop_the_others(mac: Mac, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -299,75 +290,51 @@ def lost(mac: Mac, folder: Path) -> Mac:
 DONE = {"theme": "dark", "tabs": True, "launchCount": 7}
 
 
-def test_an_apply_sets_what_differs_and_starts_no_app(lost: Mac, folder: Path) -> None:
+def test_an_apply_sets_what_differs(lost: Mac, folder: Path) -> None:
     assert apply(lost, folder) == ([], {})
     assert lost.here(VIEWER) == lost.here(EDITOR) == DONE
-    assert len(lost.closed_at_write) == 2 and lost.desktop.started == []  # all of an app in one go
+    assert sorted(lost.written) == [EDITOR, VIEWER]  # all of an app in one go
     assert look(lost, folder).differences == ()
 
 
-def test_an_app_that_runs_is_named_quit_and_started_again(lost: Mac, folder: Path) -> None:
-    """What it still has in its memory, and writes as it quits, doesn't count."""
+def test_an_app_that_runs_is_named_and_its_settings_wait(lost: Mac, folder: Path) -> None:
+    """It would write what it has in its memory over them. The other one, which doesn't run, gets its own."""
     viewer = lost.applications / "Viewer.app"
-    lost.desktop.start(viewer)
-    lost.writes_as_it_quits = {"theme": "light", "tabs": False}
+    lost.desktop.running += [viewer, viewer]
     said, failed = apply(lost, folder)
-    assert said == ["Viewer: quits while its settings are set, and is started again"] and failed == {}
-    assert lost.here(VIEWER) == lost.here(EDITOR) == DONE
-    assert lost.closed_at_write == [True, False] or lost.closed_at_write == [False, True]
-    assert lost.desktop.running == [viewer] and lost.desktop.started == [viewer]
-    assert look(lost, folder).differences == ()
-
-
-def test_an_app_with_nothing_to_set_isnt_named_or_quit(lost: Mac, folder: Path) -> None:
-    lost.set(VIEWER, {"theme": "dark", "tabs": True})
-    lost.desktop.start(lost.applications / "Viewer.app")
-    assert apply(lost, folder) == ([], {}) and lost.desktop.started == []
-    # Also if it got them after the question
-    lost.set(VIEWER, {})
-    found = look(lost, folder)
-    items = [change.saved for change in found.differences if change.saved]
-    assert len(found.part.interrupts(items)) == 1
-    lost.set(VIEWER, {"theme": "dark", "tabs": True})
-    assert not any(result.problem for result in found.part.apply(items)) and lost.desktop.started == []
-
-
-def test_an_app_that_wasnt_named_waits(lost: Mac, folder: Path) -> None:
-    """It was started since, or nobody was asked at all."""
-    lost.desktop.start(lost.applications / "Viewer.app")
-    said, failed = apply(lost, folder, told=False)
-    why = "Viewer is running, and wasn't yet when kitroll listed the apps that it quits. Run kitroll again"
+    assert said == ["Viewer is running"]
+    why = "Viewer is running: close it, and apply again"
     assert failed == {f"setting {VIEWER} tabs": why, f"setting {VIEWER} theme": why}
-    assert lost.here(VIEWER)["theme"] == "light" and lost.here(EDITOR) == DONE and lost.desktop.started == []
+    assert lost.written == [EDITOR] and lost.here(EDITOR) == DONE
 
 
-@pytest.mark.parametrize("asked", [EDITOR, "nothing"])
-def test_only_the_last_question_counts(asked: str, lost: Mac, folder: Path) -> None:
-    lost.desktop.start(lost.applications / "Viewer.app")
-    found = look(lost, folder)
-    items = [change.saved for change in found.differences if change.saved]
-    found.part.interrupts(items)
-    assert found.part.interrupts([item for item in items if asked in item.name]) == []
-    assert {result.name for result in found.part.apply(items) if result.problem} == {
-        f"setting {VIEWER} tabs",
-        f"setting {VIEWER} theme",
-    }
+def test_an_app_that_is_closed_after_it_was_named_gets_its_settings(lost: Mac, folder: Path) -> None:
+    lost.desktop.running.append(lost.applications / "Viewer.app")
+    assert apply(lost, folder, lost.desktop.running.clear) == (["Viewer is running"], {})
+    assert lost.here(VIEWER) == lost.here(EDITOR) == DONE
 
 
-@pytest.mark.parametrize("twice", [False, True])
-def test_the_app_that_kitroll_runs_in_waits_and_that_is_said_first(twice: bool, lost: Mac, folder: Path) -> None:
-    viewer = lost.applications / "Viewer.app"
-    around = lost.desktop.start(viewer).process
-    lost.desktop.processes |= {SHELL: (around, "-zsh")}
-    if twice:
-        lost.desktop.start(install(lost.applications / "Old", "Viewer", VIEWER))
+def test_an_app_that_was_started_since_waits(lost: Mac, folder: Path) -> None:
+    said, failed = apply(lost, folder, lambda: lost.desktop.running.append(lost.applications / "Viewer.app"))
+    assert said == [] and failed.keys() == {f"setting {VIEWER} tabs", f"setting {VIEWER} theme"}
+    assert lost.written == [EDITOR]
+
+
+def test_an_app_with_nothing_to_set_isnt_named(lost: Mac, folder: Path) -> None:
+    lost.set(VIEWER, {"theme": "dark", "tabs": True})
+    lost.desktop.running.append(lost.applications / "Viewer.app")
+    assert apply(lost, folder) == ([], {}) and lost.written == [EDITOR]
+
+
+def test_the_app_that_kitroll_runs_in_needs_another_way(
+    lost: Mac, folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(STARTED_BY, VIEWER)
+    lost.desktop.running += [lost.applications / f"{name}.app" for name in ("Viewer", "Editor")]
     said, failed = apply(lost, folder)
-    assert said == [
-        "Viewer: kitroll runs in it, so its settings wait. To set them, run kitroll in another terminal, or over SSH"
-    ]
-    assert failed.keys() == {f"setting {VIEWER} tabs", f"setting {VIEWER} theme"}
-    assert all(why.startswith("kitroll runs in Viewer") for why in failed.values())
-    assert lost.here(EDITOR) == DONE and lost.desktop.started == []
+    way = "Viewer is running, and kitroll runs in it: close it, and run kitroll in another terminal or over SSH"
+    assert said == ["Editor is running", way] and lost.written == []
+    assert failed[f"setting {VIEWER} tabs"] == way and failed[f"setting {EDITOR} tabs"].endswith("apply again")
 
 
 def test_an_app_that_isnt_installed_waits(lost: Mac, folder: Path) -> None:
@@ -377,39 +344,11 @@ def test_an_app_that_isnt_installed_waits(lost: Mac, folder: Path) -> None:
     assert VIEWER not in lost.asked and lost.here(EDITOR) == DONE
 
 
-def test_no_app_is_quit_if_nothing_says_which_run(lost: Mac, folder: Path) -> None:
-    lost.desktop.start(lost.applications / "Viewer.app")
-    lost.desktop.breaks_after_quit = True
-    lost.desktop.run(["osascript", "-l", "JavaScript", "-", "1"], input=running.QUIT.encode(), timeout=1)
-    assert look(lost, folder).part.interrupts([]) == []  # it matters only if there is something to set
-    (said,), failed = apply(lost, folder)
-    assert said.startswith(
-        "kitroll can't tell which apps are running, so the settings of those that are will wait: osa"
-    )
-    assert len(failed) == 4 and set(failed.values()) == {"osascript failed (exit 1)"}
-    assert lost.closed_at_write == [] and lost.here(VIEWER)["theme"] == "light"
-
-
-def test_an_app_that_cant_be_started_again_is_said_with_how_to_do_it(lost: Mac, folder: Path) -> None:
-    viewer = lost.applications / "Viewer.app"
-    lost.desktop.start(viewer)
-    lost.desktop.refuses[viewer] = 1000
-    _, failed = apply(lost, folder)
-    assert failed.keys() == {f"setting {VIEWER} tabs", f"setting {VIEWER} theme"}
-    assert all(why.endswith(f"Start it with: open {viewer}") for why in failed.values())
-    # Its settings are there, so nothing waits any more
-    assert lost.here(VIEWER) == DONE and look(lost, folder).waiting == {}
-
-
-def test_nothing_is_said_of_an_app_before_it_runs_again(lost: Mac, folder: Path) -> None:
-    """Whoever reads the results can stop at any of them, such as after Ctrl+C."""
-    viewer = lost.applications / "Viewer.app"
-    lost.desktop.start(viewer)
-    found = look(lost, folder)
-    items = [change.saved for change in found.differences if change.saved and VIEWER in change.name]
-    found.part.interrupts(items)
-    first = next(iter(found.part.apply(items)))
-    assert first == Result(f"setting {VIEWER} tabs") and lost.desktop.running == [viewer]
+def test_nothing_is_set_if_kitroll_cant_tell_what_runs(lost: Mac, folder: Path) -> None:
+    lost.desktop.fails = True
+    said, failed = apply(lost, folder)
+    assert said == [] and len(failed) == 4 and lost.written == []
+    assert set(failed.values()) == {"kitroll can't tell which apps are running: osascript failed (exit 1)"}
 
 
 def test_what_macos_doesnt_keep_fails_without_its_value_and_the_others_go_on(mac: Mac, folder: Path) -> None:

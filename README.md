@@ -52,8 +52,10 @@ It asks what this Mac is called, and makes a folder for it in the repo. List the
 [docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
 
 **Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
-apps that are there as they are. One that runs is quit while its settings are set, and started again. The list before
-the question names it.
+apps that are there as they are.
+
+**Close your apps before a save or an apply.** Some store a change only as they quit. And kitroll never quits an app: it
+names the ones that run, and their settings wait until you have closed them.
 
 ## What it doesn't save
 
@@ -83,7 +85,7 @@ differs, `kitroll apply` says what to do.
 | [cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) | the command-line interface |
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
-| [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and what an apply does to an app that runs |
+| [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and why to close your apps first |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) | how to use kitroll with several Macs, with an example |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |

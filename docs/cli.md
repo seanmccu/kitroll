@@ -58,6 +58,9 @@ for a note.
 
 The text is for people and can change in any version. Scripts use `--json` or the exit code.
 
+If a program stops reading the output, as in `kitroll status | head -1`, that is no error, and the command goes on to
+its end.
+
 `--json` prints one JSON object, in UTF-8, and nothing else on standard output, and `--quiet` doesn't hide it. On an
 error, standard output is empty. A script should ignore fields it doesn't know.
 
@@ -91,16 +94,6 @@ In a terminal, work that takes longer than a second shows what is being done and
 
 An apply shows it without the time, as a line that stays as it is. Installing an app can ask for your password at the
 terminal, and a line that moves would go over that question.
-
-### When the connection drops
-
-A command goes on to its end if its terminal goes away, such as when an SSH connection drops, or when an
-[apply](#apply) quits the VPN that you use. [The log](#the-log) has the rest of what it did. A question counts as not
-answered then, so nothing is changed.
-
-- **Output to a program that stopped reading is no error,** as in `kitroll status | head -1`.
-- **Ctrl+C waits until an app that kitroll quit is running again.** If it couldn't be started, the message says how to
-  do that: `kitroll: stopped: ...`.
 
 ### The log
 
@@ -310,6 +303,8 @@ Save this to the settings repo? [y/N] y
 | `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it, or because the app has [commands](#commands-in-kitrolltoml) now and it is one of its settings |
 
 - **What waits for an apply stays in the folder.** [design.md](design.md#what-waits) says what waits and why.
+- **Close your apps before,** since some store a change only as they quit.
+  [app-settings.md](app-settings.md#close-your-apps-first) has more about that.
 - **What it adds of an app is listed by name,** each setting on a line, so that you see what gets into the repo. What
   leaves the folder or waits is one line for each app, with how many settings that are:
   `setting com.example.viewer: 212 app settings: gone`.
@@ -359,17 +354,17 @@ Apply this to this Mac? [y/N] y
 - **macOS settings** are set together, and then the Dock, Finder and others that need it are restarted, once each. If
   one takes effect only after you sign out, the apply says so at its end, and names it.
   [macos-settings.md](macos-settings.md#when-a-setting-takes-effect) has the details.
-- **An app that runs is quit while its settings are set,** and started again. The list says which ones, under "Running
-  now", before the question and also with `--yes` and `--quiet`. No other app is quit, and never the one that kitroll
-  runs in: its settings wait. [app-settings.md](app-settings.md#what-an-apply-does) has the details.
+- **The settings of an app that runs wait.** The apply names each one before the question, also with `--yes` and
+  `--quiet`. Close them and answer yes, and they get their settings in the same apply. kitroll never quits or starts an
+  app. [app-settings.md](app-settings.md#close-your-apps-first) has the details.
 - **The settings of an app are one line,** as in [`join`](#as-a-copy-of-another-mac), also when they fail or wait:
 
   ```
   ==> To apply
       setting com.apple.dock tilesize: 36.0 -> 45.0
       setting com.example.viewer: 212 app settings
-  ==> Running now
-      !! Viewer: quits while its settings are set, and is started again
+  ==> Close these first, or their settings will wait
+      !! Viewer is running
   Apply this to this Mac? [y/N]
   ```
 - **An app with [commands](#commands-in-kitrolltoml) imports what was saved itself.** If that fails, the reason says
@@ -382,6 +377,7 @@ Apply this to this Mac? [y/N] y
       system power_ac_sleep: run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never): 0
       system remote_login: set Remote Login in System Settings > General > Sharing: on
   ```
+- **If it is stopped halfway,** such as when an SSH connection drops, the rest waits for the next apply.
 - **It changes nothing in the settings repo.**
 
 ### compare
@@ -450,8 +446,8 @@ says how many of its settings differ, and it is also one line under "On this Mac
   same way. The other Mac's `kitroll.toml` has them.
 - **What `skip` names on this Mac isn't listed.**
 - **What it replaces is kept, and what fails or is left to you waits,** as in [`apply`](#apply).
-- **It quits a running app while its settings are set, as `apply` does,** if you take some of that app's. Before the
-  question, "Running now" names each app in the list that would be, and with `--take` only those that you take from.
+- **The settings of an app that runs wait, as in `apply`.** Before the question, it names each app in the list that has
+  to be closed, and with `--take` only those that you take from.
 - **If it stops before the commit,** such as at a secret, this Mac and the repo are as they were. If it stops after
   that, such as when the push fails, what you took waits for [`kitroll apply`](#apply). The next save pushes it.
 - **Harmless text that gitleaks takes for a secret** needs a line of its own in `.gitleaksignore`, also if there is one

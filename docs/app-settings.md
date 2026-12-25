@@ -5,6 +5,20 @@ rules on this page are the same for every app. A change to them changes this pag
 
 Those of macOS and of Apple's own apps are another list, in [macos-settings.md](macos-settings.md).
 
+## Close your apps first
+
+**Quit the apps that you want to keep the settings of before a save or an apply.** kitroll never quits or starts one.
+
+- **Before a save,** because some apps store a change only as they quit. A save takes what each app has stored so far,
+  and doesn't check whether it runs.
+- **Before an apply,** because an app that runs has its own settings in memory, and many write them all as they quit.
+  That would undo what was set. So the settings of an app that runs wait, and [the apply](#what-an-apply-does) names it
+  before it asks.
+
+Closing an app's window isn't enough. Quit it from its menu, or from its icon in the menu bar. Some apps refuse to quit
+when macOS asks them to, and quit only from their own menu. An app with [a pair of commands](#a-pair-of-commands) can
+have to be open instead: that depends on the app.
+
 ## The ways to keep an app's settings
 
 | The app keeps its settings | What you do |
@@ -105,47 +119,41 @@ So look at the list before you say yes to the first save of an app. Two more thi
 It sets what the folder has, and leaves the app's other settings as they are. An app that has all of it already isn't
 touched. One that was never opened on this Mac has the settings when it starts for the first time.
 
-- **An app that runs is quit for that moment, and started again.** Otherwise it would write its own settings over the
-  new ones, at the latest when it quits. That goes for menu bar apps and apps without a window too. It starts behind the
-  others, without the documents that were open, unless it opens those again itself.
-- **It names them before it asks,** also with `--yes` and `--quiet`:
+- **It names the apps to close before it asks,** also with `--yes` and `--quiet`:
 
   ```
   ==> To apply
       setting com.example.editor theme: light -> dark
       setting com.example.viewer: 212 app settings
-  ==> Running now
-      !! Viewer: quits while its settings are set, and is started again
+  ==> Close these first, or their settings will wait
+      !! Viewer is running
   Apply this to this Mac? [y/N]
   ```
 
-  To leave an app alone, answer no and add it to `skip`. No other app is quit, also not one that you open after that
-  list: its settings wait.
-- **It needs no permission from macOS** to quit an app, and asks nothing on the screen.
+  Close them and answer yes, and they get their settings in the same apply. An app that has all of its settings already
+  isn't named.
+- **It looks again right before it sets an app's settings,** and leaves the app alone if it runs then. That goes for
+  menu bar apps and apps without a window too.
+- **It starts no app.** Open them again yourself, and they have the settings.
 
 The settings of an app wait, and the others go on, if:
 
 | Why | What to do |
 |---|---|
 | the app isn't on this Mac | nothing, if the same apply couldn't install it either: the next one tries both again. Otherwise install it, and apply again |
-| kitroll runs in it, such as in the terminal that you use. The list before the question says so | run kitroll in another terminal, or over SSH |
-| it didn't quit within 60 seconds. It can be asking about unsaved changes, or something starts it again at once | quit it yourself, and apply again. kitroll never forces an app to quit |
+| it is running. It can also be one that the apply has just installed: some installers start their app | close it, and apply again |
+| it is running, and kitroll runs in it, such as in the terminal that you use | close it, and run kitroll in another terminal or over SSH |
+| kitroll can't tell which apps are running | apply again. The reason says what failed |
 | macOS protects its settings | see [below](#apps-that-macos-protects) |
-
-**If an app couldn't be started again,** the apply fails with the command that starts it. Its settings are set then, so
-the next apply finds nothing to do for it.
 
 ### On a Mac without a screen
 
-The app that is quit can be the one that you reach the Mac through, such as a remote desktop server or a VPN. The
-connection drops then, and kitroll goes on without it: it sets the settings, starts the app again and finishes the
-apply. Connect again, and read what came of it in the newest log in `~/.kitroll/logs`, or with `kitroll status`.
+The app to close can be the one that you reach the Mac through, such as a VPN or a remote desktop server. Closing it
+ends your connection, and kitroll doesn't start it again. So for such an app, do one of these:
 
-- **Look at the list before you say yes.** If the app can't start again, there has to be another way in, such as SSH.
-- **An app that asks something as it quits** waits for an answer that nobody can give. kitroll gives up after 60
-  seconds, and leaves its settings as they were. If somebody answers later, the app quits and stays closed. The apply
-  says how to start it.
-- **To keep such an app out of it,** put it under `skip` and set it up by hand.
+- **Close it and apply over a connection that doesn't need it,** such as SSH in the same network, and then start it
+  again. `osascript -e 'quit app "Viewer"'` asks an app to quit, and `open -a Viewer` starts it.
+- **Leave it out:** put it under `skip`, and set it up by hand.
 
 ## A pair of commands
 

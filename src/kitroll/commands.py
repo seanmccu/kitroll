@@ -78,11 +78,9 @@ class Kitroll:
         self.report.warn(f"not approved, so not run: {', '.join(new)}. {how}")
         return ()
 
-    def look(self, folder: Path, again: Sequence[Comparison] = ()) -> list[Comparison]:
-        """Compare this Mac with its folder in the settings repo. again is what an earlier look found, for the same
-        parts: they know what the user was told that an apply interrupts."""
+    def look(self, folder: Path) -> list[Comparison]:
+        """Compare this Mac with its folder in the settings repo."""
         parts, skip = self._parts(folder)
-        parts = [comparison.part for comparison in again] or parts
         return compare.compare(parts, folder, skip, waiting.read(self.home.waiting))
 
     def look_across(self, other: Path, folder: Path) -> list[Comparison]:
@@ -351,7 +349,7 @@ def apply(kitroll: Kitroll, *, yes: bool, approve: bool) -> None:
             report.heading("Nothing to apply")
             waiting.write(kitroll.home.waiting, never_got(found) | {change.name: change.step for change in wanted})
             return
-        _running(report, found, {change.name for change in changes})
+        _to_close(report, found, {change.name for change in changes})
         if not yes and not kitroll.asker.yes("Apply this to this Mac?", "--yes"):
             report.heading("Nothing was applied")
             return
@@ -421,7 +419,7 @@ def compare_with(kitroll: Kitroll, other: str | None, take: Sequence[str]) -> No
         report.heading(f"{other}, {_saved_when(repo.last_saved(other))}")
         taken = _choose(kitroll, found, other, repo.folder(name) / MAC_FILE, take)
         if taken:
-            _take(kitroll, repo, name, other, taken, found)
+            _take(kitroll, repo, name, other, taken)
 
 
 def _choose(
@@ -440,9 +438,9 @@ def _choose(
     taken: set[str] = set()
     if take:
         taken = taken.union(*(_named(found, first, name, other, mac_file) for name in take))
-        _running(report, found, taken)
+        _to_close(report, found, taken)
     elif kitroll.asker.can_ask:
-        _running(report, found, offered)
+        _to_close(report, found, offered)
         taken = choices.ask(kitroll.asker, "Which of these do you want to take?", "--take ITEM")
     if not taken:
         report.heading("Nothing was taken" if offered and not take else "Nothing to take")
@@ -472,11 +470,9 @@ def _named(
     return names & {difference.name for c in found for difference in c.differences}
 
 
-def _take(
-    kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Collection[str], shown: Sequence[Comparison]
-) -> None:
+def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Collection[str]) -> None:
     """Write these items of another Mac to this one's folder, save that, and then get them on this Mac. Nothing else is
-    saved or applied. shown is what the user chose from."""
+    saved or applied."""
     folder, path = repo.folder(name), kitroll.home.waiting
     found = compare.only(kitroll.look_at(repo.folder(other), folder), taken.__contains__)
     waits, last_commit = waiting.read(path), repo.last_commit()
@@ -497,7 +493,7 @@ def _take(
         if repo.last_commit() == last_commit:  # or an apply would undo a change on this Mac that isn't saved yet
             waiting.write(path, waits)
     with kitroll.progress.show("looking at this Mac"):
-        found = kitroll.look(folder, shown)
+        found = kitroll.look(folder)
     _problems(kitroll.report, [c for c in found if any(item.name in taken for item in c.saved)])
     wanted = [change for c in found for change in c.differences if change.for_apply and change.name in taken]
     _left_to_you(kitroll.report, wanted)
@@ -628,12 +624,11 @@ def _lines(items: Iterable[tuple[Item, str]], noun: str) -> dict[str, str]:
     return lines
 
 
-def _running(report: Report, found: Sequence[Comparison], names: Collection[str]) -> None:
-    """Say what getting these items does to what runs on this Mac. Also with --quiet: it can be the app that the
-    connection to this Mac goes through."""
-    lines = [line for c in found for line in c.part.interrupts([d.item for d in c.differences if d.name in names])]
+def _to_close(report: Report, found: Sequence[Comparison], names: Collection[str]) -> None:
+    """Name the apps that keep some of these items from this Mac for as long as they run."""
+    lines = [line for c in found for line in c.part.to_close([d.item for d in c.differences if d.name in names])]
     if lines:
-        report.heading("Running now")
+        report.heading("Close these first, or their settings will wait")
     for line in lines:
         report.warn(line)
 
