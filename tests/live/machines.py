@@ -176,8 +176,8 @@ class World:
     ) -> str:
         """Run kitroll, and return what it printed on standard output. It has to work, or with fails to end with an
         error. With typed, somebody is at the terminal and types that, and then Ctrl+D. With all_on_screen, standard
-        output goes to that terminal too, and this returns nothing. What it showed is also in kitroll.txt, in the
-        scenario's folder."""
+        output goes to that terminal too, and this returns all that the terminal showed. What it showed is also in
+        kitroll.txt, in the scenario's folder."""
         command = [str(self._kitroll.command), *arguments]
         if typed is None:
             done = subprocess.run(
@@ -196,7 +196,7 @@ class World:
             screen.write(shown)
         if done.returncode != (1 if fails else 0):
             raise Stopped(f"kitroll {arguments[0]} had to {'fail' if fails else 'work'}\n{shown}")
-        return done.stdout
+        return done.stderr if all_on_screen else done.stdout
 
     def brew(self, *arguments: str) -> str:
         """What Homebrew prints. It has to work."""

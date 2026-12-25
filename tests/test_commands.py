@@ -21,6 +21,7 @@ from kitroll import all_parts, app_commands, cli, commands, machine_file, progre
 from kitroll.asking import Asker
 from kitroll.config_files import ConfigFiles
 from kitroll.errors import KitrollError
+from kitroll.lock import hold
 from kitroll.parts import Commands, Item
 from kitroll.runner import Completed
 from kitroll.settings_repo import SettingsRepo
@@ -587,8 +588,7 @@ def test_restore_mac_brings_back_something_of_every_part(
     commits, files = github.commits(), github.files()
     assert new.run("restore-mac", URL, "--no-confirm") == 0
     out = capsys.readouterr().out
-    player = "download Player from https://example.com/made-up-player"
-    assert f"==> Left to you\n    app com.example.player: {player}\n    system power_ac_sleep: {STEP}: " in out
+    assert out.endswith(left_to_you(2)) and MINUTES not in out
     assert (new.user / ".local/bin/tidy").stat().st_mode & 0o111 and new.brew.here == ['cask "viewer"']
     assert (new.user / ".zprofile").read_text() == "export A=1\n"
     assert new.defaults.here("com.apple.dock") == {"autohide": True, "tilesize": 45.25}
@@ -992,11 +992,10 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
     new = take_over(github, "new")
     assert new.run("apply", "--no-confirm") == 0
     out = capsys.readouterr().out
-    assert (
-        "==> Left to you\n    app com.example.player: download Player from a page that kitroll.toml doesn't name\n"
-        in out
-    )
-    assert new.brew.here == ['cask "viewer"']
+    assert out.endswith(left_to_you(1)) and new.brew.here == ['cask "viewer"']
+    assert new.run("checklist") == 0
+    step = "==> Step 1 of 1: download Player\n    from a page that kitroll.toml doesn't name\n"
+    assert capsys.readouterr().out == step
     # It waits until somebody has done it, and a save leaves it in the repo until then
     assert new.run("save", "--no-confirm") == 0
     checklist = github.files("desktop")["checklist.toml"]
@@ -1009,6 +1008,11 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
 
 
 # macOS settings
+
+
+def left_to_you(steps: int) -> str:
+    """How an apply ends if there are this many steps on the checklist."""
+    return f"==> {steps} step{' is' if steps == 1 else 's are'} left to you: run kitroll checklist\n"
 
 
 def needs_access(*names: str) -> str:
@@ -1065,6 +1069,7 @@ def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_ar
     # Once, at the end, and only for what was set now
     assert out.endswith(
         "==> Sign out and in again, for these to take effect\n    setting NSGlobalDomain InitialKeyRepeat\n"
+        + left_to_you(2)  # Full Disk Access, and another apply
     )
     assert 'orientation = "right"' in (backup / "settings.toml").read_text()
     assert new.defaults.here("com.apple.dock") == {
@@ -1159,7 +1164,10 @@ def test_a_setting_that_needs_an_administrator_is_left_to_a_person_and_its_value
     sleep, login = (f"    {name}: {step}: " for name, step in steps.items())
     capsys.readouterr()
     assert new.run("apply", "--no-confirm") == 0
-    assert f"==> Left to you\n{sleep}{minutes}\n{login}on\n" in capsys.readouterr().out
+    assert capsys.readouterr().out.endswith(f"    ok file .zprofile\n{left_to_you(2)}")
+    assert new.run("checklist") == 0  # which has the values, as status does
+    out = capsys.readouterr().out
+    assert f": 0 is never): {minutes}\n" in out and "Sharing: on\n" in out
     for command in ("status", "save"):
         assert new.run(command) == 0
         assert f"==> Waiting for an apply\n{sleep}{minutes}\n{login}on\n" in capsys.readouterr().out
@@ -1472,16 +1480,12 @@ def test_what_fails_or_is_left_to_a_person_waits_after_a_compare(
     capsys.readouterr()
     login = "set Remote Login in System Settings > General > Sharing"
     assert laptop.run("compare", "desktop", "--take", "system remote_login") == 0
-    assert capsys.readouterr().out.endswith(
-        "==> Saved laptop: taken from desktop, 1 system setting\n"
-        f"==> Left to you\n    system remote_login: {login}: on\n"
-    )
+    assert capsys.readouterr().out.endswith(f"==> Saved laptop: taken from desktop, 1 system setting\n{left_to_you(1)}")
     assert waiting.read(laptop.home.waiting) == {"system remote_login": login}
     assert laptop.run("compare", "desktop", "--take", "cask broken-app", "--take", "cask viewer") == 1
-    assert (
-        "    ok cask viewer\n==> Failed, and waiting for the next apply\n    FAIL cask broken-app: "
-        in capsys.readouterr().out
-    )
+    out = capsys.readouterr().out
+    assert "    ok cask viewer\n==> Failed, and waiting for the next apply\n    FAIL cask broken-app: " in out
+    assert out.endswith(left_to_you(2))  # what was left before too, and another apply
     assert waiting.read(laptop.home.waiting) == {
         "cask broken-app": "Homebrew didn't install it",
         "system remote_login": login,
@@ -1669,6 +1673,7 @@ def to_do(github: GitHub, saved: Machine, capsys: Capture) -> Machine:
     )
     new = take_over(github, "new")
     at_defaults(new)
+    assert new.run("apply", "--no-confirm") == 0
     capsys.readouterr()
     return new
 
@@ -1706,7 +1711,6 @@ def test_the_checklist_changes_nothing_and_needs_no_network(github: GitHub, to_d
         paths = [path for path in to_do.user.rglob("*") if path.is_file() and "logs" not in path.parts]
         return {path: path.read_bytes() for path in paths}
 
-    assert to_do.run("apply", "--no-confirm") == 0  # so that there is a waiting list
     before, repo = (all_files(), state(to_do)), github.path.rename(github.tmp_path / "away.git")
     assert to_do.run("checklist", typed="\n" * 6, all_on_screen=True) == 0
     assert "==> Step 6 of 6" in to_do.screen.getvalue() and len(to_do.desktop.opened) == 3
@@ -1771,6 +1775,7 @@ def test_what_cant_be_read_is_said_and_stays_on_the_checklist(to_do: Machine, ca
 def test_the_checklist_says_what_needs_full_disk_access_before_the_first_step(
     guarded: Machine, capsys: Capture
 ) -> None:
+    """This Mac had those settings, so nothing waits for the access."""
     at_defaults(guarded)
     assert guarded.run("checklist") == 0
     assert capsys.readouterr().out.startswith(f"{NEED_ACCESS}==> Step 1 of 2: run sudo pmset -c sleep\n")
@@ -1934,7 +1939,7 @@ def busy(github: GitHub, many: Machine, capsys: Capture) -> Machine:
 @pytest.mark.parametrize("options", [[], ["--no-confirm"], ["--no-confirm", "--quiet"]])
 def test_an_apply_names_each_app_to_close_before_it_asks(options: list[str], busy: Machine, capsys: Capture) -> None:
     assert busy.run("apply", *options, typed=None if options else "y\n") == 1
-    named = "    !! Viewer is running\n"
+    named = "    !! Viewer is running\n"  # and the line about the checklist is no problem, so not with --quiet
     wait = f"    FAIL setting {VIEWER}: 200 app settings: Viewer is running: close it, and apply again\n"
     assert capsys.readouterr().out == (
         named + wait
@@ -1947,7 +1952,7 @@ def test_an_apply_names_each_app_to_close_before_it_asks(options: list[str], bus
         "==> Applying\n"
         "    ok file .zprofile\n"
         f"    ok setting {EDITOR} theme\n"
-        f"==> Failed, and waiting for the next apply\n{wait}"
+        f"==> Failed, and waiting for the next apply\n{wait}{left_to_you(2)}"
     )
     assert busy.defaults.here(EDITOR) == {"theme": "dark"} and busy.defaults.here(VIEWER) == {}
     assert len(waiting.read(busy.home.waiting) or ()) == 200 and "made-up-value" not in busy.log()
@@ -1982,7 +1987,7 @@ def test_an_app_that_its_installer_starts_waits_for_the_next_apply(
     assert new.run("apply", "--no-confirm") == 1
     out = capsys.readouterr().out
     assert CLOSE not in out and "    ok cask viewer\n" in out and new.defaults.here(VIEWER) == {}
-    assert out.endswith("200 app settings: Viewer is running: close it, and apply again\n")
+    assert out.endswith(f"200 app settings: Viewer is running: close it, and apply again\n{left_to_you(2)}")
     new.desktop.running.clear()
     assert new.run("apply", "--no-confirm") == 0 and new.defaults.here(VIEWER) == many.defaults.here(VIEWER)
 
@@ -2087,7 +2092,7 @@ def test_an_apply_says_once_what_needs_full_disk_access_and_applies_the_rest(gua
         "==> Failed, and waiting for the next apply\n"
         f"    FAIL setting {TEXTEDIT} RichText: {READ}\n"
         f"    FAIL setting {ACCESSIBILITY} reduceMotion: kitroll needs Full Disk Access to change it\n"
-        f"    FAIL setting {VIEWER} theme: {READ}\n"
+        f"    FAIL setting {VIEWER} theme: {READ}\n" + left_to_you(2)
     )
     assert (guarded.user / ".zprofile").read_text() == "export A=1\n"
     # It waits from here on, so the other commands count it too
@@ -2152,7 +2157,7 @@ def test_a_compare_looks_twice_and_says_once_what_needs_full_disk_access(
     assert laptop.run("compare", "desktop", "--take", f"setting {TEXTEDIT}") == 1
     out = capsys.readouterr().out
     assert out.count("==> Full Disk Access") == 1 and needs_access(f"setting {TEXTEDIT}") in out
-    assert out.endswith(f"    FAIL setting {TEXTEDIT} RichText: {READ}\n")
+    assert out.endswith(f"    FAIL setting {TEXTEDIT} RichText: {READ}\n{left_to_you(2)}")
     assert laptop.run("compare", "desktop") == 0
     assert needs_access(f"setting {TEXTEDIT}", f"setting {ACCESSIBILITY}") in capsys.readouterr().out
 
@@ -2210,13 +2215,11 @@ def test_a_made_up_part_is_applied_and_what_is_left_to_a_person_is_said(
     shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply", "--no-confirm") == 0
     out = capsys.readouterr().out
-    assert out.startswith(
-        "==> To apply\n"
-        "    setting dock size: 45 -> 64\n"
-        "==> Left to you\n"
-        "    setting dock color: choose the color in System Settings: red\n"
-    )
-    assert "    setting dock color: choose the color in System Settings: ***\n" in saved.log()
+    assert out.startswith("==> To apply\n    setting dock size: 45 -> 64\n==> What this replaces is in ")
+    assert out.endswith(f"    ok setting dock size\n{left_to_you(1)}")
+    assert saved.run("status") == 0
+    line = "    setting dock color: choose the color in System Settings: "
+    assert f"{line}red\n" in capsys.readouterr().out and f"{line}***\n" in saved.log()
     assert shelf.mac == {"setting dock size": "64", "setting dock color": "blue"} and "45 -> 64" not in saved.log()
     (backup,) = saved.home.backup.iterdir()
     assert json.loads((backup / "setting.json").read_text()) == {"setting dock size": "45"}
@@ -2250,9 +2253,7 @@ def test_what_is_left_to_a_person_waits_when_there_is_nothing_else_to_apply(
     del shelf.mac["setting dock color"]
     shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply") == 0
-    assert capsys.readouterr().out == (
-        "==> Left to you\n    setting dock color: choose the color in System Settings: red\n==> Nothing to apply\n"
-    )
+    assert capsys.readouterr().out == f"==> Nothing to apply\n{left_to_you(1)}"
     assert waiting.read(saved.home.waiting) == shelf.steps
 
 
@@ -2603,3 +2604,196 @@ def test_what_was_saved_of_an_app_before_it_got_commands_is_left_alone_and_goes_
     assert "settings.toml" not in github.files("desktop")
     assert saved.run("save") == 0 and saved.run("apply") == 0
     assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to apply\n"
+
+
+# What waits for an apply, and how one ends
+
+GO_ON = "Go on? [Return or n is the next step, q stops] "
+
+
+@pytest.fixture
+def wiped(github: GitHub, exported: Machine, capsys: Capture) -> Machine:
+    """A Mac that isn't set up again yet after it was wiped. What it had can't all come back with one apply: nobody is
+    signed in to the App Store, the editor runs, and what the viewer exported can't be imported."""
+    exported.brew.here = ['cask "editor"', 'cask "viewer"', 'mas "broken-notes", id: 1']
+    with_apps(exported, viewer={}, editor={"theme": "dark", "width": 4})
+    exported.brew.here = [*exported.brew.here, 'mas "broken-notes", id: 1']
+    install(exported.applications, "Player", "com.example.player")
+    add_commands(exported, apply="echo made-up-problem >&2; false")
+    path = exported.folder / "kitroll.toml"
+    path.write_text(f'steps = ["{OWN}"]\n{path.read_text()}[app."com.example.player"]\ndownload = "{PAGE}"\n')
+    exported.system.set(system.POWER, "AC Power:\n sleep 1\n")
+    assert exported.run("save", "--no-confirm", "--approve-commands") == 0
+    new = with_apps(Machine(github, "new"), viewer={}, editor={"width": 5})
+    new.name, new.folder = "desktop", new.home.repo / "machines/desktop"
+    at_defaults(new)
+    new.write("made-up.db", "other")
+    new.desktop.running.append(new.applications / "Editor.app")
+    capsys.readouterr()
+    return new
+
+
+def restore(mac: Machine, *options: str, typed: str, all_on_screen: bool = True) -> int:
+    """Run restore-mac with a yes to its commands and to its apply, and then type this."""
+    return mac.run("restore-mac", URL, *options, typed=f"y\ny\n{typed}", all_on_screen=all_on_screen)
+
+
+def test_restore_mac_ends_with_the_checklist_and_what_waits_is_on_it(wiped: Machine) -> None:
+    assert restore(wiped, typed="\n" * 7) == 1  # as the apply, in which something failed
+    before, _, steps = wiped.screen.getvalue().partition("kitroll: the log is")[0].partition("==> Step 1 ")
+    file = wiped.folder / f"data/{VIEWER}/export"
+    assert f"==> Step 1 {steps}" == (
+        "==> Step 1 of 7: sign in to the App Store\n    to get broken-notes\n"
+        f"Open the App Store?{ASK}"
+        f"==> Step 2 of 7: download Player\n    from {PAGE}\n"
+        f"Open this page?{ASK}"
+        "==> Step 3 of 7: close Editor\n    with Quit in its menu, so that an apply can set its settings\n"
+        f"{GO_ON}"
+        "==> Step 4 of 7: import the settings of Viewer\n"
+        f"    in the app itself, since kitroll couldn't. The file is {file}\n"
+        f"Open Viewer?{ASK}"
+        # Not for the export, which would only fail again
+        "==> Step 5 of 7: run kitroll apply\n    to get what waits for it: 1 app, 2 app settings\n"
+        f"{GO_ON}"
+        "==> Step 6 of 7: set Remote Login\n    in System Settings > General > Sharing: on\n"
+        "    then close it with Done: until then, no other pane opens\n"
+        f"Open System Settings?{ASK}"
+        f"==> Step 7 of 7: {OWN}\n{GO_ON}"
+    )
+    login = f"{PANES}Sharing-Settings.extension?Services_RemoteLogin"
+    assert wiped.desktop.opened == ["macappstore://showUpdatesPage", PAGE, VIEWER, login]
+    # What failed is listed with why. What is left is only in the checklist
+    assert "    FAIL mas broken-notes: " in before and "Player" not in before and "left to you" not in before
+    log = wiped.log()
+    assert OWN not in log and "Sharing: ***\n" in log and "made-up-problem" not in log
+
+
+def test_what_waits_leaves_the_checklist_once_this_mac_has_it(wiped: Machine, capsys: Capture) -> None:
+    def todos() -> list[str]:
+        assert wiped.run("checklist") == 0
+        lines = [line.partition(": ")[2] for line in capsys.readouterr().out.splitlines() if line.startswith("==> ")]
+        return lines[:-1]  # without the user's own
+
+    assert restore(wiped, typed="q\n") == 1
+    first, last = ["sign in to the App Store", "download Player"], ["run kitroll apply", "set Remote Login"]
+    by_hand = ["import the settings of Viewer"]
+    assert todos() == [*first, "close Editor", *by_hand, *last]
+    wiped.desktop.running.clear()
+    install(wiped.applications, "Player", "com.example.player")
+    assert todos() == [first[0], *by_hand, *last]
+    # The apply does its part, and what fails again has its step again
+    assert wiped.run("apply", "--no-confirm") == 1
+    assert capsys.readouterr().out.endswith(left_to_you(4)) and wiped.defaults.here(EDITOR)["theme"] == "dark"
+    assert todos() == [first[0], *by_hand, *last]
+    wiped.brew.here = [*wiped.brew.here, 'mas "broken-notes", id: 1']
+    assert todos() == [*by_hand, last[1]]
+    wiped.write("made-up.db", "made-up-value")  # imported in the app
+    assert todos() == [last[1]]
+    wiped.system.set(system.SERVICES, system.services('"com.openssh.sshd" => enabled'))
+    # The user's own step is no reason for a line
+    assert todos() == [] and wiped.run("apply", "--no-confirm") == 0
+    assert capsys.readouterr().out == "==> Nothing to apply\n"
+
+
+def test_another_kitroll_can_run_while_the_checklist_of_restore_mac_is_open(
+    wiped: Machine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A step can be to run kitroll apply."""
+
+    def is_running() -> None:
+        raise AssertionError("another kitroll would wait")
+
+    def open_(*_: object, **__: object) -> Completed:
+        with hold(wiped.home.lock, is_running):
+            return Completed(0, b"", "")
+
+    monkeypatch.setattr(wiped.desktop, "open", open_)
+    assert restore(wiped, typed="\nq\n") == 1
+    assert "==> Step 2 of 7" in wiped.screen.getvalue() and "didn't open" not in wiped.screen.getvalue()
+
+
+@pytest.mark.parametrize("typed", ["", "q\n"])
+def test_the_checklist_comes_too_if_there_was_nothing_to_apply_and_ends_without_an_error(
+    typed: str, github: GitHub, saved: Machine, new: Machine
+) -> None:
+    at_defaults(new)
+    new.write(".zprofile", "export A=1\n")
+    assert new.run("restore-mac", URL, typed=typed, all_on_screen=True) == 0
+    shown = new.screen.getvalue()
+    assert "==> Nothing to apply\n==> Step 1 of 2: run sudo pmset -c sleep\n" in shown
+    assert "Step 2" not in shown and APPLY_IT not in shown
+
+
+def test_restore_mac_says_so_if_nothing_is_left(new: Machine) -> None:
+    assert new.run("restore-mac", URL, typed="y\n", all_on_screen=True) == 0
+    assert new.screen.getvalue().endswith("    ok file .zprofile\n==> Nothing is left to you\n")
+
+
+@pytest.mark.parametrize(("typed", "code"), [("y\nn\n", 0), ("y\n", 1)])
+def test_there_is_no_checklist_after_a_no_to_the_apply(typed: str, code: int, wiped: Machine) -> None:
+    """Or after Ctrl+D."""
+    assert wiped.run("restore-mac", URL, typed=typed, all_on_screen=True) == code
+    assert "==> Step" not in wiped.screen.getvalue() and "left to you" not in wiped.screen.getvalue()
+    # Before the first apply, everything waits for it, and nothing has failed yet
+    assert wiped.run("checklist", typed="n\n" * 7, all_on_screen=True) == 0
+    shown = wiped.screen.getvalue()
+    assert "Step 3 of 6: close Editor\n" in shown and "import" not in shown and wiped.desktop.opened == []
+    assert (
+        "Step 4 of 6: run kitroll apply\n    to get what waits for it: 1 config file, 1 app, 2 app settings, " in shown
+    )
+
+
+@pytest.mark.parametrize(
+    ("options", "typed", "all_on_screen"),
+    [
+        (["--no-confirm"], None, False),
+        (["--no-confirm"], "", True),
+        ([], "y\ny\n", False),  # the output goes to a file, so nobody sees a step to answer the question about it
+    ],
+)
+def test_restore_mac_ends_with_a_line_if_nobody_can_go_through_the_checklist(
+    options: list[str], typed: str | None, all_on_screen: bool, wiped: Machine, capsys: Capture
+) -> None:
+    assert wiped.run("restore-mac", URL, *options, typed=typed, all_on_screen=all_on_screen) == 1
+    out = wiped.screen.getvalue() if all_on_screen else capsys.readouterr().out
+    # Commands that nobody approved only need another apply, so there is no step to import by hand
+    out = out.partition("kitroll: the log is")[0]
+    assert out.endswith(left_to_you(6 if options else 7)) and "==> Step" not in out
+    assert wiped.desktop.opened == []
+
+
+@pytest.mark.parametrize("options", [["--no-confirm"], []])
+def test_the_line_after_a_restore_counts_the_users_own_steps_and_a_later_one_doesnt(
+    options: list[str], saved: Machine, new: Machine, capsys: Capture
+) -> None:
+    """None of them is done on a Mac that was just restored. Later, kitroll can't tell."""
+    path = saved.folder / "kitroll.toml"
+    path.write_text(f'steps = ["{OWN}"]\n{path.read_text()}')
+    assert saved.run("save", "--no-confirm") == 0
+    capsys.readouterr()
+    assert new.run("restore-mac", URL, *options, typed=None if options else "y\n") == 0
+    assert capsys.readouterr().out.endswith(f"    ok file .zprofile\n{left_to_you(1)}")
+    assert new.run("apply", "--no-confirm") == 0
+    assert capsys.readouterr().out == "==> Nothing to apply\n"
+
+
+def test_after_a_no_an_apply_says_nothing_about_the_checklist(wiped: Machine, capsys: Capture) -> None:
+    assert wiped.run("restore-mac", URL, typed="n\nn\n") == 0
+    capsys.readouterr()
+    assert wiped.run("apply", typed="n\nn\n") == 0
+    assert capsys.readouterr().out.endswith("==> Nothing was applied\n")
+
+
+def test_what_an_apply_needs_full_disk_access_for_is_a_step_and_no_note(guarded: Machine) -> None:
+    assert guarded.run("apply", "--no-confirm") == 1
+    assert guarded.run("checklist", typed="\nn\n", all_on_screen=True) == 0
+    assert guarded.screen.getvalue() == (
+        "==> Step 1 of 2: turn on Full Disk Access for the app that kitroll runs in, such as Terminal\n"
+        f"    to get setting {TEXTEDIT}, setting {VIEWER}\n"
+        "    in System Settings > Privacy & Security > Full Disk Access. Then quit that app and open it again\n"
+        "    only if everything that runs in that app may read your mail, messages and the like\n"
+        f"Open System Settings?{ASK}"
+        "==> Step 2 of 2: run kitroll apply\n    to get what waits for it: 1 setting, 1 app setting\n"
+        f"{GO_ON}"
+    )
+    assert guarded.desktop.opened == [f"{PANES}settings.PrivacySecurity.extension?Privacy_AllFiles"]

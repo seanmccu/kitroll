@@ -8,8 +8,10 @@ import pytest
 from bundles import install
 from desktop import Desktop
 
-from kitroll.full_disk_access import OVER_SSH, STARTED_BY, how_to_turn_on, what_it_allows
+from kitroll.full_disk_access import OVER_SSH, STARTED_BY, how_to_turn_on, steps, what_it_allows
+from kitroll.parts import Step
 from kitroll.runner import Completed
+from kitroll.system_settings import SETTINGS
 
 VIEWER = "com.example.viewer"
 ON = "open System Settings > Privacy & Security > Full Disk Access. Then quit that app and open it again"
@@ -44,6 +46,8 @@ def test_it_names_the_app_that_kitroll_runs_in(
         monkeypatch.setenv(STARTED_BY, started_by)
     assert how_to_turn_on(programs) == f"to turn it on for {name}, {ON}"
     assert what_it_allows() == "everything that runs in that app can then read your mail, messages and the like"
+    todo = f"turn on Full Disk Access for {name}"
+    assert {step.todo for step in steps(programs, ["setting a"])} == {todo}
 
 
 def test_it_says_so_too_if_nothing_says_which_apps_run(programs: Programs, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -60,3 +64,14 @@ def test_over_ssh_it_is_a_switch_of_remote_login(programs: Programs, monkeypatch
         "(i) next to Remote Login, and turn on Allow full disk access for remote users. Then connect again"
     )
     assert what_it_allows() == "everything that runs over SSH can then read your mail, messages and the like"
+    todo, place = "turn on Full Disk Access for what runs over SSH", SETTINGS["remote_login"].step.opens
+    assert steps(programs, ["setting a", "setting b"]) == [
+        Step(todo, "to get setting a, setting b", place),
+        Step(
+            todo,
+            "in System Settings > General > Sharing on the Mac's screen, click the (i) next to Remote Login, and turn "
+            "on Allow full disk access for remote users. Then connect again",
+            place,
+        ),
+        Step(todo, "only if everything that runs over SSH may read your mail, messages and the like", place),
+    ]

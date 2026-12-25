@@ -263,6 +263,13 @@ def test_only_a_web_page_is_opened_and_any_address_is_shown(
     assert item.step.opens == (Place("this page", address) if opens else None)
 
 
+def test_only_an_app_from_the_app_store_needs_somebody_to_sign_in_there(brew: Brew) -> None:
+    waits = [(item, "Homebrew didn't install it") for item in items("cask viewer", 'mas A "good" App', "uv tool")]
+    place = Place("the App Store", "macappstore://showUpdatesPage")
+    step = Step("sign in to the App Store", 'to get A "good" App', place, then_apply=True)
+    assert part_of(brew).to_do(waits) == {'mas A "good" App': step}
+
+
 def test_an_app_that_cant_be_named_isnt_saved(brew: Brew, applications: Path) -> None:
     brew.knows(viewer=("Viewer", "com.example.viewer"))
     install(applications, "Odd", "")

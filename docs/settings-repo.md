@@ -191,8 +191,8 @@ remote_login = true
 ### Settings that need an administrator
 
 `[system]` in `checklist.toml` has the macOS settings that only an administrator can change. kitroll reads them, which
-needs no password, and never sets them. Where a Mac differs, `kitroll apply` lists each with what you have to do, and
-[`kitroll checklist`](checklist.md) opens the right place for it. In `skip`, its name has `system` in front, such as
+needs no password, and never sets them. Where a Mac differs, each is a step of [`kitroll checklist`](checklist.md), which
+says what to set and opens the right place for it. In `skip`, its name has `system` in front, such as
 `system remote_login`.
 
 Only what somebody chose is saved, [as for the other macOS settings](macos-settings.md#what-is-saved): a setting that is

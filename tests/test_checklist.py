@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from shelf import Shelf
 
-from kitroll.checklist import Entry, entries
+from kitroll.checklist import APPLY, Entry, entries, needs_access
 from kitroll.compare import Comparison, Difference, compare
 from kitroll.errors import KitrollError
 from kitroll.parts import NOT_KNOWN, Item, Place, Step, pane
@@ -71,7 +71,83 @@ def test_only_what_this_mac_has_for_sure_is_left_out(problem: str, tmp_path: Pat
     shelf.mac = {"thing done": "x", "thing other": "y", "thing only here": "x"}
     shelf.unsure = {"thing unsure": "nobody knows"}
     shelf.unreadable = KitrollError(problem) if problem else None
-    # Whatever the waiting list says
+    # Whatever the waiting list says of them
     for waiting in ({}, None, {"thing other": "why"}):
         todos = [entry.todo for entry in entries(compare([shelf], tmp_path, ["thing skipped"], waiting), [])]
-        assert todos == (["do thing done"] if problem else []) + ["do thing other", "do thing unsure"]
+        steps = (["do thing done"] if problem else []) + ["do thing other", "do thing unsure"]
+        # Without a list, what kitroll does waits for the first apply
+        assert todos == steps + ([APPLY] if waiting is None else [])
+
+
+# What waits for an apply
+
+
+def waits(shelf: Shelf, *names: str, unsure: tuple[str, ...] = (), problem: str = "") -> Comparison:
+    """A part that has these in the folder. All wait but for what it can only not tell about."""
+    items = tuple(Item(name, "x", step=Step(shelf.steps[name]) if name in shelf.steps else None) for name in names)
+    differences = () if problem else tuple(Difference(item.name, None, item, waiting=True) for item in items)
+    why = {name: f"why {name}" for name in names}
+    return Comparison(shelf, items, differences, why, unsure, KitrollError(problem) if problem else None)
+
+
+def test_the_next_apply_comes_after_what_it_needs_and_before_the_parts_that_have_nothing_for_it() -> None:
+    files, apps, exports, system = (Shelf({}, noun) for noun in ("file", "app", "export", "system setting"))
+    apps.steps, system.steps = {"app b": "download B"}, {"system a": "set A"}
+    apps.by_hand = {"app c": Step("sign in", "to get C", PAGE, then_apply=True)}
+    exports.by_hand = {"export a": Step("import A", "by hand")}
+    found = [
+        waits(files, "file a", "file b"),
+        waits(apps, "app a", "app b", "app c"),
+        waits(exports, "export a"),
+        waits(system, "system a"),
+    ]
+    assert entries(found, ["Clone your repos"]) == [
+        Entry("sign in", (("to get C", ""),), PAGE),  # before the downloads, although its name comes later
+        Entry("download B"),
+        Entry("import A", (("by hand", ""),)),
+        # Not the export, for which another apply does nothing
+        Entry(APPLY, (("to get what waits for it: 2 files, 2 apps", ""),)),
+        Entry("set A"),
+        Entry(own="Clone your repos"),
+    ]
+    # The part gets the reasons too, but never what has a step already
+    assert apps.told == [("app a", "why app a"), ("app c", "why app c")] and system.told == []
+
+
+def test_without_anything_for_it_the_next_apply_is_no_step() -> None:
+    exports = Shelf({})
+    exports.by_hand = {"thing a": Step("import A")}
+    assert entries([waits(exports, "thing a")], []) == [Entry("import A")]
+    # This Mac had it. An apply would put back what is older
+    assert entries([waits(Shelf({}), "thing a", unsure=("thing a",))], []) == []
+
+
+def test_a_part_that_cant_be_read_is_not_asked_and_its_items_wait_for_an_apply() -> None:
+    shelf = Shelf({})
+    shelf.by_hand, shelf.cant_read = {"thing a": Step("never said")}, ["thing a"]
+    found = [waits(shelf, "thing a", problem="no answer")]
+    assert entries(found, []) == [Entry(APPLY, (("to get what waits for it: 1 thing", ""),))]
+    assert needs_access(found) == [] and shelf.told == []
+
+
+def test_full_disk_access_is_one_step_with_the_first_part_that_needs_it_for_what_waits() -> None:
+    plain, one, other, last = (Shelf({}, noun) for noun in ("file", "setting", "app setting", "system setting"))
+    one.cant_read, one.cant_change = ["thing here"], ["thing b"]  # one of them is only here, and nothing waits for it
+    one.by_hand = {"thing b": Step("close B", then_apply=True)}
+    other.cant_read = ["thing group"]
+    last.cant_read, last.steps = ["thing step"], {"thing step": "do it"}
+    grouped = Item("thing group c", "x", group="thing group")
+    found = [
+        waits(plain, "thing a"),
+        waits(one, "thing b"),
+        Comparison(other, (grouped,), (Difference(grouped.name, None, grouped, waiting=True),), {grouped.name: "why"}),
+        waits(last, "thing step"),
+    ]
+    assert needs_access(found) == ["thing b", "thing group"]
+    access = [Step("allow Access", about, ACCESS) for about in ("for these", "if you want to")]
+    assert entries(found, [], access) == [
+        Entry("allow Access", (("for these", ""), ("if you want to", "")), ACCESS),
+        Entry("close B"),
+        Entry(APPLY, (("to get what waits for it: 1 file, 1 setting, 1 app setting", ""),)),
+        Entry("do it"),
+    ]

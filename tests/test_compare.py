@@ -137,7 +137,9 @@ def test_an_apply_of_only_some_leaves_the_others_and_what_waits_of_them(listed: 
         waiting.write(setup.list, {"thing waits": "why", "thing done": "why"})
     wanted = {"thing done", "thing fails", "thing step"}
     results: list[Result] = []
-    apply(setup.compare(), setup.list, results.append, wanted.__contains__)
+    left = apply(setup.compare(), setup.list, results.append, wanted.__contains__)
+    (after,), (again,) = left, setup.compare()  # it is what another look finds
+    assert (after.differences, after.waiting) == (again.differences, again.waiting)
     assert [result.name for result in results] == ["thing done", "thing fails"] == shelf.asked[0]
     assert shelf.mac == {"thing changed": "mac", "thing done": "folder"}
     # Without a list everything waited, so what wasn't wanted still does

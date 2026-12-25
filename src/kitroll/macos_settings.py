@@ -176,6 +176,9 @@ class MacosSettings:
         for process in sorted(restart - {""}):
             self._runner.run(["killall", process], check=False)
 
+    def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
+        return {}
+
     def load(self, folder: Path) -> list[Item]:
         items = []
         for domain, values in saved_settings.load_tables(folder, apples=True).items():

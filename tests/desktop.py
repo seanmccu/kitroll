@@ -12,7 +12,7 @@ from kitroll.runner import CommandFailed, Completed
 class Desktop:
     def __init__(self) -> None:
         self.running: list[Path] = []  # the app of each one that runs
-        self.opened: list[str] = []  # the address of each thing that was opened
+        self.opened: list[str] = []  # the address of each thing that was opened, or the identifier of an app
         self.fails = False
 
     def run(self, args: Sequence[str], *, input: bytes, timeout: float | None) -> Completed:
@@ -24,8 +24,8 @@ class Desktop:
         return Completed(0, json.dumps([(_identifier(path), str(path)) for path in self.running]).encode(), "")
 
     def open(self, args: Sequence[str], *, timeout: float | None) -> Completed:
-        # With -u it takes only an address, and never a file or an app
-        assert list(args[:2]) == ["open", "-u"] and len(args) == 3
+        # With -u it takes only an address, with -b only an identifier, and with neither also a file
+        assert args[0] == "open" and args[1] == ("-u" if ":" in args[2] else "-b") and len(args) == 3
         assert timeout, "without one, kitroll could wait forever"
         if self.fails:
             raise CommandFailed(" ".join(args), "exit 1", "made-up-output")

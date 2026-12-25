@@ -46,8 +46,8 @@ save. After a yes, the rest goes to a folder for this Mac in the repo. List the 
 kitroll restore-mac https://github.com/you/my-macs.git --name desktop
 ```
 
-It takes over that Mac's name and folder, lists what that has, and brings it to this Mac after a yes. For a new Mac that
-is only much like another one, add it and take over what you choose.
+It takes over that Mac's name and folder, lists what that has, and brings it to this Mac after a yes. Then it goes
+through what is left to you. For a new Mac that is only much like another one, add it and take over what you choose.
 [docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
 
 From then on:
@@ -58,7 +58,7 @@ From then on:
 | `kitroll save` | saves what changed on this Mac to the repo |
 | `kitroll apply` | changes this Mac to what the repo has |
 | `kitroll compare` | shows what differs from another Mac in the repo, and takes over what you choose |
-| `kitroll checklist` | goes through what only you can do, such as apps to download, and opens the right place for each step |
+| `kitroll checklist` | goes through what only you can do, such as apps to download or to close, and opens the right place for each step |
 
 `save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
