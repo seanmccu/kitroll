@@ -3,6 +3,7 @@ ones that only touch files in the test's own home folder."""
 
 import json
 import stat
+import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -291,7 +292,7 @@ def test_what_other_parts_have_in_data_stays(mac: Mac) -> None:
 
 def test_a_date_in_an_export_can_be_taken_out_by_the_command(mac: Mac) -> None:
     """The example in docs/app-settings.md."""
-    lines: Sequence[str] = ('{"theme": "dark",', ' "exportedAt": "\'$(date +%s)$RANDOM$$\'",', ' "zoom": 1.5}')
+    lines: Sequence[str] = ('{"theme": "dark",', ' "zoom": 1.5,', ' "exportedAt": "\'$(date +%s)$RANDOM$$\'"', "}")
     viewer = mac.home / "bin/viewer"
     viewer.parent.mkdir()
     viewer.write_text("#!/bin/sh\nprintf '%s\\n' " + " ".join(f"'{line}'" for line in lines) + ' > "$2"\n')
@@ -304,3 +305,58 @@ def test_a_date_in_an_export_can_be_taken_out_by_the_command(mac: Mac) -> None:
     mac.save()
     assert json.loads(mac.saved.read_text()) == {"theme": "dark", "zoom": 1.5}
     assert mac.look().differences == ()
+
+
+# The app's own command, as far as it was seen in a VM: each export has another ID, and its file is there only a moment
+# later. An import asks on the screen. If nobody answers, it ends with 0 all the same. So does an export then,
+# which writes nothing. What it does after an answer wasn't seen
+BTTCLI = """#!/bin/sh
+case "$1" in
+export_preset)
+    [ -e asking ] && exit
+    { echo '{'
+      echo '  "BTTGeneralSettings" : {'
+      echo '    "BTTDidRegisterForUpdateStats" : "'$$'",'
+      echo '    "BTTNumberOfStarts" : '$$
+      echo '  },'
+      echo '  "BTTPresetUUID" : "'$$'",'
+      cat triggers; } > late
+    echo "${3#outputPath=}" > where ;;
+import_preset)
+    case "$(cat answer)" in
+    Import) sed -n '/"BTTPresetContent"/,$p' "${2#path=}" > triggers ;;
+    nobody) touch asking ;;
+    esac ;;
+esac
+"""
+SLEEP = '#!/bin/sh\n[ ! -e late ] || mv late "$(cat where)"\n'  # that moment, without waiting for it
+
+
+@pytest.mark.parametrize(("answer", "works"), [("Import", True), ("Cancel", False), ("nobody", False)])
+def test_the_pair_for_bettertouchtool_in_the_docs(mac: Mac, answer: str, works: bool) -> None:
+    """A second save finds nothing, and an import fails if nothing was imported. The real app can be on this Mac, so its
+    command must never run here."""
+    (mac.home / "bin").mkdir()
+    for name, text in (("bttcli", BTTCLI), ("sleep", SLEEP)):
+        program = mac.home / "bin" / name
+        program.write_text(text)
+        program.chmod(program.stat().st_mode | stat.S_IXUSR)
+    docs = (Path(__file__).resolve().parents[1] / "docs/app-settings.md").read_text(encoding="utf-8")
+    (table,) = (part for part in docs.split("```") if part.startswith('toml\n[app."com.hegenberg.BetterTouchTool"]'))
+    (pair,) = tomllib.loads(table.removeprefix("toml\n"))["app"].values()
+    real = "/Applications/BetterTouchTool.app/Contents/SharedSupport/bin:"
+    save, apply = (pair[what].replace(real, f"{program.parent}:") for what in ("save", "apply"))
+    assert all(command.count(f"{program.parent}:") == 1 and "/Applications" not in command for command in (save, apply))
+    mac.apps = {VIEWER: App(save=save, apply=apply)}
+    mac.approve()
+
+    triggers = mac.home / "triggers"
+    triggers.write_text(chosen := '  "BTTPresetContent": [\n    "made-up trigger"\n  ]\n}\n')
+    mac.save()
+    saved = json.loads(mac.saved.read_text())
+    assert saved == {"BTTGeneralSettings": {}, "BTTPresetContent": ["made-up trigger"]}
+    assert mac.look().differences == ()
+    triggers.write_text(other := chosen.replace("made-up", "another"))
+    (mac.home / "answer").write_text(answer)
+    (problem,) = mac.apply().values()
+    assert (problem is None) == works and triggers.read_text() == (chosen if works else other)
