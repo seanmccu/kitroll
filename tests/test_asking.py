@@ -126,20 +126,11 @@ def test_an_answer_that_isnt_numbers_from_the_list_is_asked_again(typed: str) ->
     assert screen.getvalue().count("Which of these?") == 2
 
 
-@pytest.mark.parametrize("typed", ["", "0", "4", "1 2", "1-2", "a"])
-def test_one_number_is_asked_for_until_there_is_one(typed: str) -> None:
-    screen = Terminal()
-    assert asker(f"{typed}\n3\n", screen).number("Which one?", 3, "--copy") == 3
-    assert screen.getvalue() == "Which one? [1-3] " * 2
-
-
 def test_a_question_for_numbers_needs_an_answer_and_its_log_doesnt_have_it(logged: Callable[[], str]) -> None:
     for typed in (None, "", "77\n"):  # nobody is there, Ctrl+D, and Ctrl+D after a wrong answer
         with pytest.raises(KitrollError, match="^stopped: .* or use --no-confirm$"):
             asker(typed, Terminal()).numbers("Which of these?", 9, "--no-confirm")
-        with pytest.raises(KitrollError, match="^stopped: .* or use --copy$"):
-            asker(typed, Terminal()).number("Which one?", 9, "--copy")
     assert asker("66-68\n", Terminal()).numbers("Which of these?", 99, "--no-confirm") == {66, 67, 68}
     # Without the time, which can have the same digits
     messages = {line.partition(" INFO ")[2] for line in logged().splitlines()}
-    assert messages == {"asked: Which of these?", "asked: Which one?"}
+    assert messages == {"asked: Which of these?"}

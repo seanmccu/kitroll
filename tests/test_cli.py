@@ -87,8 +87,7 @@ def test_version_prints_the_name_and_version(argv: list[str], capsys: Capture) -
         (["config", "--help"], "usage: kitroll config", "Changes nothing."),
         (["add", "--help"], "usage: kitroll add", "Add this Mac to the settings repo as a new one"),
         (["setup", "--help"], "usage: kitroll setup", "Set up this Mac from one in the settings repo"),
-        # Without it, --replace sounds as if it deletes something
-        (["setup", "--help"], "usage: kitroll setup", "deletes nothing: the folder stays as it is"),
+        (["setup", "--help"], "usage: kitroll setup", "Nothing in the repo changes"),
     ],
 )
 def test_help_says_what_it_is_for(argv: list[str], start: str, says: str, capsys: Capture) -> None:
@@ -114,8 +113,6 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
         ["--conf", "x", "config"],
         ["capture"],
         ["--no"],
-        ["setup", "https://example.com/m.git", "--replace", "--name", "laptop"],  # it takes its place, or is new
-        ["add", "https://example.com/m.git", "--from", "desktop"],
         ["compare", "--take", "cask viewer"],  # from which Mac?
         # Only save and apply can approve commands
         ["add", "https://example.com/m.git", "--approve-commands"],

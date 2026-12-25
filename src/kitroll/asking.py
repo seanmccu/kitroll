@@ -46,13 +46,6 @@ class Asker:
         """Return takes the default."""
         return self._ask(question, default, option) or default
 
-    def number(self, question: str, last: int, option: str) -> int:
-        """One number from a list that starts at 1."""
-        while True:
-            numbers = _numbers(self._ask(question, f"1-{last}", option), last)
-            if numbers and len(numbers) == 1:
-                return numbers.pop()
-
     def numbers(self, question: str, last: int, option: str) -> set[int]:
         """Any numbers from a list that starts at 1. Return means none."""
         while True:

@@ -13,7 +13,7 @@
   - An app that keeps its settings to itself can export and import them, with two commands in `kitroll.toml` that kitroll runs once you approve them ([#55](https://github.com/seanmccu/kitroll/pull/55))
   - `kitroll apply` quits a running app to set its settings, starts it again, and goes on if the connection drops ([#53](https://github.com/seanmccu/kitroll/pull/53), [#54](https://github.com/seanmccu/kitroll/pull/54))
   - Settings that need an administrator, such as Remote Login and power, are saved if you changed them, and `kitroll apply` says what to do where a Mac differs ([#36](https://github.com/seanmccu/kitroll/pull/36), [#39](https://github.com/seanmccu/kitroll/pull/39))
-  - `kitroll setup` sets up a Mac from one in the repo, in its place or as a copy, and applies that ([#46](https://github.com/seanmccu/kitroll/pull/46), [#47](https://github.com/seanmccu/kitroll/pull/47))
+  - `kitroll setup` sets up a Mac from one in the repo, such as after it was wiped, and applies that ([#46](https://github.com/seanmccu/kitroll/pull/46), [#47](https://github.com/seanmccu/kitroll/pull/47))
   - `kitroll compare` shows what differs from another Mac in the repo, and takes over what you choose ([#48](https://github.com/seanmccu/kitroll/pull/48))
   - `kitroll status` shows what differs, what waits for an apply and what isn't saved ([#28](https://github.com/seanmccu/kitroll/pull/28))
   - `kitroll config` shows the settings and where each came from ([#20](https://github.com/seanmccu/kitroll/pull/20))

@@ -60,28 +60,23 @@ settings repo as a new one, and `kitroll setup` sets up this Mac from one in the
   to pick a command.
 - **`add` names the Macs in the repo in its question.** Somebody with more than one settings repo sees there that it is
   the wrong one.
+- **`setup` makes this Mac the one by that name.** There is one Mac for each name, so the name says all there is to say,
+  and it asks nothing before the apply. It changes nothing in the repo, so nothing there can be lost.
+- **A new Mac that should be like another one is still a new one.** It starts with `add`, and takes what it wants with
+  [`compare`](#taking-something-from-another-mac). That `setup` gives it a copy of the other one's folder was built and
+  taken out again: it needs a question to tell the two cases apart, and a second way to leave things out.
+- **With several Macs and no name, `setup` stops and lists them.** It doesn't ask: the name is as short as an answer,
+  and the command is then the same in a script.
+- **`add` never takes over a folder.** A name that the repo has is an error, which names `setup`.
 - **`setup` goes on to the apply.** What the other Mac has is what somebody runs it for. It is the code of
   `kitroll apply`, with the same list and question, so there is one apply and not two.
 - **It says how to go on later before the apply starts,** since nothing after that is sure to be shown: the question can
   be answered with a no, and the run can be stopped or lose its connection.
-- **A name never says that a Mac replaces another.** For `add` and `setup --name`, one that the repo has is an error,
-  and `machine.name` in the settings doesn't count as an answer. So nobody takes over a folder by a name that they
-  typed or that a script made up.
-- **Replacing a Mac needs a clear yes, and Return is a no.** Two Macs in use that share a folder undo each other's
-  saves, and kitroll can't tell whether the other one is still in use. `--no-confirm` is about what a command lists, so
-  it is no yes to that.
-- **`--replace` can sound as if it overwrites something in the repo.** So its help says that it deletes nothing.
-- **Without a terminal, `setup` checks at its start that it can do without its last question.** Otherwise a script would
+- **Without a terminal, `setup` checks at its start that it can do without its question.** Otherwise a script would
   leave a Mac that is set up, and has nothing applied.
-- **A copy is a save with the other Mac's folder in the place of this Mac.** So the same code compares, writes, scans
-  for secrets and commits, and a part only has to load and store its items. Nothing is read from this Mac or changed on
-  it until the apply.
-- **The other Mac's `kitroll.toml` is copied as it is,** also if something it names is taken out of the copy. It is the
-  user's file, with their comments, and kitroll never edits it.
-- **A copy asks what doesn't belong here, with everything chosen at first.** Somebody who copies a Mac wants most of it.
-- **A Mac that takes over a folder, or starts as a copy, has no waiting list at first,** so everything in the folder
-  that differs [waits](#what-waits) until the apply. `setup` removes a list that an earlier setup left. That one could
-  say that nothing waits, and the next save would empty the folder.
+- **After `setup` there is no waiting list at first,** so everything in the folder that differs [waits](#what-waits)
+  until the apply. It removes a list that an earlier setup left. That one could say that nothing waits, and the next
+  save would empty the folder.
 
 ## Taking something from another Mac
 
@@ -93,8 +88,8 @@ what was chosen.
   is offered that this Mac has already.
 - **It only adds and changes.** That another Mac doesn't have something is no reason to remove it here. It is listed, so
   that nobody has to look for it.
-- **Nothing is chosen at first,** other than in a copy. The two Macs differ on purpose, and most of the list is that.
-- **An app that isn't Apple's is one line,** here and in a copy, with one number for all of its settings. It can have
+- **Nothing is chosen at first.** The two Macs differ on purpose, and most of the list is that.
+- **An app that isn't Apple's is one line,** with one number for all of its settings. It can have
   hundreds, and nobody goes through those one by one. What doesn't belong on another Mac is mostly a whole app, such as
   one that is about a Mac's displays. If only one setting differs, the line is that setting with its value: it is as
   short, and says more. macOS's own settings are listed one by one, since a person knows them and picks from them.

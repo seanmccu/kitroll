@@ -39,13 +39,14 @@ kitroll add https://github.com/you/my-macs.git
 It asks what this Mac is called, makes a folder for it in the repo, and saves what is on it now. List the config files
 you want to keep in `~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`.
 
-**Set up this Mac from one in the repo,** such as a new Mac, or one that was wiped:
+**Set up this Mac from one in the repo,** such as one that was wiped, or a new one in place of an old one:
 
 ```
-kitroll setup https://github.com/you/my-macs.git
+kitroll setup https://github.com/you/my-macs.git --name desktop
 ```
 
-It asks whether this Mac replaces that one or is a new one that starts as a copy, and then applies what that one has.
+It takes over that Mac's name and folder, lists what that has, and brings it to this Mac after a yes. For a new Mac that
+is only much like another one, add it and take over what you choose.
 [docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
 
 From then on:

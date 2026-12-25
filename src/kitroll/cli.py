@@ -43,33 +43,19 @@ def parser() -> argparse.ArgumentParser:
     setup = _add_command(
         names,
         "setup",
-        "set up this Mac from one in the settings repo, in its place or as a new one that starts as a copy, and apply "
-        "that",
+        "set up this Mac from one in the settings repo: it takes over that one's name and folder, and gets what it has",
     )
     for p_url in (add, setup):
         p_url.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
     add.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
     setup.add_argument(
-        "--from",
-        dest="source",
-        metavar="MAC",
-        help="the Mac in the repo to set this one up from. Without it, kitroll asks if there are several",
-    )
-    which = setup.add_mutually_exclusive_group()
-    which.add_argument(
-        "--replace",
-        action="store_true",
-        help="this Mac takes the place of that one, such as after it was wiped, and uses its folder in the repo from "
-        "now on. That deletes nothing: the folder stays as it is, and the old Mac isn't touched. Only for a Mac that "
-        "you no longer use kitroll on, since two Macs with one folder undo each other's changes",
-    )
-    which.add_argument(
         "--name",
-        help="this is a new Mac with this name: it gets a folder of its own in the repo, which starts as a copy",
+        help="which Mac in the repo this one is, such as after it was wiped. Not needed if there is only one. Nothing "
+        "in the repo changes",
     )
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    for p_no_confirm, what in ((add, "save"), (setup, "copy and apply"), (save, "save"), (apply, "apply")):
+    for p_no_confirm, what in ((add, "save"), (setup, "apply"), (save, "save"), (apply, "apply")):
         p_no_confirm.add_argument("--no-confirm", action="store_true", help=f"{what} what it lists without asking")
     for p_runs in (save, apply):
         p_runs.add_argument(
@@ -225,14 +211,7 @@ def run(
     if args.command == "add":
         commands.add(kitroll, args.url, args.name, no_confirm=args.no_confirm)
     elif args.command == "setup":
-        commands.setup(
-            kitroll,
-            args.url,
-            source=args.source,
-            replace=args.replace,
-            name=args.name,
-            no_confirm=args.no_confirm,
-        )
+        commands.setup(kitroll, args.url, args.name, no_confirm=args.no_confirm)
     elif args.command == "save":
         commands.save(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "apply":

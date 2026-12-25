@@ -8,7 +8,7 @@ the same pull request. Why kitroll works the way it does is in [design.md](desig
 | Command | What it does | What it changes |
 |---|---|---|
 | [`kitroll add`](#add) | adds this Mac to the settings repo as a new one, with what is on it now | the settings repo, `~/.kitroll` |
-| [`kitroll setup`](#setup) | sets up this Mac from one in the settings repo, in its place or as a new one that starts as a copy, and applies that | this Mac, the settings repo, `~/.kitroll` |
+| [`kitroll setup`](#setup) | sets up this Mac from one in the settings repo: it takes over that one's name and folder, and gets what it has | this Mac, `~/.kitroll` |
 | [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
 | [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
 | [`kitroll compare`](#compare) | shows what differs from another Mac in the settings repo, asks what to take, and gets it | this Mac, and its folder in the settings repo |
@@ -75,7 +75,6 @@ to anything else, such as what this Mac is called.
 |---|---|
 | `<question> [y/N]` | `y` or `yes`. `n`, `no` or only Return is a no |
 | `<question> [<default>]` | a text. Only Return takes the default |
-| `<question> [1-<last>]` | one number from the list above it |
 | `<question> [numbers such as 3 5-8, or Return for none]` | any numbers from the list above it, and ranges of them. Only Return picks none |
 
 An answer that doesn't fit is asked again, also if only a part of it is wrong.
@@ -197,37 +196,27 @@ It refuses:
 - a repo that is public, or that it can't tell is private. That is checked again before every push;
 - a URL that isn't an HTTPS or SSH one, or that has a user name, password or token in it. git has to be signed in
   already: kitroll never asks for a password;
-- a name that the repo has. If this Mac takes the place of that one, use [`kitroll setup`](#setup) with `--replace`;
+- a name that the repo has. If this Mac is that one, use [`kitroll setup`](#setup);
 - a Mac that is set up already.
 
 ### setup
 
 ```
-kitroll setup <repo-url> [--from MAC] [--replace | --name NAME] [--no-confirm]
+kitroll setup <repo-url> [--name NAME] [--no-confirm]
 ```
 
-Sets up this Mac from one in the settings repo, and applies that.
+Sets up this Mac from one in the settings repo: it becomes that Mac, with its name and its folder, and gets what that
+has. It is for a Mac that was wiped, and for a new one in place of an old one.
 
 1. It clones the repo, as [`add`](#add) does.
-2. It lists the Macs in the repo, each with when it was last saved, and asks which one this Mac is set up from.
-   `--from MAC` answers it. If there is only one, it is that one.
-3. It asks whether this Mac replaces that one:
-
-   | This Mac | Answer | What it does |
-   |---|---|---|
-   | takes the place of that one: it was wiped, or is a new one for an old one that you no longer use | `y`, or `--replace` | uses that Mac's folder from now on, and its name |
-   | is another one | Return, or `--name NAME` | asks what this Mac is called, as `add` does, and gives it a folder of its own, which starts [as a copy](#as-a-copy-of-another-mac) |
-
-4. It writes `repo.url` and `machine.name` to the settings file. From here on, this Mac is set up.
-5. It goes on as [`kitroll apply`](#apply) does: it lists what it would change on this Mac, asks, and does it.
+2. `--name` says which Mac of the repo this one is, and so does `machine.name` in the [settings](#settings). Without
+   either, it takes the only Mac in the repo, and says so. If there are several, it stops, and lists them with when each
+   was last saved.
+3. It writes `repo.url` and `machine.name` to the settings file. From here on, this Mac is set up.
+4. It goes on as [`kitroll apply`](#apply) does: it lists what it would change on this Mac, asks, and does it.
 
 ```
-$ kitroll setup https://github.com/you/my-macs.git
-==> Macs in the settings repo
-    1  desktop, last saved 2 days ago
-    2  laptop, last saved 3 hours ago
-Which one is this Mac set up from? [1-2] 1
-Does this Mac replace desktop, last saved 2 days ago, and use its folder from now on? [y/N] y
+$ kitroll setup https://github.com/you/my-macs.git --name desktop
 ==> This Mac is set up as desktop
     to do the rest later, run kitroll apply
 ==> To apply
@@ -241,76 +230,19 @@ Apply this to this Mac? [y/N] y
     ok setting com.apple.dock tilesize
 ```
 
-- **`--replace` deletes nothing.** The folder in the repo stays as it is, and the old Mac isn't touched. This Mac uses
-  that folder from now on.
-- **Never replace a Mac that you still use kitroll on.** Both would save to one folder, and undo each other's changes.
-- **Only a yes or `--replace` replaces a Mac.** `--no-confirm` doesn't, and neither does `machine.name` in the settings:
-  with only those, it stops and names both options.
-- **`--no-confirm` copies and applies what it lists, without asking.** In a script, give it together with `--replace` or
-  `--name`, and with `--from` if the repo has several Macs. Without a terminal and without `--no-confirm`, it stops
-  before it does anything.
-- **After a no to the apply, or if that is stopped, this Mac is set up all the same.** What wasn't applied waits for
+- **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
+- **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with [`add`](#add).
+- **After a no, or if the apply is stopped, this Mac is set up all the same.** What wasn't applied waits for
   [`kitroll apply`](#apply), and a save before that leaves it in the folder.
+- **With `--no-confirm` it applies what it lists without asking.** Without a terminal it needs that option, and says so
+  before it does anything.
 - **[Commands](#commands-in-kitrolltoml) in the `kitroll.toml` that it gets are new on this Mac,** so it shows them and
   asks. With `--no-confirm` they don't run, and it names them: `kitroll apply --approve-commands` runs them later.
 - **The exit code is the one of the apply:** 1 if something failed there, although this Mac is set up.
 
-If it stops before it says that this Mac is set up, by an error or without an answer, this Mac and the repo are as they
-were.
+If it stops before it says that this Mac is set up, this Mac is as it was.
 
-It refuses the same repos, URLs, names and Macs as `add`, and a repo that has no Mac in it yet.
-
-#### As a copy of another Mac
-
-It lists what that Mac has in the repo and asks which of it doesn't belong on this one. The rest goes to this Mac's new
-folder, with that Mac's `kitroll.toml` as it is, and is then applied. With `--no-confirm` it doesn't ask, and takes all
-of it.
-
-```
-$ kitroll setup https://github.com/you/my-macs.git --name laptop
-==> To copy from desktop, with its kitroll.toml
-==> 1 config file
-    1  file .zprofile
-==> 2 apps
-    2  cask docker-desktop
-    3  cask viewer
-==> 3 settings
-    4  setting com.apple.dock: all 2
-    5    setting com.apple.dock autohide: on
-    6    setting com.apple.dock tilesize: 45.0
-    7  setting com.apple.finder ShowPathbar: on
-==> 1 system setting
-    8  system remote_login: on
-Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for none] 2 4 8
-==> Saved laptop: a copy of desktop, 1 config file, 1 app, 1 setting
-==> This Mac is set up as laptop
-    to do the rest later, run kitroll apply
-==> To apply
-    file .zprofile: new
-    cask viewer: new
-    setting com.apple.finder ShowPathbar: new: on
-Apply this to this Mac? [y/N]
-```
-
-- **Items that belong together also have one number for all of them,** such as the settings of the Dock: here, 4 is 5
-  and 6 together.
-- **An app that isn't Apple's is one line,** with one number for all of its settings and how many there are, such as
-  `setting com.example.viewer: 212 app settings`. An app can have hundreds. If there is only one, the line is that
-  setting, with its value.
-- **The copy is saved before anything on this Mac changes.** The apply that follows has a question of its own.
-- **The two Macs are separate from then on.** The other Mac's folder is never changed. [`kitroll compare`](#compare)
-  takes something from it later.
-- **What `skip` in that `kitroll.toml` names isn't listed or copied.** It goes for this Mac too.
-- **What you take out isn't blocked.** If this Mac has it, the next save adds this Mac's own. To never save it, add it
-  to `skip`.
-- **A config file that you take out is still under `files`** in the new `kitroll.toml`, because kitroll never changes
-  what is in that file. If this Mac has the file, the next save adds it. If not, [`kitroll status`](#status) says so
-  until you take the line out.
-- **Harmless text that gitleaks takes for a secret stops the copy,** also if `.gitleaksignore` has it for the other Mac
-  already: a line there counts for one Mac's folder. Add the line from the error, which names the new Mac's folder, and
-  run `setup` again. There is no clone on this Mac yet, so do that on GitHub, or on the other Mac with a commit and a
-  push. Or leave the item out of the copy.
-  [settings-repo.md](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret) has more about that file.
+It refuses the same repos, URLs and Macs as `add`, and a name that the repo doesn't have.
 
 ### save
 
@@ -395,7 +327,7 @@ Apply this to this Mac? [y/N] y
 - **The settings of an app that runs wait.** The apply names each one before the question, also with `--no-confirm` and
   `--quiet`. Close them and answer yes, and they get their settings in the same apply. kitroll never quits or starts an
   app. [app-settings.md](app-settings.md#close-your-apps-first) has the details.
-- **The settings of an app are one line,** as in [a copy](#as-a-copy-of-another-mac), also when they fail or wait:
+- **The settings of an app are one line,** as in [`compare`](#compare), also when they fail or wait:
 
   ```
   ==> To apply
@@ -464,8 +396,10 @@ Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 
 ```
 
 A line with two values has this Mac's first, and then the other one's. Items that belong together also have one number
-for all of them, and an app that isn't Apple's is one line, as in [a copy](#as-a-copy-of-another-mac). Here, that line
-says how many of its settings differ, and it is also one line under "On this Mac, and not on desktop".
+for all of them, such as the settings of the Dock: here, 3 is 4 and 5 together. An app that isn't Apple's is one line,
+with one number for all of its settings and how many of them differ, such as `setting com.example.viewer: 212 app
+settings`. If there is only one, the line is that setting, with its values. An app is also one line under "On this Mac,
+and not on desktop".
 
 - **`--take ITEM` answers the question,** with [the name](#the-names-of-items) of an item or of a group, as `skip` takes
   it. Repeat it for several: `kitroll compare desktop --take "cask viewer" --take "setting com.apple.dock"`. It is an

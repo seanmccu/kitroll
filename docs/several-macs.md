@@ -13,57 +13,64 @@ over on another.
 `kitroll add` adds this Mac to the settings repo as a new one. `kitroll setup` sets up this Mac from one in the repo.
 Both take the repo's URL:
 
-| This Mac | Command | Its folder in the repo |
-|---|---|---|
-| is the first one, or is already set up the way you want it | [`kitroll add`](cli.md#add) | a new one, with what is on this Mac now |
-| is new, and should be much like one in the repo | [`kitroll setup`](cli.md#setup), and a new name | a new one, which starts as a copy |
-| was wiped, or takes the place of one that is no longer used | [`kitroll setup`](cli.md#setup), and yes to whether it replaces that one | the one of that Mac |
+| This Mac | Command |
+|---|---|
+| is the first one, or one more | [`kitroll add`](cli.md#add) gives it a folder of its own, with what is on it now |
+| is one that the repo has: it was wiped, or takes the place of an old one | [`kitroll setup`](cli.md#setup) gives it that one's name and folder, and gets what it has |
 
-## Set up the laptop as a copy
+A new Mac that should be much like another one is one more: it starts with `kitroll add`, and takes what you want from
+the other one with [`kitroll compare`](cli.md#compare).
+
+## Set up the laptop like the desktop
 
 The desktop is in the repo already. It has no screen, and is always on. The laptop is new. It needs
-[what the first Mac needed](../README.md#start): Homebrew, gitleaks, and git that is signed in.
+[what the first Mac needed](../README.md#start): Homebrew, gitleaks, and git that is signed in. Add it as it is:
 
 ```
-$ kitroll setup https://github.com/you/my-macs.git
-Does this Mac replace desktop, last saved 2 days ago, and use its folder from now on? [y/N] n
-What is this Mac called? It is the name of its folder in the repo [your-macbook-air] laptop
-==> To copy from desktop, with its kitroll.toml
+kitroll add https://github.com/you/my-macs.git --name laptop
+```
+
+**Then copy what you want of the desktop's `kitroll.toml`,** by hand: `kitroll compare` doesn't bring that file along.
+It has the desktop's `files` and `skip`, the pages to download apps from, and the commands of apps. Both are in
+`~/.kitroll/repo/machines`, as `desktop/kitroll.toml` and `laptop/kitroll.toml`. Here, only this line goes to the
+laptop:
+
+```toml
+files = [".gitconfig", ".zprofile"]
+```
+
+**And take the rest from the desktop's folder:**
+
+```
+$ kitroll compare desktop
+==> desktop, last saved 2 days ago
 ==> 2 config files
-     1  file .gitconfig
-     2  file .zprofile
+     1  file .gitconfig: new
+     2  file .zprofile: new
 ==> 3 apps
-     3  brew gh
-     4  cask docker-desktop
-     5  cask viewer
+     3  brew gh: new
+     4  cask docker-desktop: new
+     5  cask viewer: new
 ==> 3 settings
      6  setting com.apple.dock: all 2
-     7    setting com.apple.dock autohide: on
-     8    setting com.apple.dock tilesize: 45.0
-     9  setting com.apple.finder ShowPathbar: on
+     7    setting com.apple.dock autohide: new: on
+     8    setting com.apple.dock tilesize: new: 45.0
+     9  setting com.apple.finder ShowPathbar: new: on
 ==> 2 system settings
-    10  system power_ac_sleep: 0
-    11  system remote_login: on
-Which of these don't belong on this Mac? [numbers such as 3 5-8, or Return for none] 4 8 10-11
-==> Saved laptop: a copy of desktop, 2 config files, 2 apps, 2 settings
-==> This Mac is set up as laptop
-    to do the rest later, run kitroll apply
-==> To apply
-    file .gitconfig: new
-    file .zprofile: new
-    brew gh: new
-    cask viewer: new
-    setting com.apple.dock autohide: new: on
-    setting com.apple.finder ShowPathbar: new: on
-Apply this to this Mac? [y/N]
+    10  system power_ac_sleep: new: 0
+    11  system remote_login: new: on
+Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 1-3 5 7 9
+==> Saved laptop: taken from desktop, 2 config files, 2 apps, 2 settings, kitroll.toml
+==> Applying
+    ok file .gitconfig
+    ok file .zprofile
+    ok brew gh
+    ok cask viewer
+    ok setting com.apple.dock autohide
+    ok setting com.apple.finder ShowPathbar
 ```
 
-A yes installs and sets what it lists. After a no, `kitroll apply` does it later.
-
-**A copy takes along everything in the desktop's folder:** its apps, settings and config files, what is left to a
-person, and its `kitroll.toml` with your `files`, your `skip` and the pages to download apps from.
-
-**Take out what is only right for the desktop:**
+**Leave out what is only right for the desktop:**
 
 | What | Why | Such as |
 |---|---|---|
@@ -73,7 +80,6 @@ person, and its `kitroll.toml` with your `files`, your `skip` and the pages to d
 | apps for one place | they belong to what only that Mac does, or to what is connected to it | `cask docker-desktop` |
 
 The laptop can have its own in place of these. If you choose another Dock size there, its next save adds that.
-[cli.md](cli.md#as-a-copy-of-another-mac) says what else to know about what you take out, such as a config file.
 
 ## Each Mac by itself
 
@@ -82,8 +88,7 @@ From then on, use `kitroll save` and `kitroll apply` on each Mac as if it was th
 - **Both work only with this Mac's folder.** An app that you install on the laptop goes to `machines/laptop/`, and the
   desktop doesn't get it.
 - **It doesn't matter which Mac saves first,** or how long another one hasn't. None can undo what another one saved.
-- **`kitroll.toml` is each Mac's own as well,** also after a copy. A config file that you list on the laptop isn't
-  listed on the desktop.
+- **`kitroll.toml` is each Mac's own as well.** A config file that you list on the laptop isn't listed on the desktop.
 - **A line in `.gitleaksignore` counts for one Mac's folder.** So harmless text that both Macs have needs
   [a line for each](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret).
 
@@ -130,10 +135,10 @@ Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 
 
 If the Mac still works, save it before you wipe it, and look at what `kitroll status` lists as seen and not saved.
 
-Then set it up in its own place:
+Then set it up again:
 
 ```
-$ kitroll setup https://github.com/you/my-macs.git --from desktop --replace
+$ kitroll setup https://github.com/you/my-macs.git --name desktop
 ==> This Mac is set up as desktop
     to do the rest later, run kitroll apply
 ==> To apply
@@ -143,12 +148,11 @@ $ kitroll setup https://github.com/you/my-macs.git --from desktop --replace
 Apply this to this Mac? [y/N]
 ```
 
-- **`--replace` deletes nothing.** The folder stays as it is, and this Mac uses it from now on. Without the option, you
-  are asked.
+- **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
 - **A yes brings everything back.** After a no, `kitroll apply` does it later. A save before that takes nothing out of
   the folder: what this Mac doesn't have yet waits.
-- **A new Mac in place of an old one is the same,** if you no longer use kitroll on the old one. Two Macs with one
-  folder undo each other's saves. If you keep both, give the new one a new name, and it starts as a copy.
+- **A new Mac in place of an old one is the same.** A name is for one Mac: if you keep using the old one too, the new
+  one gets a name of its own, with `kitroll add`.
 
 ## Remove a Mac that nobody uses
 
