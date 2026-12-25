@@ -21,6 +21,7 @@ APPS = {FORMULA: "--formula", CASK: "--cask"}
 DOCK, SIZE = "com.apple.dock", "largesize"
 FINDER, PATH_BAR = "com.apple.finder", "ShowPathbar"
 FILE_ITEM, SIZE_ITEM = f"file {PROFILE}", f"setting {DOCK} {SIZE}"
+PATH_BAR_ITEM = f"setting {FINDER} {PATH_BAR}"
 CASK_ITEM = f"cask {CASK}"
 
 
