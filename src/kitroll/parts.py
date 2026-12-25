@@ -12,6 +12,10 @@ from kitroll.errors import KitrollError
 # from before the setting was taken out
 NOT_KNOWN = "update kitroll, since this version doesn't know the setting"
 
+# What an item has kitroll run of what somebody wrote in kitroll.toml: what each command is for, such as save, and the
+# command
+Commands = Sequence[tuple[str, str]]
+
 
 @dataclass(frozen=True)
 class Item:
@@ -52,17 +56,21 @@ class Part(Protocol):
         """What one item is called where they are counted, such as "app". More of them get an s."""
         ...
 
+    def commands(self) -> Mapping[str, Commands]:
+        """The commands from kitroll.toml that this part runs, by the name of the item they are for. The user is shown
+        them before they run on this Mac for the first time, and the part runs none that wasn't approved
+        (approved.py)."""
+        ...
+
     def read(self) -> Sequence[Item]:
         """This Mac's items. If they can't be read, raise a KitrollError: an item that is left out looks like one that
         is gone, and a save takes it out of the folder."""
         ...
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
-        """What an apply of these items does to what runs on this Mac, such as an app that it quits and starts again:
-        a line for each, for the user to see before the question. It is logged, so it never has a value in it.
-
-        The apply of the same part that comes after it interrupts nothing else. So one that was never asked for this
-        interrupts nothing at all."""
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
+        """The apps that run now, and have to be closed before an apply can get these items: a line for each, for the
+        user to see before the question. It is logged, so it never has a value in it. An apply looks again, and what
+        needs an app that still runs then has that as its problem."""
         ...
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:

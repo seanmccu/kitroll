@@ -3,6 +3,7 @@ of the apps that aren't Apple's. Each loads and stores only its own, and leaves 
 
 In settings.toml, a table has the settings of one domain. What doesn't fit there is in a property list under data/."""
 
+import re
 from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,10 @@ from kitroll.errors import KitrollError
 from kitroll.runner import Runner
 
 FILE, DATA = "settings.toml", "data"
+# An app can say that it has any identifier, and this one becomes the name of a file or a folder in data/, and a domain
+# for the program defaults. That takes one with a / for a path, and -g and .GlobalPreferences for the settings that all
+# apps share
+IDENTIFIER = re.compile(r"[A-Za-z0-9][\w.-]*", re.ASCII)
 ONE_MAC = "currentHost "  # in front of a domain, for the settings that macOS keeps for one Mac only
 
 

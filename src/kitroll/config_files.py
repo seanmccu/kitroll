@@ -2,14 +2,14 @@
 folder they are in files/, laid out as in the home folder."""
 
 import os
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
 from kitroll import files, toml_file
 from kitroll.errors import KitrollError, SettingsError
-from kitroll.parts import Item, Result
+from kitroll.parts import Commands, Item, Result
 
 FOLDER = "files"
 FINDERS_OWN = ".DS_Store"  # Finder leaves one in every folder that somebody opens
@@ -115,6 +115,9 @@ class ConfigFiles:
         self._home = home
         self._names = tuple(dict.fromkeys(names))
 
+    def commands(self) -> Mapping[str, Commands]:
+        return {}
+
     def read(self) -> list[Item]:
         items = []
         for name in self._names:
@@ -124,7 +127,7 @@ class ConfigFiles:
                 continue  # it isn't there. Any other error means that it is, and can't be read
         return items
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:

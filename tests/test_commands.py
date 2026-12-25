@@ -6,19 +6,23 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 import system
 from apples import tile
+from brew import INSTALL, Brew
 from bundles import install
 from defaults import from_xml
 from macs import SECRET, URL, GitHub, Machine
 from shelf import Shelf
 
-from kitroll import all_parts, cli, commands, machine_file, progress, waiting
+from kitroll import all_parts, app_commands, cli, commands, machine_file, progress, waiting
+from kitroll.asking import Asker
 from kitroll.config_files import ConfigFiles
 from kitroll.errors import KitrollError
-from kitroll.parts import Item
+from kitroll.parts import Commands, Item
+from kitroll.runner import Completed
 from kitroll.settings_repo import SettingsRepo
 
 Capture = pytest.CaptureFixture[str]
@@ -1640,7 +1644,7 @@ def test_how_long_ago_it_was(seconds: int, said: str) -> None:
 # The settings of apps
 
 VIEWER, EDITOR = "com.example.viewer", "com.example.editor"
-QUITS = "quits while its settings are set, and is started again"
+CLOSE = "==> Close these first, or their settings will wait\n"
 
 
 def with_apps(mac: Machine, **settings: dict[str, object]) -> Machine:
@@ -1691,44 +1695,69 @@ def test_what_of_an_app_is_saved_is_listed_by_name_and_what_leaves_is_one_line(
     assert f"setting {VIEWER} option 17: new" in hidden and "made-up-value" not in hidden
 
 
-@pytest.mark.parametrize("options", [[], ["--yes"], ["--yes", "--quiet"]])
-def test_an_apply_names_each_app_that_it_quits_before_it_asks(
-    options: list[str], github: GitHub, many: Machine, capsys: Capture
-) -> None:
-    new = with_apps(take_over(github, "new"), viewer={}, editor={})
-    viewer = new.applications / "Viewer.app"
-    new.desktop.start(viewer)
+@pytest.fixture
+def busy(github: GitHub, many: Machine, capsys: Capture) -> Machine:
+    """A Mac that is set up as the same one again, with both apps, and only one of them runs."""
+    mac = with_apps(take_over(github, "new"), viewer={}, editor={})
+    mac.desktop.running.append(mac.applications / "Viewer.app")
     capsys.readouterr()
-    asked: list[str] = []
-    new.desktop.while_waiting = lambda: asked.append(capsys.readouterr().out)  # what is shown when the app is quit
-    assert new.run("apply", *options, typed=None if options else "y\n") == 0
-    named = f"    !! Viewer: {QUITS}\n"
-    before = "".join(asked)
-    assert named in before
-    if "--quiet" not in options:
-        assert before.startswith(
-            "==> To apply\n"
-            "    file .zprofile: new\n"
-            f"    setting {EDITOR} theme: new: dark\n"
-            f"    setting {VIEWER}: 200 app settings\n"
-            f"==> Running now\n{named}"
-            "==> Applying\n"
-        )
-        after = before.partition("==> Applying\n")[2] + capsys.readouterr().out
-        assert (
-            after
-            == f"    ok file .zprofile\n    ok setting {EDITOR} theme\n    ok setting {VIEWER}: 200 app settings\n"
-        )
-    assert new.defaults.here(VIEWER) == many.defaults.here(VIEWER) and new.desktop.started == [viewer]
-    assert "made-up-value" not in new.log()
+    return mac
 
 
-def test_nothing_is_quit_without_a_yes(github: GitHub, many: Machine, capsys: Capture) -> None:
-    new = with_apps(take_over(github, "new"), viewer={}, editor={})
-    new.desktop.start(new.applications / "Viewer.app")
-    assert new.run("apply", typed="n\n") == 0
-    assert f"    !! Viewer: {QUITS}\n==> Nothing was applied\n" in capsys.readouterr().out
-    assert new.desktop.started == [] and new.defaults.here(VIEWER) == {}
+@pytest.mark.parametrize("options", [[], ["--yes"], ["--yes", "--quiet"]])
+def test_an_apply_names_each_app_to_close_before_it_asks(options: list[str], busy: Machine, capsys: Capture) -> None:
+    assert busy.run("apply", *options, typed=None if options else "y\n") == 1
+    named = "    !! Viewer is running\n"
+    wait = f"    FAIL setting {VIEWER}: 200 app settings: Viewer is running: close it, and apply again\n"
+    assert capsys.readouterr().out == (
+        named + wait
+        if "--quiet" in options
+        else "==> To apply\n"
+        "    file .zprofile: new\n"
+        f"    setting {EDITOR} theme: new: dark\n"
+        f"    setting {VIEWER}: 200 app settings\n"
+        f"{CLOSE}{named}"
+        "==> Applying\n"
+        "    ok file .zprofile\n"
+        f"    ok setting {EDITOR} theme\n"
+        f"==> Failed, and waiting for the next apply\n{wait}"
+    )
+    assert busy.defaults.here(EDITOR) == {"theme": "dark"} and busy.defaults.here(VIEWER) == {}
+    assert len(waiting.read(busy.home.waiting) or ()) == 200 and "made-up-value" not in busy.log()
+
+
+def test_whoever_closes_an_app_before_the_answer_gets_its_settings(
+    busy: Machine, many: Machine, monkeypatch: pytest.MonkeyPatch, capsys: Capture
+) -> None:
+    def close_first(*_: object) -> bool:
+        assert capsys.readouterr().out.endswith(f"{CLOSE}    !! Viewer is running\n")
+        busy.desktop.running.clear()
+        return True
+
+    monkeypatch.setattr(Asker, "yes", close_first)
+    assert busy.run("apply") == 0
+    assert busy.defaults.here(VIEWER) == many.defaults.here(VIEWER) and waiting.read(busy.home.waiting) == {}
+
+
+def test_an_app_that_its_installer_starts_waits_for_the_next_apply(
+    github: GitHub, many: Machine, monkeypatch: pytest.MonkeyPatch, capsys: Capture
+) -> None:
+    new = with_apps(take_over(github, "new"), editor={})
+    run = Brew.run
+
+    def install_and_start(brew: Brew, args: Sequence[str], **options: Any) -> Completed:
+        if args[1:] == INSTALL:
+            new.desktop.running.append(install(new.applications, "Viewer", VIEWER))
+        return run(brew, args, **options)
+
+    monkeypatch.setattr(Brew, "run", install_and_start)
+    capsys.readouterr()
+    assert new.run("apply", "--yes") == 1
+    out = capsys.readouterr().out
+    assert CLOSE not in out and "    ok cask viewer\n" in out and new.defaults.here(VIEWER) == {}
+    assert out.endswith("200 app settings: Viewer is running: close it, and apply again\n")
+    new.desktop.running.clear()
+    assert new.run("apply", "--yes") == 0 and new.defaults.here(VIEWER) == many.defaults.here(VIEWER)
 
 
 def test_an_app_that_isnt_installed_is_one_line_and_its_settings_wait(
@@ -1746,7 +1775,7 @@ def test_an_app_that_isnt_installed_is_one_line_and_its_settings_wait(
     assert len(waiting.read(new.home.waiting) or ()) == 200 and "option 17" in github.files("desktop")["settings.toml"]
 
 
-def test_a_compare_names_the_apps_that_it_quits_and_lists_an_app_in_one_line(
+def test_a_compare_names_the_apps_to_close_and_lists_an_app_in_one_line(
     github: GitHub, many: Machine, capsys: Capture
 ) -> None:
     laptop = Machine(github, "laptop")
@@ -1754,28 +1783,31 @@ def test_a_compare_names_the_apps_that_it_quits_and_lists_an_app_in_one_line(
     chosen: dict[str, object] = {"theme": "light"}
     with_apps(laptop, viewer={"width": 1, "height": 2}, editor=chosen)
     assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--yes") == 0
-    apps = [laptop.applications / f"{name}.app" for name in ("Viewer", "Editor")]
-    for app in apps:
-        laptop.desktop.start(app)
+    laptop.desktop.running += [laptop.applications / f"{name}.app" for name in ("Viewer", "Editor")]
     capsys.readouterr()
 
-    # Without somebody to ask, nothing is quit, so nothing is named
+    # Without somebody to ask, nothing is taken, so nothing has to be closed
     assert laptop.run("compare", "desktop") == 0
     out = capsys.readouterr().out
     assert f"  setting {EDITOR} theme: light -> dark\n" in out and f"  setting {VIEWER}: 200 app settings\n" in out
     assert f"==> On this Mac, and not on desktop\n    setting {VIEWER}: 2 app settings\n" in out
-    assert "Running now" not in out
+    assert CLOSE not in out
 
     number = next(line.split()[0] for line in out.splitlines() if f"  setting {EDITOR} theme" in line)
-    assert laptop.run("compare", "desktop", typed=f"{number}\n") == 0
+    assert laptop.run("compare", "desktop", typed=f"{number}\n") == 1
     out = capsys.readouterr().out
-    assert f"==> Running now\n    !! Editor: {QUITS}\n    !! Viewer: {QUITS}\n==> Saved laptop: taken" in out
-    assert laptop.defaults.here(EDITOR) == {"theme": "dark"} and laptop.desktop.started == [apps[1]]
+    assert f"{CLOSE}    !! Editor is running\n    !! Viewer is running\n==> Saved laptop: taken" in out
+    assert laptop.defaults.here(EDITOR) == {"theme": "light"}
+    assert waiting.read(laptop.home.waiting) == {
+        f"setting {EDITOR} theme": "Editor is running: close it, and apply again"
+    }
 
-    assert laptop.run("compare", "desktop", "--take", f"setting {VIEWER}") == 0
+    assert laptop.run("compare", "desktop", "--take", f"setting {VIEWER}") == 1
     out = capsys.readouterr().out
-    assert f"==> Running now\n    !! Viewer: {QUITS}\n" in out and out.count("!!") == 1
-    assert f"    ok setting {VIEWER}: 200 app settings\n" in out
+    assert f"{CLOSE}    !! Viewer is running\n" in out and out.count("!!") == 1
+    laptop.desktop.running.clear()
+    assert laptop.run("apply", "--yes") == 0
+    assert f"    ok setting {VIEWER}: 200 app settings\n" in capsys.readouterr().out
     assert laptop.defaults.here(VIEWER) == many.defaults.here(VIEWER) | {"width": 1, "height": 2}
 
 
@@ -1891,13 +1923,285 @@ def test_a_group_that_is_one_line_fails_if_a_part_of_it_does(shelf: Shelf, saved
     assert "ok setting" not in out and waiting.read(saved.home.waiting) == {"setting viewer b": "it is stuck"}
 
 
-def test_a_part_is_asked_what_it_interrupts_only_for_what_it_gets(
-    shelf: Shelf, saved: Machine, capsys: Capture
-) -> None:
+def test_a_part_is_asked_what_to_close_only_for_what_it_gets(shelf: Shelf, saved: Machine, capsys: Capture) -> None:
     shelf.mac = {"setting dock vase": "blue", "setting dock color": "red"}
     assert saved.run("save", "--yes") == 0
     shelf.mac = {"setting dock vase": "red", "setting dock color": "red"}
     capsys.readouterr()
     assert saved.run("apply", "--yes") == 0
-    assert "==> Running now\n    !! setting dock vase: falls over\n==> What this" in capsys.readouterr().out
-    assert shelf.told == ["setting dock vase"]
+    assert f"{CLOSE}    !! setting dock vase: its box is open\n==> What this" in capsys.readouterr().out
+    assert shelf.wanted == ["setting dock vase"]
+
+
+# The commands in kitroll.toml
+
+RUN = "Run these on this Mac, now and from then on? [y/N] "
+VASE: dict[str, Commands] = {
+    "setting dock size": [("save", "print\n==> \x1b[2K made-up-word"), ("apply", "put it back")]
+}
+SHOWN = (
+    "    !! setting dock size: save: print\n"
+    "        ==> \\x1b[2K made-up-word\n"
+    "    !! setting dock size: apply: put it back\n"
+)
+HOW = "To approve them, answer at a terminal or use --approve-commands"
+NOT_RUN = f"    !! not approved, so not run: setting dock size. {HOW}\n"
+
+
+@pytest.fixture
+def runs(shelf: Shelf, saved: Machine, capsys: Capture) -> Shelf:
+    """A made-up part that runs commands from kitroll.toml, on a Mac that was never asked about them."""
+    assert saved.run("save", "--yes") == 0
+    shelf.runs = VASE
+    capsys.readouterr()
+    return shelf
+
+
+@pytest.mark.parametrize("command", ["save", "apply"])
+def test_commands_are_shown_in_full_and_asked_about_once_before_kitroll_looks_at_the_mac(
+    command: str, saved: Machine, runs: Shelf, capsys: Capture
+) -> None:
+    runs.unreadable = KitrollError("no answer")  # so what comes after the question starts with that
+    assert saved.run(command, typed="y\n") == 1
+    out = capsys.readouterr().out
+    assert out.startswith(f"==> New or changed commands in kitroll.toml\n{SHOWN}")
+    assert out.index("no answer") > len(SHOWN) and saved.screen.getvalue().startswith(RUN)
+    assert "not approved" not in out
+    assert saved.run(command, typed="") == 1
+    assert "commands" not in capsys.readouterr().out and RUN not in saved.screen.getvalue()
+    # One that changed is new again
+    runs.runs = VASE | {"setting dock size": [*VASE["setting dock size"][:1], ("apply", "drop it")]}
+    assert saved.run(command, typed="n\n") == 1
+    out = capsys.readouterr().out
+    assert "    !! setting dock size: apply: drop it\n" in out and NOT_RUN in out
+    assert "setting dock size: save: ***\n" in saved.log()
+    assert "made-up-word" not in saved.log() and "drop it" not in saved.log()
+
+
+@pytest.mark.parametrize(
+    ("options", "typed", "shown"),
+    [
+        ([], "n\nn\n", True),
+        ([], None, False),  # nobody is there to ask
+        (["--quiet"], "y\n", False),
+        (["--yes"], None, False),  # which is about the list, and isn't a yes to a command
+        (["--yes"], "y\ny\n", False),
+        (["--yes", "--quiet"], None, False),
+    ],
+)
+@pytest.mark.parametrize("command", ["save", "apply"])
+def test_without_an_approval_no_command_may_run_and_the_rest_goes_on(
+    command: str, options: list[str], typed: str | None, shown: bool, saved: Machine, runs: Shelf, capsys: Capture
+) -> None:
+    assert saved.run(command, *options, typed=typed) == 0
+    out = capsys.readouterr().out
+    assert (SHOWN in out) is shown and out.count(NOT_RUN) == 1
+    assert "--quiet" in options or out.endswith(f"==> Nothing to {command}\n")
+    assert RUN in saved.screen.getvalue() or not shown
+    assert not saved.home.approved.exists()
+
+
+@pytest.mark.parametrize("options", [[], ["--quiet"], ["--yes"], ["--yes", "--quiet"]])
+@pytest.mark.parametrize("command", ["save", "apply"])
+def test_approve_commands_shows_them_and_lets_them_run_until_one_changes(
+    command: str, options: list[str], saved: Machine, runs: Shelf, capsys: Capture
+) -> None:
+    assert saved.run(command, "--approve-commands", *options, typed="") == 0
+    out = capsys.readouterr().out
+    assert SHOWN in out and NOT_RUN not in out and saved.screen.getvalue() == ""
+    assert "made-up-word" not in saved.home.approved.read_text(encoding="utf-8")
+    for again in (["save", *options], ["apply", *options], ["save", "--approve-commands", *options]):
+        assert saved.run(*again) == 0
+        assert "commands" not in capsys.readouterr().out
+    runs.runs = {"setting dock size": [("save", "drop it")]}
+    assert saved.run(command, *options) == 0
+    assert NOT_RUN in capsys.readouterr().out
+
+
+def test_approving_commands_is_no_yes_to_the_list(saved: Machine, runs: Shelf, github: GitHub, capsys: Capture) -> None:
+    saved.write(".zprofile", "changed\n")
+    commits = github.commits()
+    assert saved.run("save", "--approve-commands", typed="n\n") == 0
+    assert "Save this to the settings repo?" in saved.screen.getvalue() and RUN not in saved.screen.getvalue()
+    assert capsys.readouterr().out.endswith("==> Nothing was saved\n") and github.commits() == commits
+
+
+@pytest.mark.parametrize("command", [["status"], ["compare", "laptop"]])
+def test_status_and_compare_neither_show_commands_nor_ask_about_them(
+    command: list[str], github: GitHub, saved: Machine, runs: Shelf, capsys: Capture
+) -> None:
+    github.edit("machines/laptop/kitroll.toml", "")
+    assert saved.run(*command, typed="y\n") == 0
+    assert "commands" not in capsys.readouterr().out and RUN not in saved.screen.getvalue()
+    assert not saved.home.approved.exists()
+
+
+def test_a_save_names_what_a_new_command_didnt_save(saved: Machine, runs: Shelf, capsys: Capture) -> None:
+    runs.runs = {"setting vase": [("save", "false")]}
+    runs.unsaved = {"setting vase": "its save command failed", "setting lamp": "to keep it, name it"}
+    for said in ("==> Seen, not saved\n    !! setting vase: its save command failed\n", ""):
+        assert saved.run("save", "--approve-commands") == 0
+        assert capsys.readouterr().out.endswith(f"{said}==> Nothing to save\n")
+    assert "setting lamp" not in saved.log()
+
+
+SAVE, APPLY = 'cp made-up.db "$KITROLL_FILE"', 'cp "$KITROLL_FILE" made-up.db'
+EXPORT = f"export {VIEWER}"
+
+
+def add_commands(mac: Machine, save: str = SAVE, apply: str = APPLY) -> None:
+    """Give the viewer these commands in kitroll.toml, in place of those it has."""
+    path = mac.folder / "kitroll.toml"
+    text = path.read_text(encoding="utf-8").partition("\n[app.")[0]
+    path.write_text(
+        f"{text}\n[app.{json.dumps(VIEWER)}]\nsave = '''{save}'''\napply = '''{apply}'''\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def exported(saved: Machine, capsys: Capture) -> Machine:
+    """A Mac that has saved what an app exports."""
+    with_apps(saved, viewer={})
+    saved.write("made-up.db", "made-up-value")
+    add_commands(saved)
+    assert saved.run("save", typed="y\ny\n") == 0
+    return saved
+
+
+def test_an_app_that_exports_its_settings_is_saved_and_applied_on_another_mac(
+    github: GitHub, exported: Machine, capsys: Capture
+) -> None:
+    out = capsys.readouterr().out
+    assert out == (
+        "==> New or changed commands in kitroll.toml\n"
+        f"    !! {EXPORT}: save: {SAVE}\n"
+        f"    !! {EXPORT}: apply: {APPLY}\n"
+        "==> To save\n"
+        "    kitroll.toml: changed\n"
+        "    cask viewer: new\n"
+        f"    {EXPORT}: new\n"
+        "==> Saved desktop: 1 app, 1 app export, kitroll.toml\n"
+    )
+    assert github.files("desktop")[f"data/{VIEWER}/export"] == "made-up-value"
+    commits = github.commits()
+    assert exported.run("save") == 0 and github.commits() == commits
+    assert capsys.readouterr().out == "==> Nothing to save\n"
+
+    # Another Mac hasn't seen the commands, so nothing there runs one yet
+    new = with_apps(take_over(github, "new"), viewer={})
+    new.write("made-up.db", "other")
+    waiting.write(new.home.waiting, {"file .zprofile": ""})
+    assert new.run("status", "--json") == 0
+    assert {"name": EXPORT, "why": app_commands.NOT_APPROVED} in json.loads(capsys.readouterr().out)["waiting"]
+    assert "/bin/sh" not in new.log()
+    for options, typed in ((["--yes"], None), ([], "n\ny\n")):
+        assert new.run("apply", *options, typed=typed) == 1
+        assert f"    FAIL {EXPORT}: {app_commands.NOT_APPROVED}\n" in capsys.readouterr().out
+    assert (new.user / "made-up.db").read_text() == "other" and "/bin/sh" not in new.log()
+    assert new.run("apply", typed="y\ny\n") == 0
+    out = capsys.readouterr().out
+    assert f"==> To apply\n    {EXPORT}: changed\n" in out and f"    ok {EXPORT}\n" in out
+    assert (new.user / "made-up.db").read_text() == "made-up-value"
+    (backup,) = new.home.backup.glob(f"*/data/{VIEWER}/export")
+    assert backup.read_text() == "other"
+    assert new.run("apply") == 0 and new.run("status") == 0
+    assert "==> Nothing to apply\n" in capsys.readouterr().out
+
+    hidden = exported.log() + new.log() + github.git("log", "--format=%B", "main")
+    assert f"{EXPORT}: new" in hidden and "made-up" not in hidden and "KITROLL_FILE" not in hidden
+
+
+def test_an_import_that_fails_waits_with_the_file_and_shows_what_the_app_said(
+    exported: Machine, capsys: Capture
+) -> None:
+    exported.write("made-up.db", "other")
+    add_commands(exported, apply="echo made-up-problem >&2; false")
+    capsys.readouterr()
+    assert exported.run("apply", "--yes", "--approve-commands") == 1
+    file = exported.folder / f"data/{VIEWER}/export"
+    why = f"its apply command failed (exit 1). To import it by hand, the file is {file}"
+    assert f"    FAIL {EXPORT}: {why}: made-up-problem\n" in capsys.readouterr().out
+    assert waiting.read(exported.home.waiting) == {EXPORT: why} and "made-up" not in exported.log()
+    assert exported.run("save", "--yes") == 0
+    assert f"==> Waiting for an apply\n    {EXPORT}: {why}\n" in capsys.readouterr().out
+    assert file.read_text() == "made-up-value"
+
+
+def test_an_export_that_works_again_is_saved_with_what_the_app_has_by_then(exported: Machine, capsys: Capture) -> None:
+    add_commands(exported, save="false")
+    assert exported.run("save", typed="y\ny\n") == 0
+    assert exported.folder.joinpath(f"data/{VIEWER}/export").read_text() == "made-up-value"
+    add_commands(exported)
+    exported.write("made-up.db", "newer")
+    capsys.readouterr()
+    assert exported.run("save", typed="y\ny\n") == 0
+    assert f"    {EXPORT}: changed\n" in capsys.readouterr().out
+    assert exported.folder.joinpath(f"data/{VIEWER}/export").read_text() == "newer"
+
+
+def test_a_save_says_so_if_a_new_command_fails(exported: Machine, capsys: Capture) -> None:
+    exported.keep(".zprofile")
+    assert exported.run("save", "--yes") == 0  # without the commands, what was exported is gone
+    add_commands(exported, save="false")
+    capsys.readouterr()
+    assert exported.run("save", "--yes", "--approve-commands") == 0
+    assert f"==> Seen, not saved\n    !! {EXPORT}: its save command failed (exit 1)\n" in capsys.readouterr().out
+
+
+def test_what_another_mac_exported_needs_the_commands_in_kitroll_toml_first(
+    github: GitHub, exported: Machine, capsys: Capture
+) -> None:
+    laptop = Machine(github, "laptop")
+    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--yes") == 0
+    laptop.write("made-up.db", "other")
+    capsys.readouterr()
+    first = f'{EXPORT}: add save and apply under [app."{VIEWER}"]\n'
+    assert laptop.run("compare", "desktop") == 0
+    out = capsys.readouterr().out
+    assert first in out.partition(f"==> To take these, first edit {laptop.folder / 'kitroll.toml'}\n")[2]
+    assert laptop.run("compare", "desktop", "--take", EXPORT) == 1
+    assert "add save and apply under" in capsys.readouterr().err
+
+    # With them, it can be taken. Nobody has approved them on this Mac, so it waits for an apply that does
+    add_commands(laptop)
+    with_apps(laptop, viewer={})
+    assert laptop.run("compare", "desktop", "--take", EXPORT) == 1
+    out = capsys.readouterr().out
+    assert f"    FAIL {EXPORT}: {app_commands.NOT_APPROVED}\n" in out and SAVE not in out
+    assert github.files("laptop")[f"data/{VIEWER}/export"] == "made-up-value"
+    assert (laptop.user / "made-up.db").read_text() == "other" and "/bin/sh" not in laptop.log()
+    assert laptop.run("apply", "--yes", "--approve-commands") == 0
+    assert (laptop.user / "made-up.db").read_text() == "made-up-value"
+    laptop.write("made-up.db", "other")
+    capsys.readouterr()
+    assert laptop.run("compare", "desktop", "--take", EXPORT) == 0  # an approved pair runs here too
+    assert f"==> Applying\n    ok {EXPORT}\n" in capsys.readouterr().out
+
+
+def test_what_was_saved_of_an_app_before_it_got_commands_is_left_alone_and_goes_with_the_next_save(
+    github: GitHub, saved: Machine, capsys: Capture
+) -> None:
+    with_apps(saved, viewer={"theme": "dark", "zoom": 2})
+    saved.write("made-up.db", "made-up-value")
+    assert saved.run("save", "--yes") == 0
+    laptop = Machine(github, "laptop")
+    assert laptop.run("join", URL, "--name", "laptop", "--as-is", "--yes") == 0
+    with_apps(laptop, viewer={"theme": "light"})
+    for mac in (saved, laptop):
+        add_commands(mac)
+        mac.write("made-up.db", "made-up-value")
+        mac.defaults.set(VIEWER, {"theme": "light"})
+    capsys.readouterr()
+    # An apply sets nothing of it, and neither does a compare with a Mac that saved it
+    assert saved.run("apply", "--approve-commands") == 0
+    assert "==> Nothing to apply\n" in capsys.readouterr().out
+    assert laptop.run("compare", "desktop", typed="\n") == 0
+    assert "setting com.example" not in capsys.readouterr().out
+    assert laptop.run("compare", "desktop", "--take", f"setting {VIEWER}") == 1
+    assert "or the app has commands there" in capsys.readouterr().err
+    assert saved.defaults.here(VIEWER) == laptop.defaults.here(VIEWER) == {"theme": "light"}
+    assert saved.run("save", "--yes") == 0
+    assert f"    setting {VIEWER}: 2 app settings: under skip\n    {EXPORT}: new\n" in capsys.readouterr().out
+    assert "settings.toml" not in github.files("desktop")
+    assert saved.run("save") == 0 and saved.run("apply") == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to apply\n"

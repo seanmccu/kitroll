@@ -13,7 +13,7 @@ clean Mac in 20 minutes, not counting large downloads.
 - **Apps and command-line tools,** installed again by Homebrew.
 - **macOS settings,** such as the Dock and its apps, Finder, keyboard shortcuts and the trackpad, without picking them
   one by one. Terminal's profiles too.
-- **App settings,** for any app that keeps them where macOS expects them, and Safari's.
+- **App settings,** for any app that keeps them where macOS expects them or that can export them itself, and Safari's.
 - **Config files** you name, such as `.zprofile` and `.gitconfig`.
 - **A checklist** for what only you can do, such as privacy permissions and signing in.
 
@@ -52,8 +52,10 @@ It asks what this Mac is called, and makes a folder for it in the repo. List the
 [docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
 
 **Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
-apps that are there as they are. One that runs is quit while its settings are set, and started again. The list before
-the question names it.
+apps that are there as they are.
+
+**Close your apps before a save or an apply.** Some store a change only as they quit. And kitroll never quits an app: it
+names the ones that run, and their settings wait until you have closed them.
 
 ## What it doesn't save
 
@@ -66,8 +68,9 @@ By design, and `kitroll status` can't point these out to you:
 - **macOS settings that aren't on kitroll's list.**
   [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is. Those
   of Safari and Apple's other apps come later.
-- **What an app keeps in a place of its own,** such as a database. kitroll saves what is where macOS expects it, but for
-  what looks private or like the app's own state.
+- **What an app keeps in a place of its own,** such as a database, unless you add the commands with which the app
+  exports and imports it. kitroll shows them before it runs them on a Mac. Without them, it saves what is where macOS
+  expects it, but for what looks private or like the app's own state.
   [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) says how to tell, and what you
   can do.
 - **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
@@ -82,7 +85,7 @@ differs, `kitroll apply` says what to do.
 | [cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) | the command-line interface |
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
-| [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and what an apply does to an app that runs |
+| [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and why to close your apps first |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) | how to use kitroll with several Macs, with an example |
 | [design.md](https://github.com/seanmccu/kitroll/blob/main/docs/design.md) | the design, and why |

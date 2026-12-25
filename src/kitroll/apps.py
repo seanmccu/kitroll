@@ -7,14 +7,14 @@ in checklist.toml, which is left to a person."""
 import os
 import re
 import shutil
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 from kitroll import files, toml_file
 from kitroll.casks import apps_in, find_cask, read_casks, read_tap_casks
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
-from kitroll.parts import Item, Result
+from kitroll.parts import Commands, Item, Result
 from kitroll.runner import Runner
 
 FILE = "Brewfile"
@@ -46,6 +46,9 @@ class Apps:
     def __init__(self, home: Path, runner: Runner, choices: MachineFile) -> None:
         self._home, self._runner, self._choices = home, runner, choices
         self._gaps: dict[str, str] = {}  # what the last read saw and left out
+
+    def commands(self) -> Mapping[str, Commands]:
+        return {}
 
     def read(self) -> list[Item]:
         self._gaps = {}
@@ -107,7 +110,7 @@ class Apps:
         step = f"download {name} from {page}" if page else f"download {name}. kitroll.toml doesn't say from where"
         return Item(f"app {identifier}", shown=name, step=step)
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:

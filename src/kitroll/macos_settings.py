@@ -19,7 +19,7 @@ from typing import Any
 
 from kitroll import nested, preferences, saved_settings, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import NOT_KNOWN, Item, Result, on_screen
+from kitroll.parts import NOT_KNOWN, Commands, Item, Result, on_screen
 from kitroll.runner import Runner
 from kitroll.saved_settings import DATA, FILE, ONE_MAC, is_apples, with_home, without_home
 
@@ -90,6 +90,9 @@ class MacosSettings:
         self._known = known()
         self._unsure: dict[str, str] = {}  # what the last read couldn't tell, by the name of an item or a group
 
+    def commands(self) -> Mapping[str, Commands]:
+        return {}
+
     def read(self) -> list[Item]:
         self._unsure = {}
         return [
@@ -140,7 +143,7 @@ class MacosSettings:
         kinds = (setting for shape, setting in settings.items() if "*" in shape and fnmatch.fnmatchcase(name, shape))
         return settings.get(name) or next(kinds, None)
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:

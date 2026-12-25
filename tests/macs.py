@@ -1,6 +1,6 @@
 """Macs for the tests of the commands: each has a home folder of its own, and all share one settings repo, a bare git
-repo on the disk. git is the real one. Homebrew, gitleaks, the programs that read or change settings and the check that
-the repo is private are stand-ins."""
+repo on the disk. git and the shell are the real ones. Homebrew, gitleaks, the programs that read or change settings and
+the check that the repo is private are stand-ins."""
 
 import json
 import os
@@ -11,7 +11,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import defaults
-import desktop
 import pytest
 from brew import Brew
 from defaults import Defaults
@@ -19,7 +18,7 @@ from desktop import Desktop
 from system import System
 from terminal import Terminal
 
-from kitroll import apps, cli, preferences, running
+from kitroll import apps, cli, preferences
 from kitroll.home import Home
 from kitroll.runner import Completed, SubprocessRunner
 
@@ -29,7 +28,7 @@ SECRET = "made-up-5ecret"
 
 
 class Programs(SubprocessRunner):
-    """Runs git, and answers for the other programs."""
+    """Runs git, and the commands that a test puts in kitroll.toml, and answers for the other programs."""
 
     desktop = Desktop()  # what runs on the Mac that kitroll runs on now
 
@@ -43,7 +42,7 @@ class Programs(SubprocessRunner):
         timeout: float | None = None,
         check: bool = True,
     ) -> Completed:
-        if args[0] == "git":
+        if args[0] in ("git", "/bin/sh"):
             return super().run(args, input=input, env=env, cwd=cwd, timeout=timeout, check=check)
         system = System(Path(os.environ["HOME"]))
         if system.knows(args):
@@ -52,8 +51,8 @@ class Programs(SubprocessRunner):
             return Brew(Path(os.environ["HOME"])).run(args, input=input, env=env, check=check)
         if args[0] in defaults.PROGRAMS:
             return Defaults(Path(os.environ["HOME"])).run(args, input=input, check=check)
-        if args[0] in desktop.PROGRAMS:
-            return self.desktop.run(args, input=input, timeout=timeout, check=check)
+        if args[0] == "osascript":
+            return self.desktop.run(args, input=input, timeout=timeout)
         assert args[0] == "gitleaks", f"no test may run {args[0]}"
         assert cwd is not None
         staged = super().run(["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=d"], env=env, cwd=cwd)
@@ -147,8 +146,6 @@ class Machine:
         patch.setattr(apps, "APPLICATIONS", self.applications)
         patch.setattr(preferences, "HOME", self.user)
         patch.setattr(Programs, "desktop", self.desktop)
-        patch.setattr(running, "time", self.desktop)
-        patch.delenv(running.STARTED_BY, raising=False)  # this may run in an app
         with patch.context() as terminal:
             self.screen = Terminal()
             if typed is not None:

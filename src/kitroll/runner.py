@@ -43,6 +43,10 @@ class CommandFailed(KitrollError):
         super().__init__(f"{shown} failed ({why})", unlogged=f":\n{tail}" if tail else "")
 
 
+class TimedOut(CommandFailed):
+    """A program took too long, and was stopped."""
+
+
 class NotInstalled(KitrollError):
     """There is no such program on this Mac."""
 
@@ -62,7 +66,7 @@ class Runner(Protocol):
         other than 0 raises CommandFailed.
 
         A program that takes longer than timeout seconds is stopped, with every program it started, and raises
-        CommandFailed. One with a timeout also has no terminal, so it can't wait there for a password.
+        TimedOut, also without check. One with a timeout also has no terminal, so it can't wait there for a password.
 
         An argument that is private has to be Hidden. input, env and the output are never logged."""
         ...
@@ -90,7 +94,7 @@ class SubprocessRunner:
         except subprocess.TimeoutExpired:
             _ran(shown, "timed out", started)
             # from None: the text of TimeoutExpired has the arguments as they are
-            raise CommandFailed(shown, f"no answer after {timeout:g} s") from None
+            raise TimedOut(shown, f"no answer after {timeout:g} s") from None
         except OSError as e:
             if isinstance(e, FileNotFoundError) and e.filename == args[0]:  # else it is cwd that isn't there
                 _ran(shown, "not found", started)

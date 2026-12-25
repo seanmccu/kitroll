@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 from kitroll.errors import KitrollError
-from kitroll.parts import Item, Result
+from kitroll.parts import Commands, Item, Result
 
 
 class Shelf:
@@ -25,21 +25,25 @@ class Shelf:
         self.unsure: dict[str, str] = {}  # what this Mac can't tell whether it has, and why
         self.first: dict[str, str] = {}  # what needs an edit of kitroll.toml first, and which
         self.whole = False  # whether its groups are only taken as a whole
-        self.told: list[str] = []  # the items that it was asked about before the last apply
+        self.wanted: list[str] = []  # the items that it was asked what to close for, before the last apply
+        self.runs: Mapping[str, Commands] = {}  # what it runs from kitroll.toml, by the name of the item it is for
 
     def _item(self, name: str, value: str) -> Item:
         words = name.split()
         group = " ".join(words[:2]) if len(words) > 2 else ""
         return Item(name, value, value, group, self.steps.get(name, ""), self.whole)
 
+    def commands(self) -> Mapping[str, Commands]:
+        return self.runs
+
     def read(self) -> list[Item]:
         if self.unreadable:
             raise self.unreadable
         return [self._item(name, value) for name, value in self.mac.items()]
 
-    def interrupts(self, items: Sequence[Item]) -> list[str]:
-        self.told = [item.name for item in items]
-        return [f"{item.name}: falls over" for item in items if "vase" in item.name]
+    def to_close(self, items: Sequence[Item]) -> list[str]:
+        self.wanted = [item.name for item in items]
+        return [f"{item.name}: its box is open" for item in items if "vase" in item.name]
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         self.asked.append([item.name for item in items])

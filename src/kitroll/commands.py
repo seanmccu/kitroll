@@ -13,11 +13,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from kitroll import compare, files, machine_file, waiting
+from kitroll import approved, compare, files, machine_file, waiting
 from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
 from kitroll.choosing import Choices
-from kitroll.compare import Comparison, Difference, counted, still_waiting
+from kitroll.compare import Comparison, Difference, counted, never_got, still_waiting
 from kitroll.errors import KitrollError
 from kitroll.home import Home
 from kitroll.lock import hold
@@ -55,11 +55,32 @@ class Kitroll:
         with hold(self.home.lock, lambda: self.note("another kitroll is running: waiting until it is done")):
             yield
 
-    def look(self, folder: Path, again: Sequence[Comparison] = ()) -> list[Comparison]:
-        """Compare this Mac with its folder in the settings repo. again is what an earlier look found, for the same
-        parts: they know what the user was told that an apply interrupts."""
+    def ask_to_run(self, folder: Path, *, yes: bool, approve: bool) -> Collection[str]:
+        """Show the commands in this Mac's kitroll.toml that are new here or have changed, and ask whether to run them
+        from now on. To call before a look, which runs none that wasn't approved. Returns the names of the items that
+        they are for, if they may run now.
+
+        approve is the user's yes. yes isn't one: it is about what the list says, so with it nobody is asked. Without
+        an approval the rest goes on. Either is said with --quiet too."""
+        commands = {name: each for part in self._parts(folder)[0] for name, each in part.commands().items()}
+        new = approved.new(self.home.approved, commands)
+        if not new:
+            return ()
+        self.report.heading("New or changed commands in kitroll.toml")
+        if approve or (self.asker.can_ask and not yes):
+            for name, each in new.items():
+                for what, command in each:
+                    self.report.warn(f"{name}: {what}", _in_full(command))
+            if approve or self.asker.yes("Run these on this Mac, now and from then on?", approved.OPTION):
+                approved.add(self.home.approved, new)
+                return new.keys()
+        how = f"To approve them, answer at a terminal or use {approved.OPTION}"
+        self.report.warn(f"not approved, so not run: {', '.join(new)}. {how}")
+        return ()
+
+    def look(self, folder: Path) -> list[Comparison]:
+        """Compare this Mac with its folder in the settings repo."""
         parts, skip = self._parts(folder)
-        parts = [comparison.part for comparison in again] or parts
         return compare.compare(parts, folder, skip, waiting.read(self.home.waiting))
 
     def look_across(self, other: Path, folder: Path) -> list[Comparison]:
@@ -73,9 +94,9 @@ class Kitroll:
         return compare.compare_folders(parts, other, folder, skip)
 
     def _parts(self, folder: Path) -> tuple[Sequence[Part], Collection[str]]:
-        """The parts of this Mac's setup, and what is under skip, as the kitroll.toml in its folder says."""
+        """The parts of this Mac's setup, and what is left out of it, as the kitroll.toml in its folder says."""
         choices = machine_file.read(folder / MAC_FILE)
-        return parts_of(Mac(self.user, self.runner, choices)), choices.skip
+        return parts_of(Mac(self.user, self.runner, choices, self.home.approved)), choices.left_out
 
 
 def init(kitroll: Kitroll, url: str, name: str | None, *, yes: bool) -> None:
@@ -227,27 +248,30 @@ def _finish(kitroll: Kitroll, config: str | None, waits: Mapping[str, str] | Non
     home.draft.rename(home.repo)
 
 
-def save(kitroll: Kitroll, *, yes: bool) -> None:
-    """Make this Mac's folder in the settings repo match the Mac."""
+def save(kitroll: Kitroll, *, yes: bool, approve: bool) -> None:
+    """Make this Mac's folder in the settings repo match the Mac. approve is about the commands in kitroll.toml."""
     with kitroll.alone():
         repo, name = _set_up(kitroll)
         with kitroll.progress.show("pulling the settings repo"):
             repo.pull(name)
+            new = kitroll.ask_to_run(repo.folder(name), yes=yes, approve=approve)
             kitroll.progress.step("looking at this Mac")
             found = kitroll.look(repo.folder(name))
         by_hand = _by_hand(repo, name)
         _show(kitroll.report, found, by_hand)
+        # Somebody who has just added a command wants to know whether it works. Later, status says so
+        _not_saved(kitroll.report, {name: why for name, why in compare.gaps(found, ()).items() if name in new})
         if not by_hand and not any(difference.for_save for c in found for difference in c.differences):
             kitroll.report.heading("Nothing to save")
             with kitroll.progress.show("pushing to the settings repo"):
                 repo.push(name)  # what an earlier save couldn't
-            waiting.write(kitroll.home.waiting, still_waiting(found))
+            waiting.write(kitroll.home.waiting, never_got(found))
             return
         if not yes and not kitroll.asker.yes("Save this to the settings repo?", "--yes"):
             kitroll.report.heading("Nothing was saved")
             return
         _save(kitroll, repo, name, found, by_hand)
-        waiting.write(kitroll.home.waiting, still_waiting(found))
+        waiting.write(kitroll.home.waiting, never_got(found))
 
 
 def status(kitroll: Kitroll) -> None:
@@ -260,10 +284,7 @@ def status(kitroll: Kitroll) -> None:
     _show(kitroll.report, seen.found, seen.by_hand)
     if not seen.by_hand and not any(comparison.differences or comparison.problem for comparison in seen.found):
         kitroll.report.ok("this Mac and its folder are the same")
-    if seen.gaps:
-        kitroll.report.heading("Seen, not saved")
-    for name, advice in seen.gaps.items():
-        kitroll.report.warn(f"{name}: {advice}")
+    _not_saved(kitroll.report, seen.gaps)
 
 
 def status_json(kitroll: Kitroll) -> str:
@@ -303,17 +324,19 @@ def _look(kitroll: Kitroll) -> Seen:
     with kitroll.progress.show("looking at this Mac"):
         folder = repo.folder(name)
         found = kitroll.look(folder)
-        unsaved = compare.gaps(found, machine_file.read(folder / MAC_FILE).skip)
+        unsaved = compare.gaps(found, machine_file.read(folder / MAC_FILE).left_out)
         return Seen(name, repo.last_saved(name), repo.is_pushed(), found, _by_hand(repo, name), unsaved)
 
 
-def apply(kitroll: Kitroll, *, yes: bool) -> None:
-    """Make this Mac match its folder in the settings repo. It never removes what only this Mac has."""
+def apply(kitroll: Kitroll, *, yes: bool, approve: bool) -> None:
+    """Make this Mac match its folder in the settings repo. It never removes what only this Mac has. approve is about
+    the commands in kitroll.toml."""
     report = kitroll.report
     with kitroll.alone():
         repo, name = _set_up(kitroll)
         with kitroll.progress.show("pulling the settings repo"):
             repo.pull(name)
+            kitroll.ask_to_run(repo.folder(name), yes=yes, approve=approve)
             kitroll.progress.step("looking at this Mac")
             found = kitroll.look(repo.folder(name))
         wanted = [difference for c in found for difference in c.differences if difference.for_apply]
@@ -324,9 +347,9 @@ def apply(kitroll: Kitroll, *, yes: bool) -> None:
         _problems(report, found)
         if not changes:
             report.heading("Nothing to apply")
-            waiting.write(kitroll.home.waiting, still_waiting(found) | {change.name: change.step for change in wanted})
+            waiting.write(kitroll.home.waiting, never_got(found) | {change.name: change.step for change in wanted})
             return
-        _running(report, found, {change.name for change in changes})
+        _to_close(report, found, {change.name for change in changes})
         if not yes and not kitroll.asker.yes("Apply this to this Mac?", "--yes"):
             report.heading("Nothing was applied")
             return
@@ -396,7 +419,7 @@ def compare_with(kitroll: Kitroll, other: str | None, take: Sequence[str]) -> No
         report.heading(f"{other}, {_saved_when(repo.last_saved(other))}")
         taken = _choose(kitroll, found, other, repo.folder(name) / MAC_FILE, take)
         if taken:
-            _take(kitroll, repo, name, other, taken, found)
+            _take(kitroll, repo, name, other, taken)
 
 
 def _choose(
@@ -415,9 +438,9 @@ def _choose(
     taken: set[str] = set()
     if take:
         taken = taken.union(*(_named(found, first, name, other, mac_file) for name in take))
-        _running(report, found, taken)
+        _to_close(report, found, taken)
     elif kitroll.asker.can_ask:
-        _running(report, found, offered)
+        _to_close(report, found, offered)
         taken = choices.ask(kitroll.asker, "Which of these do you want to take?", "--take ITEM")
     if not taken:
         report.heading("Nothing was taken" if offered and not take else "Nothing to take")
@@ -441,17 +464,15 @@ def _named(
         raise KitrollError(f"nothing was taken: {other} has nothing called {name} in its folder")
     names -= {difference.name for c in found for difference in c.differences if difference.skipped}
     if not names:
-        raise KitrollError(f"nothing was taken: {name} is under skip in {mac_file}")
+        raise KitrollError(f"nothing was taken: {name} is under skip in {mac_file}, or the app has commands there")
     if edits := [first[each] for each in sorted(names) if each in first]:
         raise KitrollError(f"nothing was taken: for {name}, first edit {mac_file}: {', '.join(edits)}")
     return names & {difference.name for c in found for difference in c.differences}
 
 
-def _take(
-    kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Collection[str], shown: Sequence[Comparison]
-) -> None:
+def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Collection[str]) -> None:
     """Write these items of another Mac to this one's folder, save that, and then get them on this Mac. Nothing else is
-    saved or applied. shown is what the user chose from."""
+    saved or applied."""
     folder, path = repo.folder(name), kitroll.home.waiting
     found = compare.only(kitroll.look_at(repo.folder(other), folder), taken.__contains__)
     waits, last_commit = waiting.read(path), repo.last_commit()
@@ -472,7 +493,7 @@ def _take(
         if repo.last_commit() == last_commit:  # or an apply would undo a change on this Mac that isn't saved yet
             waiting.write(path, waits)
     with kitroll.progress.show("looking at this Mac"):
-        found = kitroll.look(folder, shown)
+        found = kitroll.look(folder)
     _problems(kitroll.report, [c for c in found if any(item.name in taken for item in c.saved)])
     wanted = [change for c in found for change in c.differences if change.for_apply and change.name in taken]
     _left_to_you(kitroll.report, wanted)
@@ -603,12 +624,11 @@ def _lines(items: Iterable[tuple[Item, str]], noun: str) -> dict[str, str]:
     return lines
 
 
-def _running(report: Report, found: Sequence[Comparison], names: Collection[str]) -> None:
-    """Say what getting these items does to what runs on this Mac. Also with --quiet: it can be the app that the
-    connection to this Mac goes through."""
-    lines = [line for c in found for line in c.part.interrupts([d.item for d in c.differences if d.name in names])]
+def _to_close(report: Report, found: Sequence[Comparison], names: Collection[str]) -> None:
+    """Name the apps that keep some of these items from this Mac for as long as they run."""
+    lines = [line for c in found for line in c.part.to_close([d.item for d in c.differences if d.name in names])]
     if lines:
-        report.heading("Running now")
+        report.heading("Close these first, or their settings will wait")
     for line in lines:
         report.warn(line)
 
@@ -625,6 +645,14 @@ def _left_to_you(report: Report, wanted: Sequence[Difference]) -> None:
     """What a person has to do for this Mac to get what its folder has."""
     items = [change.saved for change in wanted if change.saved and change.step]
     _list(report, "Left to you", [(f"{item.name}: {item.step}", _to_set(item)) for item in items])
+
+
+def _not_saved(report: Report, gaps: Mapping[str, str]) -> None:
+    """What is seen on this Mac and isn't saved, with what to do about each."""
+    if gaps:
+        report.heading("Seen, not saved")
+    for name, advice in gaps.items():
+        report.warn(f"{name}: {advice}")
 
 
 def _problems(report: Report, found: Sequence[Comparison]) -> None:
@@ -655,6 +683,13 @@ def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
     if not (old.shown and new.shown):
         return f"{change.name}: changed", ""
     return change.name, f"{old.shown} -> {new.shown}"
+
+
+def _in_full(command: str) -> str:
+    """A command as it is, to read before it runs. A character that isn't seen, or that the terminal would act on, is
+    written out: with one, a command could look like another. Only the first line starts where those of a report do."""
+    shown = "".join(c if c.isprintable() or c == "\n" else c.encode("unicode_escape").decode() for c in command)
+    return shown.replace("\n", "\n" + " " * 8)
 
 
 def _there(change: Difference) -> tuple[str, str]:
