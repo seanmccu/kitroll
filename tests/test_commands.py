@@ -99,6 +99,22 @@ def test_add_mac_asks_for_the_name_and_whether_to_add_it(
     assert asked.endswith(f"Add this Mac to the settings repo as {name}, the first one in it? [y/N] ")
 
 
+def test_add_mac_asks_again_after_an_answer_that_isnt_a_name(github: GitHub, desktop: Machine) -> None:
+    assert desktop.run("add-mac", URL, typed="My Mac\n-x\nlaptop\ny\n", editor="true") == 0
+    assert github.files("laptop").keys() == {"kitroll.toml", "checklist.toml"}
+    question = "What is this Mac called? It is the name of its folder in the repo [someones-mac-pro-2] "
+    why = "kitroll: a Mac's name has only small letters a to z, digits and dashes, and doesn't start with a dash\n"
+    assert desktop.screen.getvalue().startswith(f"{question}{why}{question}{why}{question}kitroll: waiting until")
+    assert "My Mac" not in desktop.log()
+
+
+def test_the_name_that_return_takes_always_fits(github: GitHub, desktop: Machine) -> None:
+    """Or the question would never end."""
+    desktop.system.set(system.NAME, "-日本語-\n")
+    assert desktop.run("add-mac", URL, typed="\ny\n", editor="true") == 0
+    assert "in the repo [mac] " in desktop.screen.getvalue() and github.files("mac")
+
+
 def test_add_mac_saves_a_later_mac_to_a_folder_of_its_own(github: GitHub, new: Machine, capsys: Capture) -> None:
     github.edit("machines/attic/kitroll.toml", "")
     commits, desktops = github.commits(), github.files("desktop")

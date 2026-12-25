@@ -30,6 +30,7 @@ from kitroll.settings import Settings, with_values
 from kitroll.settings_repo import MAC_FILE, SecretFound, SettingsRepo
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
+NOT_A_NAME = "a Mac's name has only small letters a to z, digits and dashes, and doesn't start with a dash"
 EDITED = f"{MAC_FILE}: changed"  # the line about the user's own edit of it
 NEW_FILE = f"{MAC_FILE}: new"
 NO_CONFIRM = "--no-confirm"  # the option to use instead of an answer about a list
@@ -560,9 +561,7 @@ def _new_name(kitroll: Kitroll, macs: Collection[str], url: str, name: str | Non
     settings repo has a Mac by that name."""
     name = name or kitroll.settings.machine_name or _ask_name(kitroll)
     if not NAME.fullmatch(name):
-        raise KitrollError(
-            "a Mac's name has only small letters a to z, digits and dashes, and doesn't start with a dash"
-        )
+        raise KitrollError(NOT_A_NAME)
     if name in macs:
         raise KitrollError(
             f"the settings repo has a Mac called {name} already. If this Mac is that one, run kitroll restore-mac "
@@ -572,12 +571,14 @@ def _new_name(kitroll: Kitroll, macs: Collection[str], url: str, name: str | Non
 
 
 def _ask_name(kitroll: Kitroll) -> str:
-    """What the user calls this Mac. Return takes the computer's name, as a folder can have it."""
+    """What the user calls this Mac. Return takes the computer's name, as a folder can have it. An answer that isn't a
+    name is asked again."""
     said = os.fsdecode(kitroll.runner.run(["scutil", "--get", "ComputerName"]).stdout)
     name = re.sub(r"[^a-z0-9]+", "-", re.sub("['’]", "", said.lower())).strip("-")
-    return kitroll.asker.text(
-        "What is this Mac called? It is the name of its folder in the repo", name or "mac", "--name"
-    )
+    question = "What is this Mac called? It is the name of its folder in the repo"
+    while not NAME.fullmatch(answer := kitroll.asker.text(question, name or "mac", "--name")):
+        kitroll.note(NOT_A_NAME)
+    return answer
 
 
 def _show(report: Report, found: Sequence[Comparison], by_hand: Sequence[str]) -> None:
