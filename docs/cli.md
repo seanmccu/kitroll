@@ -71,7 +71,7 @@ A command that needs an answer asks on standard error, and reads the answer from
 are a terminal, and without `--quiet`, so it never waits for an answer in a script. Every question has an option to use
 instead, such as `--no-confirm`: with that one, a command goes ahead with what it lists, without asking. It is no answer
 to anything else, such as what this Mac is called. Only the questions of [`checklist`](#checklist) have no option, since
-they decide nothing.
+they decide nothing. `restore-mac` leaves them out with `--no-confirm`.
 
 | Question | Answers |
 |---|---|
@@ -154,6 +154,7 @@ needs it, every command that looks at this Mac says so once, before it asks anyt
   without Full Disk Access.
 - **It is no error by itself,** and it is shown with `--quiet` too. `status --json` has it as the `advice` for each name.
 - **What `skip` names isn't in it.**
+- **[`checklist`](#checklist) has it as a step instead,** if something waits for an apply because of it.
 
 [full-disk-access.md](full-disk-access.md) says what else the access allows, and what works without it.
 
@@ -282,6 +283,7 @@ command puts that back.
    was last saved.
 3. It writes `repo.url` and `machine.name` to the settings file. From here on, this Mac is set up.
 4. It goes on as [`kitroll apply`](#apply) does: it lists what it would change on this Mac, asks, and does it.
+5. It ends with [the checklist](#checklist), for what is left to you.
 
 ```
 $ kitroll restore-mac https://github.com/you/my-macs.git --name desktop
@@ -296,8 +298,14 @@ Apply this to this Mac? [y/N] y
     ok file .zprofile
     ok cask viewer
     ok setting com.apple.dock tilesize
+==> Step 1 of 1: Clone your repos
+Go on? [Return or n is the next step, q stops]
 ```
 
+- **The checklist comes too if something failed, or if there was nothing to apply.** It doesn't after a no. If you stop
+  it with `q`, `kitroll checklist` shows it again.
+- **With `--no-confirm` or without a terminal,** it ends with the line that [`apply`](#apply) ends with, in place of the
+  checklist.
 - **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
 - **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with
   [`add-mac`](#add-mac).
@@ -408,14 +416,15 @@ Apply this to this Mac? [y/N] y
   ```
 - **An app with [commands](#commands-in-kitrolltoml) imports what was saved itself.** If that fails, the reason says
   where the file is, so that you can import it by hand.
-- **"Left to you"** lists what kitroll can't do itself, with what you have to do. It waits until this Mac has it. For a
-  setting, the value to set is at the end of the line:
+- **What kitroll can't do itself is on [the checklist](#checklist),** and the apply ends with how many steps that has.
+  It waits until this Mac has it. The checklist and [`status`](#status) have the value to set:
 
   ```
-  ==> Left to you
-      system power_ac_sleep: run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never): 0
-      system remote_login: set Remote Login in System Settings > General > Sharing: on
+  ==> 2 steps are left to you: run kitroll checklist
   ```
+
+  There is no such line if the only step is to apply again, since the apply has just listed what failed. Your own
+  `steps` don't count either: kitroll can't tell whether they are done.
 - **If it is stopped halfway,** such as when an SSH connection drops, the rest waits for the next apply.
 - **It changes nothing in the settings repo.**
 
@@ -504,9 +513,10 @@ kitroll checklist
 ```
 
 Goes through what only you can do on this Mac, one step at a time: apps to download, settings that need an
-administrator, and your own `steps` from [`kitroll.toml`](settings-repo.md#kitrolltoml). [checklist.md](checklist.md)
-says what is on it, and why. It changes nothing and doesn't use the network: like [`status`](#status), it goes by what
-the last save or apply got from the settings repo.
+administrator, what an apply waits for, such as an app to close, and your own `steps` from
+[`kitroll.toml`](settings-repo.md#kitrolltoml). [checklist.md](checklist.md) says what is on it, and why.
+[`restore-mac`](#restore-mac) ends with it. It changes nothing and doesn't use the network: like [`status`](#status), it
+goes by what the last save or apply got from the settings repo.
 
 ```
 $ kitroll checklist
@@ -517,8 +527,8 @@ Open this page? [Return opens it, n is the next step, q stops]
 Go on? [Return or n is the next step, q stops]
 ```
 
-- **Return opens the page or the pane of System Settings, and goes on to the next step.** That one waits until you are
-  back. `n` goes on without opening anything, and `q` stops.
+- **Return opens the page, the app or the pane of System Settings, and goes on to the next step.** That one waits until
+  you are back. `n` goes on without opening anything, and `q` stops.
 - **Without a terminal it prints all steps,** asks and opens nothing, and exits with 0. That is also so if only the
   output isn't one, as in `kitroll checklist > steps.txt`: somebody has to see a step to answer the question about it.
 - **With `--quiet` it says nothing about the steps,** and asks nothing. It prints only what went wrong.

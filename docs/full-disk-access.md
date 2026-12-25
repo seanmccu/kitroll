@@ -38,7 +38,8 @@ macOS never asks for it. A person has to turn it on, on the Mac's screen, which 
 ## What works without it
 
 Everything else. Each command says once what it skips, in [a message](cli.md#full-disk-access) that also says which app
-needs the access and how to turn it on, and goes on with the rest.
+needs the access and how to turn it on, and goes on with the rest. If something waits for an apply because of it, it is
+a step of [the checklist](checklist.md) too, which opens the right pane.
 
 - **What is saved of it already stays in the settings repo,** and waits. kitroll never takes it for something that you
   removed.

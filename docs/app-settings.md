@@ -177,6 +177,7 @@ touched. One that was never opened on this Mac has the settings when it starts f
 
   Close them and answer yes, and they get their settings in the same apply. An app that has all of its settings already
   isn't named.
+- **An app whose settings wait because it runs is a step of [the checklist](checklist.md),** until you close it.
 - **It looks again right before it sets an app's settings,** and leaves the app alone if it runs then. That goes for
   menu bar apps and apps without a window too.
 - **It starts no app.** Open them again yourself, and they have the settings.
@@ -269,7 +270,7 @@ leaves no file, or an empty one. And `apply` also fails if the app didn't take t
 | What failed | What happens |
 |---|---|
 | `save` | what the settings repo has of the app stays. `kitroll status` names the app, with the reason |
-| `apply` | the item waits for the next apply. The reason says where the saved file is, so that you can import it by hand |
+| `apply` | the item waits for the next apply. The reason says where the saved file is, so that you can import it by hand. That is a step of [the checklist](checklist.md) too, which opens the app |
 
 - **To see why, run the command yourself:** `KITROLL_FILE=/tmp/export sh -c '<command>'`. An apply also shows the errors
   that the command printed.

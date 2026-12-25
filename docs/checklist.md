@@ -4,6 +4,8 @@ Some of what makes up a Mac only a person can set up. `kitroll checklist` has it
 time, and opens the right page or pane for it. This page says what is on the list, and why kitroll leaves it to you.
 [cli.md](cli.md#checklist) has the command.
 
+`kitroll restore-mac` ends with the list. `kitroll apply` ends with one line that says how many steps there are.
+
 ```
 $ kitroll checklist
 ==> Step 1 of 4: download Viewer
@@ -22,11 +24,16 @@ Go on? [Return or n is the next step, q stops]
 
 ## What is left to you
 
-In this order:
+In this order. Only the step to run `kitroll apply` again can come earlier:
 
 | Step | Why kitroll doesn't do it | What it opens |
 |---|---|---|
+| sign in to the App Store, if apps from there wait | it needs your password | the App Store |
 | download an app | Homebrew doesn't have it, and a page to download from is made for people | the page under [`download`](apps.md#apps-you-installed-by-hand) in `kitroll.toml` |
+| turn on [Full Disk Access](full-disk-access.md), if something waits for it | macOS lets only a person do it, and it allows a lot more than kitroll needs | its pane in System Settings, or the one of Remote Login if you are connected with SSH |
+| close an app whose settings wait | it could have something open that isn't saved | nothing |
+| import what an app exported, if its own command couldn't | only the app can read the file | the app |
+| [run `kitroll apply` again](#what-waits-for-an-apply), if something waits for that | what it waits for is a step before it | nothing |
 | set a [setting that needs an administrator](settings-repo.md#settings-that-need-an-administrator), with the value | a wrong one can lock you out of a Mac that you can't sit at, and they are few | its pane in System Settings. For a power setting it is a command, which you run yourself |
 | [your own steps](#your-own-steps) | only you know them | nothing |
 
@@ -40,6 +47,18 @@ it, the step says what to add there.
 - **Steps that open the same place are one,** such as two settings of the firewall.
 - **kitroll remembers no answer.** Run the command again to see what is left.
 
+## What waits for an apply
+
+What an apply couldn't get waits for the next one. If you have to do something before that, it is a step of its own,
+such as to close an app. After those comes one step to run `kitroll apply`, which says how much waits. The steps that
+have nothing to do with it are after that, since they can need what the apply gets: if only apps wait, it is right after
+the downloads.
+
+- **What failed for another reason has no step of its own.** `kitroll apply` said why, and `kitroll status` still does.
+- **A step for something that waits is gone once this Mac has it,** also if you did it by hand.
+- **If kitroll can't tell whether this Mac has something, it isn't a reason to apply.** An apply could put back what is
+  older.
+
 ## Your own steps
 
 What only you know goes under `steps` in [`kitroll.toml`](settings-repo.md#kitrolltoml), in the order in which you want
@@ -52,9 +71,10 @@ steps = ["Enter the license of Viewer", "Clone your repos"]
 macOS lets only a person do some more things, and kitroll doesn't know about those yet. Write down the ones that you
 need:
 
-- allow Accessibility, Input Monitoring, Screen Recording or Full Disk Access for an app;
+- allow Accessibility, Input Monitoring, Screen Recording or Full Disk Access for an app. Full Disk Access for the app
+  that kitroll runs in is on the list by itself, if something waits for it;
 - approve an app's system extension;
-- sign in, such as to your Apple Account, the App Store and your password manager;
+- sign in, such as to your Apple Account and your password manager;
 - have an app open at login, if it has no setting of its own for that.
 
 Never write a secret there, such as the license itself: the file is in the settings repo.
@@ -65,8 +85,10 @@ Never write a secret there, such as the license itself: the file is in the setti
 - **Only a web page is opened for a download,** one that starts with `https://` or `http://`. `kitroll.toml` can come
   from another Mac or from GitHub, and any other address could start an app. It is shown, and not opened.
 - **It opens on the Mac's own screen,** also if you are connected with SSH. With a remote desktop you see it.
+- **An app opens only for an import by hand,** and only one that is on this Mac. kitroll goes by its identifier.
 - **If it doesn't open,** the step says so, and has all you need to do it by hand.
-- **The addresses of the panes are for macOS 27,** where each was opened once. The one for the firewall opens Network,
+- **The addresses are for macOS 27.** The panes for the settings that need an administrator were each opened there once.
+  Those of the App Store and of Full Disk Access are from macOS's own files. The one for the firewall opens Network,
   with Firewall one click away. On another macOS a pane can have another name, or a step can open another pane. The text
   says where to go.
 - **Remote Login and Screen Sharing open in a sheet,** a window over the pane. Close it with Done before you go on: while

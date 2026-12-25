@@ -63,7 +63,8 @@ yours, or add it to `skip`.
 - **One app that fails doesn't stop the others.** It waits for the next apply, and kitroll shows what Homebrew said.
 - **It may ask for the administrator's password.** Apps that come as an installer package need it, and so do apps from
   the App Store. Without a terminal nobody can answer, so those fail and wait.
-- **For the App Store, somebody has to be signed in.** If not, its apps wait, and the rest goes on.
+- **For the App Store, somebody has to be signed in.** If not, its apps wait, and the rest goes on. As long as one
+  waits, to sign in is the first step of [the checklist](checklist.md), which opens the App Store.
 
 ## Versions aren't pinned
 
