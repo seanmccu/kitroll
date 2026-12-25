@@ -292,7 +292,7 @@ def test_what_other_parts_have_in_data_stays(mac: Mac) -> None:
 
 def test_a_date_in_an_export_can_be_taken_out_by_the_command(mac: Mac) -> None:
     """The example in docs/app-settings.md."""
-    lines: Sequence[str] = ('{"theme": "dark",', ' "exportedAt": "\'$(date +%s)$RANDOM$$\'",', ' "zoom": 1.5}')
+    lines: Sequence[str] = ('{"theme": "dark",', ' "zoom": 1.5,', ' "exportedAt": "\'$(date +%s)$RANDOM$$\'"', "}")
     viewer = mac.home / "bin/viewer"
     viewer.parent.mkdir()
     viewer.write_text("#!/bin/sh\nprintf '%s\\n' " + " ".join(f"'{line}'" for line in lines) + ' > "$2"\n')
@@ -317,7 +317,7 @@ export_preset)
     { echo '{'
       echo '  "BTTGeneralSettings" : {'
       echo '    "BTTDidRegisterForUpdateStats" : "'$$'",'
-      echo '    "BTTNumberOfStarts" : '$$,
+      echo '    "BTTNumberOfStarts" : '$$
       echo '  },'
       echo '  "BTTPresetUUID" : "'$$'",'
       cat triggers; } > "${3#outputPath=}" ;;
@@ -348,9 +348,11 @@ def test_the_pair_for_bettertouchtool_in_the_docs(mac: Mac, answer: str, works: 
     mac.approve()
 
     triggers = mac.home / "triggers"
-    triggers.write_text(chosen := '  "BTTPresetContent" : [\n    "made-up trigger"\n  ]\n}\n')
+    triggers.write_text(chosen := '  "BTTPresetContent": [\n    "made-up trigger"\n  ]\n}\n')
     mac.save()
-    assert "made-up trigger" in mac.saved.read_text() and mac.look().differences == ()
+    saved = json.loads(mac.saved.read_text())
+    assert saved == {"BTTGeneralSettings": {}, "BTTPresetContent": ["made-up trigger"]}
+    assert mac.look().differences == ()
     triggers.write_text(other := chosen.replace("made-up", "another"))
     (mac.home / "answer").write_text(answer)
     (problem,) = mac.apply().values()
