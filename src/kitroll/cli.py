@@ -1,13 +1,11 @@
 """The kitroll command. Only this module prints; the rest of the package returns values."""
 
 import argparse
-import errno
 import json
 import logging
 import os
 import platform
 import shlex
-import signal
 import sys
 import traceback
 from collections.abc import Sequence
@@ -27,8 +25,6 @@ from kitroll.settings import Setting, Settings, Source, debug_wanted, env_name, 
 
 # The exit code when the user stops kitroll with Ctrl+C, as shells have it
 STOPPED = 130
-# Why nothing can be printed any more: the terminal is gone, or the program that kitroll's output goes to
-GONE = (errno.EIO, errno.EPIPE)
 
 DESCRIPTION = (
     "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
@@ -133,10 +129,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     home = find(os.environ)
     args.verbose = args.verbose or debug_wanted(os.environ)
     progress = _progress(args)
-    # A connection to this Mac can drop, also because of what kitroll does to it. Every command then goes on to its end:
-    # none is better cut off halfway, and one that has a question gets no answer to it. The programs that kitroll runs
-    # inherit this
-    hangup = signal.signal(signal.SIGHUP, signal.SIG_IGN)
     run_log = RunLog(home.logs, args.command, trace=sys.stderr if args.verbose else None)
     system = f"Python {platform.python_version()}, {platform.platform()}"
     _log.info(f"kitroll {__version__}, {system}: {shlex.join(['kitroll', *argv])}")
@@ -144,8 +136,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         _message(progress, run_log.problem, "warning")
     try:
         code = _run_command(args, home, progress)
-    except KeyboardInterrupt as e:  # which can say what is left to do
-        _message(progress, f"stopped: {e}" if str(e) else "stopped")
+    except KeyboardInterrupt:
+        _message(progress, "stopped")
         code = STOPPED
     except Exception as e:  # a bug: the log says where, or without one the screen
         _log.exception("an error nobody expected")
@@ -158,7 +150,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         _message(progress, f"the log is {run_log.path}")
     _log.info(f"exit {code}")
     run_log.close()
-    signal.signal(signal.SIGHUP, hangup)
     return code
 
 
@@ -264,12 +255,10 @@ def _question(text: str) -> None:
 
 
 def _print(text: str, stream: TextIO, end: str = "\n") -> None:
-    """Print, if there is still somebody to print for. The log gets its line either way."""
+    """Print. A program that has stopped reading, as in kitroll apply | head -1, is no reason to stop halfway."""
     try:
         print(text, end=end, file=stream, flush=True)
-    except OSError as e:
-        if e.errno not in GONE:
-            raise
+    except BrokenPipeError:
         # The stream keeps what it couldn't write, and would fail with it again at the end
         nowhere = os.open(os.devnull, os.O_WRONLY)
         os.dup2(nowhere, stream.fileno())
