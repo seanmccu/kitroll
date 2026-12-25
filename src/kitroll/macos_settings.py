@@ -143,7 +143,7 @@ class MacosSettings:
         kinds = (setting for shape, setting in settings.items() if "*" in shape and fnmatch.fnmatchcase(name, shape))
         return settings.get(name) or next(kinds, None)
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:

@@ -80,8 +80,8 @@ class AppCommands:
             raise KitrollError(f"its save command left nothing in ${VARIABLE}")
         return content
 
-    def interrupts(self, items: Sequence[Item]) -> Sequence[str]:
-        return ()  # nothing that kitroll knows of. The user has seen the commands
+    def to_close(self, items: Sequence[Item]) -> Sequence[str]:
+        return ()  # whether it has to be is up to its commands
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         here, new = installed(), self._new()
