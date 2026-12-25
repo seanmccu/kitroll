@@ -1,5 +1,6 @@
-"""Two Macs use one settings repo and stay separate: a laptop starts as a copy of the desktop, each saves changes of its
-own, and kitroll compare takes over only what is asked for. A desktop that was wiped gets its own setup back.
+"""Two Macs use one settings repo and stay separate: a desktop and a laptop are added to it, each saves changes of its
+own, and kitroll compare takes over only what is asked for. kitroll restore-mac gives a desktop that was wiped all of it
+back.
 
 This Mac plays all three, one after the other. Each has a home folder of its own, so the config file is really its own.
 Settings and apps belong to the whole Mac, so before it plays another one, it is given what that one has."""
@@ -20,7 +21,7 @@ APPS = {FORMULA: "--formula", CASK: "--cask"}
 DOCK, SIZE = "com.apple.dock", "largesize"
 FINDER, PATH_BAR = "com.apple.finder", "ShowPathbar"
 FILE_ITEM, SIZE_ITEM = f"file {PROFILE}", f"setting {DOCK} {SIZE}"
-FORMULA_ITEM, CASK_ITEM, PATH_BAR_ITEM = f"brew {FORMULA}", f"cask {CASK}", f"setting {FINDER} {PATH_BAR}"
+CASK_ITEM = f"cask {CASK}"
 
 
 @dataclass(frozen=True)
@@ -53,14 +54,13 @@ def run(world: World, results: Results) -> None:
 
 def check(desktop: World, results: Results) -> None:
     give(desktop, FIRST)
-    desktop.kitroll("init", desktop.url, "--name", MAC, "--no-confirm")
+    desktop.kitroll("add-mac", desktop.url, "--name", MAC, "--no-confirm")
     desktop.keep(PROFILE)
     desktop.kitroll("save", "--no-confirm")
     results.check("the desktop saves a file, a setting and an app", saved(desktop) == FIRST, str(saved(desktop)))
 
     laptop = desktop.another(LAPTOP)
-    start_as_a_copy(laptop, desktop, results)
-    change_the_laptop(laptop, desktop, results)
+    add_the_laptop(laptop, desktop, results)
 
     give(desktop, CHANGED)
     desktop.kitroll("save", "--no-confirm")
@@ -69,26 +69,16 @@ def check(desktop: World, results: Results) -> None:
     set_up_again(desktop.another(MAC), results)
 
 
-def start_as_a_copy(laptop: World, desktop: World, results: Results) -> None:
-    desktops = desktop.tree()
-    give(laptop, NEW)
-    laptop.kitroll("join", laptop.url, "--name", LAPTOP, "--copy", MAC, "--no-confirm")
-    results.check("a copy has the same folder as the desktop", laptop.tree() == desktops, str(saved(laptop)))
-    waits = waiting(laptop)
-    results.check("what was copied waits", waits == {FILE_ITEM, FORMULA_ITEM, SIZE_ITEM}, str(waits))
-    laptop.kitroll("apply", "--no-confirm")
-    results.check("an apply gives the laptop all of it", has(laptop) == FIRST, str(has(laptop)))
-    results.check("the desktop's folder is as it was after the copy", desktop.tree() == desktops)
-
-
-def change_the_laptop(laptop: World, desktop: World, results: Results) -> None:
+def add_the_laptop(laptop: World, desktop: World, results: Results) -> None:
     desktops = desktop.tree()
     give(laptop, LAPTOPS_OWN)
+    laptop.kitroll("add-mac", laptop.url, "--name", LAPTOP, "--no-confirm")
+    laptop.keep(PROFILE)
     laptop.kitroll("save", "--no-confirm")
-    results.check("the laptop saves a change of its own", saved(laptop) == LAPTOPS_OWN, str(saved(laptop)))
+    results.check("the laptop saves what it has", saved(laptop) == LAPTOPS_OWN, str(saved(laptop)))
     results.check("the desktop's folder is as it was after that", desktop.tree() == desktops)
     nothing_to_do(desktop, "the desktop", results)
-    results.check("the desktop has nothing of the laptop's change", has(desktop) == FIRST, str(has(desktop)))
+    results.check("the desktop has nothing of the laptop's", has(desktop) == FIRST, str(has(desktop)))
 
 
 def take_over(laptop: World, desktop: World, results: Results) -> None:
@@ -105,14 +95,9 @@ def set_up_again(desktop: World, results: Results) -> None:
     """The desktop was wiped: nothing of its home folder is left."""
     tree, commits = desktop.tree(), desktop.commits()
     give(desktop, NEW)
-    desktop.kitroll("join", desktop.url, "--name", MAC, "--no-confirm")
-    waits = waiting(desktop)
-    results.check("all that a wiped desktop had waits", waits == {*TAKEN, FORMULA_ITEM, PATH_BAR_ITEM}, str(waits))
-    desktop.kitroll("save", "--no-confirm")
-    results.check("a save before the apply takes nothing out", desktop.tree() == tree, str(saved(desktop)))
-    results.check("the settings repo got no commit", desktop.commits() == commits)
-    desktop.kitroll("apply", "--no-confirm")
-    results.check("an apply brings all of it back", has(desktop) == CHANGED, str(has(desktop)))
+    desktop.kitroll("restore-mac", desktop.url, "--name", MAC, "--no-confirm")
+    results.check("one command gives a wiped desktop all of it back", has(desktop) == CHANGED, str(has(desktop)))
+    results.check("its folder is as it was", desktop.tree() == tree and desktop.commits() == commits)
     nothing_to_do(desktop, "the wiped desktop", results)
 
 
@@ -153,7 +138,3 @@ def saved(mac: World) -> Setup:
         settings.get(DOCK, {}).get(SIZE),
         settings.get(FINDER, {}).get(PATH_BAR),
     )
-
-
-def waiting(mac: World) -> set[str]:
-    return {item["name"] for item in mac.status()["waiting"]}

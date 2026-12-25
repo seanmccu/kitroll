@@ -20,7 +20,7 @@ def run(world: World, results: Results) -> None:
     script = world.home / SCRIPT
     script.chmod(0o755)
 
-    world.kitroll("init", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
     world.keep(*SAVED)
     world.kitroll("save", "--no-confirm")
     saved = {name: world.saved(f"files/{name}") for name in SAVED}

@@ -7,8 +7,8 @@ import shlex
 import signal
 import subprocess
 import time
-from collections.abc import Mapping, Sequence
-from contextlib import suppress
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -72,6 +72,14 @@ class Runner(Protocol):
         ...
 
 
+class TerminalRunner(Runner, Protocol):
+    """One that a command has, and that no part gets: a part never has something for the user to do."""
+
+    def hand_over(self, args: Sequence[str]) -> int:
+        """Run a program that has the terminal until it ends, such as an editor. Returns its exit code."""
+        ...
+
+
 class SubprocessRunner:
     """The real one."""
 
@@ -108,6 +116,26 @@ class SubprocessRunner:
                 shown, f"exit {done.returncode}", stderr.strip() or done.stdout.decode("utf-8", "replace")
             )
         return Completed(done.returncode, done.stdout, stderr)
+
+    def hand_over(self, args: Sequence[str]) -> int:
+        shown, started = _shown(args), time.monotonic()
+        # What it prints goes where errors do, which is the terminal: kitroll's own output can go to a file.
+        # Ctrl+C is for the program. And if the connection drops, it ends by that, and kitroll can clean up after it
+        with subprocess.Popen(args, stdout=2) as process, _ignored(signal.SIGINT, signal.SIGHUP):
+            code = process.wait()
+        _ran(shown, f"exit {code}", started)
+        return code
+
+
+@contextmanager
+def _ignored(*signals: signal.Signals) -> Iterator[None]:
+    """For kitroll only. A program that starts in here would ignore them too, so it has to run already."""
+    before = {each: signal.signal(each, signal.SIG_IGN) for each in signals}
+    try:
+        yield
+    finally:
+        for each, handler in before.items():
+            signal.signal(each, handler)
 
 
 def _run(

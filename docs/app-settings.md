@@ -153,7 +153,9 @@ No rule is right about every app. **Left out, though you may have chosen it.** S
   shows up as a change that you didn't make;
 - a secret with fewer than 20 characters, or a number, under a name that says nothing.
 
-So look at the list before you say yes to the first save of an app. Two more things stand behind the rules:
+So look at the list before the first save of an app. [`kitroll add-mac`](cli.md#the-list-in-your-editor) opens it in
+your editor, with the names of an app's settings under its line, and what you delete there is never saved. A later
+[`kitroll save`](cli.md#save) lists each new setting before it asks. Two more things stand behind the rules:
 [gitleaks](https://github.com/gitleaks/gitleaks) scans every save, and the settings repo has to be private.
 
 ## What an apply does
@@ -229,8 +231,8 @@ apply = '''viewer --import "$KITROLL_FILE"'''
 - **The file is in a new folder that only you can read,** and that is deleted afterwards with all that is in it. So a
   command can put other files next to it, such as one with the ending that the app wants:
   `cp "$KITROLL_FILE" "$KITROLL_FILE.json" && viewer --import "$KITROLL_FILE.json"`.
-- **`save` runs each time that kitroll looks at this Mac:** in `status`, `save`, `apply` and `compare`. So it should
-  only read the app's settings.
+- **`save` runs each time that kitroll looks at this Mac:** in `status`, `save`, `apply` and `compare`, and once more
+  after each import. So it should only read the app's settings.
 - **kitroll never quits or starts the app for it.** Whether the app has to be open or closed for its export and its
   import depends on the app. kitroll doesn't check it, so look in the app's own documentation, and write it in a comment
   at the pair.
@@ -260,15 +262,14 @@ Run these on this Mac, now and from then on? [y/N]
 ### When a command fails
 
 A command fails if it ends with another exit code than 0, or takes longer than 60 seconds. `save` also fails if it
-leaves no file, or an empty one. Only this one app is left alone then:
+leaves no file, or an empty one. And `apply` also fails if the app didn't take the file:
+[kitroll checks that](#how-kitroll-checks-an-import). Only this one app is left alone then:
 
 | What failed | What happens |
 |---|---|
 | `save` | what the settings repo has of the app stays. `kitroll status` names the app, with the reason |
 | `apply` | the item waits for the next apply. The reason says where the saved file is, so that you can import it by hand |
 
-- **An app can say that an import worked when it didn't,** and kitroll only sees the exit code. So try the pair by hand
-  first, and let `apply` check what came of it, as the one for [BetterTouchTool](#bettertouchtool) does.
 - **To see why, run the command yourself:** `KITROLL_FILE=/tmp/export sh -c '<command>'`. An apply also shows the errors
   that the command printed.
 - **After 60 seconds, macOS can be waiting for an answer.** The first time that a command controls another app, as with
@@ -277,6 +278,18 @@ leaves no file, or an empty one. Only this one app is left alone then:
   answer counts for the app that kitroll runs in, such as Terminal, so macOS can ask again when you use SSH.
 - **`apply` runs also if `save` fails on this Mac.** An app that was never opened may have nothing to export. There is
   nothing of it in the backup then.
+
+### How kitroll checks an import
+
+Some apps report no error when they imported nothing, such as one that asks about it on the screen, where nobody
+answers. The next save would then put what the app still has in place of what you saved. So after each import, kitroll
+runs `save` once more:
+
+- **It has to work, and to differ from what the app exported before.** Otherwise the item waits, a save leaves what is
+  in the settings repo, and the reason says what kitroll knows.
+- **If the app had nothing to export before,** as on a new Mac, it is enough that it has something now.
+- **An app that takes its settings only once it is started again** waits until then. Start it again, and the next
+  `status`, `save` or `apply` finds that it has them.
 
 ### If an export is never the same
 
@@ -290,25 +303,27 @@ save = '''viewer --export "$KITROLL_FILE.json" && sed '/"exportedAt"/d' "$KITROL
 To find out what differs, export twice and compare the files with `diff`. If the file is a zip archive, unpack it there:
 an archive has the time of each file in it.
 
+- **If it differs each time, kitroll also can't tell whether an import worked.** It then looks as if it did.
+- **Take out what belongs to one Mac too,** such as an ID of the Mac or how often the app was started. Otherwise the
+  export on another Mac is never the same as the one that is saved. A second apply there changes nothing, so it counts
+  as failed, and what you change in the app isn't saved any more.
+- **If an export waits and the app has what you want,** delete `data/<identifier>/export` in this Mac's folder on
+  GitHub. The next save adds what the app exports now.
+
 ### BetterTouchTool
 
-The app has a command of its own, `bttcli`:
+The app has a command of its own, `bttcli`. This pair keeps the triggers and preferences of its preset `Default`:
 
 ```toml
 [app."com.hegenberg.BetterTouchTool"]
 save = '''
 PATH="/Applications/BetterTouchTool.app/Contents/SharedSupport/bin:$PATH"
 bttcli export_preset name=Default outputPath="$KITROLL_FILE.new" includeSettings=1 &&
-sed -E '/"BTT(PresetUUID|NumberOfStarts)"/d' "$KITROLL_FILE.new" > "$KITROLL_FILE"'''
+sed -E '/"BTT(PresetUUID|NumberOfStarts|DidRegisterForUpdateStats)"/d' "$KITROLL_FILE.new" > "$KITROLL_FILE"'''
 apply = '''
 PATH="/Applications/BetterTouchTool.app/Contents/SharedSupport/bin:$PATH"
-bttcli import_preset path="$KITROLL_FILE" &&
-bttcli export_preset name=Default outputPath="$KITROLL_FILE.new" &&
-sed -n '/"BTTPresetContent"/,$p' "$KITROLL_FILE" > "$KITROLL_FILE.wanted" &&
-sed -n '/"BTTPresetContent"/,$p' "$KITROLL_FILE.new" | cmp -s - "$KITROLL_FILE.wanted"'''
+bttcli import_preset path="$KITROLL_FILE"'''
 ```
-
-It has the triggers and preferences of the preset `Default`. For another one, change the name in both commands.
 
 - **The app has to be open,** also for `status` and `compare`. While it is closed, `save` fails, and what the settings
   repo has of it stays.
@@ -316,13 +331,14 @@ It has the triggers and preferences of the preset `Default`. For another one, ch
   open it again.
 - **An import needs somebody at the screen once,** which can be over a remote desktop. The app asks "Import Preset?".
   Answer "Import and do not ask again" within 30 seconds. If you are too late, choose Cancel, and apply again.
-- **`bttcli` says that an import worked also if nobody answered.** So `apply` exports again, and fails if the triggers
-  aren't the ones that it was to import. The app exports nothing while it asks.
-- **`save` takes out two lines:** an ID that is new in each export, and how often the app was started.
+- **If nobody answers,** `bttcli` reports no error. [kitroll notices](#how-kitroll-checks-an-import), since the app
+  exports nothing while it asks.
+- **`save` takes out three lines** that [would never be the same](#if-an-export-is-never-the-same): an ID that is new in
+  each export, how often the app was started, and the version of the app.
 
 What was tried is the export, a second save that finds nothing, and an import that nobody answered. **An import that
-somebody answered hasn't been tried.** If it fails too, import the file by hand: the reason in `kitroll status` says
-where it is.
+somebody answered hasn't been tried.** If the item still waits after one, import the file by hand: the reason in
+`kitroll status` says where it is.
 
 ## Apps that macOS protects
 

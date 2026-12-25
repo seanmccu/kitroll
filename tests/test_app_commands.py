@@ -21,6 +21,7 @@ VIEWER, EDITOR = "com.example.viewer", "com.example.editor"
 EXPORT = f"export {VIEWER}"
 # An app that keeps its settings in a file of its own, and copies that
 PAIR = App(save='cp made-up.db "$KITROLL_FILE"', apply='cp "$KITROLL_FILE" made-up.db')
+UNSURE = "kitroll can't tell whether it worked:"
 SETTINGS = b"made-up-value\x00\xff"  # what an app writes needs to be no text
 
 
@@ -100,7 +101,7 @@ def test_a_command_gets_a_file_in_a_folder_that_only_the_user_can_read_and_that_
     note += 'stat -c %a "$(dirname "$KITROLL_FILE")" > mode; pwd > here; '
     # It leaves something next to the file too, and breaks its copy
     note += 'touch "$KITROLL_FILE.json"; '
-    save, apply = f'{note}cp made-up.db "$KITROLL_FILE"', f'{note}echo broken > "$KITROLL_FILE"'
+    save, apply = f'{note}cp made-up.db "$KITROLL_FILE"', f'{note}{PAIR.apply}; echo broken > "$KITROLL_FILE"'
     mac.apps = {VIEWER: App(save=save if what == "save" else PAIR.save, apply=apply)}
     mac.approve()
     (mac.home / "made-up.db").write_bytes(b"other")
@@ -171,6 +172,29 @@ def test_an_import_that_fails_says_where_the_file_is_and_shows_only_errors(mac: 
     (problem,) = mac.apply().values()
     assert problem and problem.unlogged == ""  # what it printed can be a part of the file
     assert "made-up" not in logged()
+
+
+@pytest.mark.parametrize(
+    ("save", "apply", "why"),
+    [
+        (PAIR.save, "true", "the app still exports what it did before"),
+        # While a question of the app's is on the screen, its export can be empty too
+        (f"test ! -e asked && {PAIR.save}", "touch asked", f"{UNSURE} its save command failed (exit 1)"),
+        (f"test -e asked || {PAIR.save}", "touch asked", f"{UNSURE} its save command left nothing in $KITROLL_FILE"),
+        ("echo made-up-problem >&2; false", PAIR.apply, f"{UNSURE} its save command failed (exit 1)"),
+    ],
+)
+def test_an_import_that_reports_no_error_counts_only_if_the_app_exports_something_else_after_it(
+    save: str, apply: str, why: str, mac: Mac, logged: Callable[[], str]
+) -> None:
+    mac.save()
+    mac.apps = {VIEWER: App(save=save, apply=apply)}
+    mac.approve()
+    (mac.home / "made-up.db").write_bytes(b"other")
+    (problem,) = mac.apply().values()
+    says = f"its apply command reported no error, but {why}. To import it by hand, the file is {mac.saved}"
+    assert str(problem) == says and "made-up" not in logged()
+    assert problem and problem.unlogged == (":\nmade-up-problem" if "problem" in save else "")
 
 
 def test_an_import_runs_also_if_the_app_has_nothing_to_export_yet(mac: Mac) -> None:
@@ -291,7 +315,10 @@ case "$1" in
 export_preset)
     [ -e asking ] && exit
     { echo '{'
-      [ "$4" ] && echo '  "BTTGeneralSettings" : {' && echo '    "BTTNumberOfStarts" : '$$, && echo '  },'
+      echo '  "BTTGeneralSettings" : {'
+      echo '    "BTTDidRegisterForUpdateStats" : "'$$'",'
+      echo '    "BTTNumberOfStarts" : '$$,
+      echo '  },'
       echo '  "BTTPresetUUID" : "'$$'",'
       cat triggers; } > "${3#outputPath=}" ;;
 import_preset)
@@ -304,8 +331,9 @@ esac
 
 
 @pytest.mark.parametrize(("answer", "works"), [("Import", True), ("Cancel", False), ("nobody", False)])
-def test_the_pair_for_bettertouchtool_fails_if_nothing_was_imported(mac: Mac, answer: str, works: bool) -> None:
-    """The one in docs/app-settings.md. The real app can be on this Mac, so its command must never run here."""
+def test_the_pair_for_bettertouchtool_in_the_docs(mac: Mac, answer: str, works: bool) -> None:
+    """A second save finds nothing, and an import fails if nothing was imported. The real app can be on this Mac, so its
+    command must never run here."""
     (mac.home / "bin").mkdir()
     program = mac.home / "bin/bttcli"
     program.write_text(BTTCLI)

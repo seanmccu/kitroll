@@ -244,6 +244,23 @@ def test_kitroll_has_to_end_the_way_the_scenario_says(world: World) -> None:
     assert screen.count("$ kitroll ") == 3 and "exit 1" in screen
 
 
+def test_a_scenario_can_answer_what_kitroll_asks_at_the_terminal(world: World, tmp_path: Path) -> None:
+    asks = tmp_path / "asks"
+    asks.write_text(
+        "#!/bin/sh\ntest -t 0 && test -t 2 && ! test -t 1 || exit 3\n"
+        'echo "Really? [y/N]" >&2; read answer; echo "$1: $answer"\nread more && exit 4\nexit 0\n'
+    )
+    asks.chmod(0o755)
+    laptop = World(Kitroll(asks, tmp_path, ""))
+    try:
+        assert laptop.kitroll("restore-mac", typed="no\n") == "restore-mac: no\n"
+        assert "Really? [y/N]\n" in (laptop.folder / "kitroll.txt").read_text()
+        with pytest.raises(Stopped, match="kitroll restore-mac had to work"):
+            laptop.kitroll("restore-mac", typed="no\nand more\n")
+    finally:
+        laptop.close(keep=False)
+
+
 def test_a_wheel_is_tested_in_place_of_this_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     wheel = tmp_path / "kitroll-9.9-py3-none-any.whl"
     files = {
