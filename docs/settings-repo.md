@@ -33,7 +33,7 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `data/` | property lists, as XML, with the settings that don't fit on a line in `settings.toml`, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
-| `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
+| `checklist.toml` | what an apply can't do and a person has to: the steps of [`kitroll checklist`](checklist.md) | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
 
 ## Working in the repo by hand
 
@@ -81,11 +81,10 @@ apply = '''editor --import "$KITROLL_FILE"'''
 |---|---|---|
 | `files` | config files to keep, as paths in the home folder | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `skip` | what is never saved or applied, by the names that `kitroll status` shows. What is saved already is taken out at the next save | [#13](https://github.com/seanmccu/kitroll/issues/13) |
-| `steps` | your own steps, at the end of the checklist | [#17](https://github.com/seanmccu/kitroll/issues/17) |
-| `download` | for an app that Homebrew doesn't have: the page to get it from | [#14](https://github.com/seanmccu/kitroll/issues/14) |
+| `steps` | your own steps, at the end of [the checklist](checklist.md#your-own-steps) | [#17](https://github.com/seanmccu/kitroll/issues/17) |
+| `download` | for an app that Homebrew doesn't have: the page to get it from. [The checklist](checklist.md#what-it-opens) opens it, if it is a web page | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it. [app-settings.md](app-settings.md#a-pair-of-commands) has an example, and says how they run | [#15](https://github.com/seanmccu/kitroll/issues/15) |
 
-- **kitroll already checks all of them,** but `steps` does nothing until its issue is done.
 - **A command runs only after you have seen it on the Mac it runs on, and approved it.** A change to it needs a new
   approval: [app-settings.md](app-settings.md#before-a-command-runs-for-the-first-time).
 - **A name under `files` that kitroll doesn't take is an error:** see [config files](#config-files).
@@ -192,8 +191,9 @@ remote_login = true
 ### Settings that need an administrator
 
 `[system]` in `checklist.toml` has the macOS settings that only an administrator can change. kitroll reads them, which
-needs no password, and never sets them. Where a Mac differs, `kitroll apply` lists each with what you have to do. In
-`skip`, its name has `system` in front, such as `system remote_login`.
+needs no password, and never sets them. Where a Mac differs, `kitroll apply` lists each with what you have to do, and
+[`kitroll checklist`](checklist.md) opens the right place for it. In `skip`, its name has `system` in front, such as
+`system remote_login`.
 
 Only what somebody chose is saved, [as for the other macOS settings](macos-settings.md#what-is-saved): a setting that is
 at its default isn't in the file. The default of those that are on or off is off.

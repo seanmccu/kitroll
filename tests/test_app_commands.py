@@ -248,13 +248,13 @@ def test_an_export_without_commands_is_left_to_a_person(mac: Mac) -> None:
     found = mac.look()
     (change,) = found.differences
     first = f'add save and apply under [app."{VIEWER}"]'
-    assert change.step == f"{first} in kitroll.toml"
+    assert change.step and change.step.text == f"{first} in kitroll.toml"
     assert change.saved and found.part.needs_first(change.saved) == first
     assert mac.save() == {} and not mac.saved.exists()  # and a save takes it for something that is gone
     mac.apps = {VIEWER: PAIR}
     mac.save()
     (item,) = mac.part().load(mac.folder)
-    assert item.step == "" and mac.part().needs_first(item) is None
+    assert item.step is None and mac.part().needs_first(item) is None
 
 
 def test_skip_leaves_the_commands_out(mac: Mac) -> None:

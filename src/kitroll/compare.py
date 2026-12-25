@@ -7,7 +7,7 @@ from pathlib import Path
 
 from kitroll import waiting as waiting_list
 from kitroll.errors import KitrollError
-from kitroll.parts import Item, Part, Result
+from kitroll.parts import Item, Part, Result, Step
 
 INTERRUPTED = "the last apply stopped before it"
 
@@ -40,9 +40,9 @@ class Difference:
         return self.saved is not None and not self.skipped
 
     @property
-    def step(self) -> str:
-        """What a person has to do for this Mac to get what the folder has. Empty if kitroll does it."""
-        return self.saved.step if self.saved else ""
+    def step(self) -> Step | None:
+        """What a person has to do for this Mac to get what the folder has. None if kitroll does it."""
+        return self.saved.step if self.saved else None
 
 
 @dataclass(frozen=True)
@@ -189,7 +189,7 @@ def apply(
     todo: list[tuple[Part, list[Item]]] = []
     for comparison in comparisons:
         items = [d.saved for d in comparison.differences if d.for_apply and d.saved is not None and wanted(d.name)]
-        left |= {item.name: item.step or INTERRUPTED for item in items}
+        left |= {item.name: item.step.text if item.step else INTERRUPTED for item in items}
         todo.append((comparison.part, [item for item in items if not item.step]))
     # Before anything changes: if this is stopped halfway, a save must not take the rest for something that is gone
     waiting_list.write(waiting, left)

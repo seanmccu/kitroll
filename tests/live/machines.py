@@ -171,10 +171,13 @@ class World:
         listed = re.sub(r"^files = .*$", lambda _: f"files = {json.dumps(names)}", text, flags=re.MULTILINE)
         path.write_text(listed, encoding="utf-8")
 
-    def kitroll(self, *arguments: str, fails: bool = False, typed: str | None = None) -> str:
+    def kitroll(
+        self, *arguments: str, fails: bool = False, typed: str | None = None, all_on_screen: bool = False
+    ) -> str:
         """Run kitroll, and return what it printed on standard output. It has to work, or with fails to end with an
-        error. With typed, somebody is at the terminal and types that, and then Ctrl+D. What it showed is also in
-        kitroll.txt, in the scenario's folder."""
+        error. With typed, somebody is at the terminal and types that, and then Ctrl+D. With all_on_screen, standard
+        output goes to that terminal too, and this returns nothing. What it showed is also in kitroll.txt, in the
+        scenario's folder."""
         command = [str(self._kitroll.command), *arguments]
         if typed is None:
             done = subprocess.run(
@@ -187,7 +190,7 @@ class World:
                 timeout=KITROLL_SECONDS,
             )
         else:
-            done = at_a_terminal(command, typed, env=self.env, cwd=self.home)
+            done = at_a_terminal(command, typed, env=self.env, cwd=self.home, all_on_screen=all_on_screen)
         shown = f"{self.home.name}$ kitroll {' '.join(arguments)}\n{done.stdout}{done.stderr}exit {done.returncode}\n"
         with (self.folder / "kitroll.txt").open("a", encoding="utf-8") as screen:
             screen.write(shown)
@@ -260,14 +263,15 @@ class World:
 
 
 def at_a_terminal(
-    command: Sequence[str], typed: str, *, env: Mapping[str, str], cwd: Path
+    command: Sequence[str], typed: str, *, env: Mapping[str, str], cwd: Path, all_on_screen: bool
 ) -> subprocess.CompletedProcess[str]:
     """Run this with somebody at the terminal, who types this and then Ctrl+D. What the terminal shows counts as its
-    standard error."""
+    standard error. With all_on_screen, that has its standard output too."""
     ours, theirs = pty.openpty()
     os.write(ours, f"{typed}\x04".encode())
     with tempfile.TemporaryFile() as out:
-        process = subprocess.Popen(command, env=env, cwd=cwd, stdin=theirs, stdout=out, stderr=theirs)
+        stdout = theirs if all_on_screen else out
+        process = subprocess.Popen(command, env=env, cwd=cwd, stdin=theirs, stdout=stdout, stderr=theirs)
         os.close(theirs)
         late = Timer(KITROLL_SECONDS, process.kill)
         late.start()

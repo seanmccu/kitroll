@@ -19,7 +19,7 @@ from typing import Any
 
 from kitroll import nested, preferences, saved_settings, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import NOT_KNOWN, Commands, Item, Result, on_screen
+from kitroll.parts import NOT_KNOWN, Commands, Item, Result, Step, on_screen
 from kitroll.runner import Runner
 from kitroll.saved_settings import DATA, FILE, ONE_MAC, is_apples, with_home, without_home
 
@@ -187,12 +187,12 @@ class MacosSettings:
                         f"{folder / FILE}: {toml_file.quote_key(name)} in [{toml_file.quote_key(domain)}] has a value "
                         "of another type than the setting"
                     )
-                items += _items(domain, name, typed, step="" if setting else NOT_KNOWN)
+                items += _items(domain, name, typed, step=None if setting else NOT_KNOWN)
         for path in _data_files(folder):
             domain, name = path.parent.name, path.stem
             setting = self._setting(domain, name)
             entries = preferences.from_xml(self._runner, path)
-            items += _items(domain, name, entries, step="" if setting and setting.type is dict else NOT_KNOWN)
+            items += _items(domain, name, entries, step=None if setting and setting.type is dict else NOT_KNOWN)
         return items
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
@@ -228,7 +228,7 @@ class MacosSettings:
         return None
 
 
-def _items(domain: str, name: str, value: object, step: str = "") -> list[Item]:
+def _items(domain: str, name: str, value: object, step: Step | None = None) -> list[Item]:
     """The items of a setting: one for each thing in a dictionary, and else one."""
     group = f"{KIND} {domain}"
     if isinstance(value, dict):

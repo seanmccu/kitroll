@@ -16,13 +16,14 @@ from pathlib import Path
 from kitroll import approved, compare, files, full_disk_access, machine_file, waiting
 from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
+from kitroll.checklist import Entry, entries
 from kitroll.choosing import Choices
 from kitroll.compare import Comparison, Difference, counted, never_got, still_waiting
 from kitroll.editing import SaveList, edit
 from kitroll.errors import KitrollError
 from kitroll.home import Home
 from kitroll.lock import hold
-from kitroll.parts import Item, Part, Result
+from kitroll.parts import Item, Part, Place, Result
 from kitroll.progress import Progress
 from kitroll.report import Report
 from kitroll.runner import TerminalRunner
@@ -36,6 +37,7 @@ NEW_FILE = f"{MAC_FILE}: new"
 NO_CONFIRM = "--no-confirm"  # the option to use instead of an answer about a list
 APPLY_THIS = "Apply this to this Mac?"
 ADD_THIS = "Add this Mac to the settings repo"
+OPEN_SECONDS = 30  # how long macOS may take to open something
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,7 @@ class Kitroll:
     progress: Progress
     asker: Asker
     note: Callable[[str], None]  # says something about the run
+    on_terminal: bool  # whether the report goes to one, for a question that is about what it has just said
 
     def repo(self, path: Path) -> SettingsRepo:
         return SettingsRepo(path, self.runner, self.why_not_private)
@@ -310,6 +313,52 @@ def status_json(kitroll: Kitroll) -> str:
     )
 
 
+def checklist(kitroll: Kitroll) -> None:
+    """Go through what is left to a person on this Mac, or list it if nobody is at a terminal. Changes nothing, and
+    doesn't use the network."""
+    repo, name = _set_up(kitroll)
+    folder = repo.folder(name)
+    with kitroll.progress.show("looking at this Mac"):
+        found = kitroll.look(folder)
+    _problems(kitroll.report, found)
+    _full_disk_access(kitroll, found)
+    _go_through(kitroll, entries(found, machine_file.read(folder / MAC_FILE).steps))
+
+
+def _go_through(kitroll: Kitroll, steps: Sequence[Entry]) -> None:
+    """Show these steps. At a terminal, wait after each one until the user goes on, and open what it is about if they
+    want that."""
+    report = kitroll.report
+    asks = kitroll.asker.can_ask and kitroll.on_terminal
+    if not steps:
+        report.heading("Nothing is left to you")
+    for number, step in enumerate(steps, 1):
+        at = f"Step {number} of {len(steps)}"
+        if step.own:
+            report.heading(at, _in_full(step.own))
+        else:
+            report.heading(f"{at}: {_in_full(step.todo)}")
+        for text, value in step.lines:
+            report.item(_in_full(text), value)
+        if asks and not _goes_on(kitroll, step.opens):
+            return
+
+
+def _goes_on(kitroll: Kitroll, place: Place | None) -> bool:
+    """Ask what to do with a step, and open its place if the user says so. Returns whether they want the next step."""
+    if place is None:
+        return kitroll.asker.letter("Go on?", "Return or n is the next step, q stops", "nq", at_end="q") != "q"
+    hint = "Return opens it, n is the next step, q stops"
+    answer = kitroll.asker.letter(f"Open {place.name}?", hint, "nq", at_end="q")
+    if not answer:
+        try:
+            # -u, or a file with the same name as the address would be opened
+            kitroll.runner.run(["open", "-u", place.address], timeout=OPEN_SECONDS)
+        except KitrollError as e:
+            kitroll.report.warn(f"it didn't open, so do this step by hand: {e}", e.unlogged.lstrip(":\n"))
+    return answer != "q"
+
+
 @dataclass(frozen=True)
 class Seen:
     """What there is to say about this Mac."""
@@ -356,7 +405,9 @@ def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: 
     _full_disk_access(kitroll, found, {change.name for change in changes})
     if not changes:
         report.heading("Nothing to apply")
-        waiting.write(kitroll.home.waiting, never_got(found) | {change.name: change.step for change in wanted})
+        waiting.write(
+            kitroll.home.waiting, never_got(found) | {change.name: change.step.text for change in wanted if change.step}
+        )
         return
     _to_close(report, found, {change.name for change in changes})
     if not (no_confirm or kitroll.asker.yes(APPLY_THIS, NO_CONFIRM)):
@@ -609,7 +660,7 @@ def _waiting(found: Comparison) -> Iterable[tuple[str, str]]:
     """The lines for what waits for an apply, each with why."""
     saved = {item.name: item for item in found.saved}
     lines = _lines([(saved[name], why) for name, why in found.waiting.items()], found.part.noun)
-    return dict.fromkeys((line, _to_set(saved[name])) for name, line in lines.items())
+    return dict.fromkeys((line, saved[name].to_set) for name, line in lines.items())
 
 
 def _to_apply(found: Comparison) -> Iterable[tuple[str, str]]:
@@ -673,8 +724,8 @@ def _list(report: Report, heading: str, lines: Sequence[tuple[str, str]]) -> Non
 
 def _left_to_you(report: Report, wanted: Sequence[Difference]) -> None:
     """What a person has to do for this Mac to get what its folder has."""
-    items = [change.saved for change in wanted if change.saved and change.step]
-    _list(report, "Left to you", [(f"{item.name}: {item.step}", _to_set(item)) for item in items])
+    lines = [(f"{d.name}: {d.step.text}", d.saved.to_set) for d in wanted if d.saved and d.step]
+    _list(report, "Left to you", lines)
 
 
 def _not_saved(report: Report, gaps: Mapping[str, str]) -> None:
@@ -715,17 +766,12 @@ def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
     return change.name, f"{old.shown} -> {new.shown}"
 
 
-def _in_full(command: str) -> str:
-    """A command as it is, to read before it runs. A character that isn't seen, or that the terminal would act on, is
-    written out: with one, a command could look like another. Only the first line starts where those of a report do."""
-    shown = "".join(c if c.isprintable() or c == "\n" else c.encode("unicode_escape").decode() for c in command)
+def _in_full(text: str) -> str:
+    """A text from the settings repo as it is, such as a command, to read before it runs or is followed. A character
+    that isn't seen, or that the terminal would act on, is written out: with one, a text could look like another. Only
+    the first line starts where those of a report do."""
+    shown = "".join(c if c.isprintable() or c == "\n" else c.encode("unicode_escape").decode() for c in text)
     return shown.replace("\n", "\n" + " " * 8)
-
-
-def _to_set(item: Item) -> str:
-    """The value that a person has to set for an item that is left to them, to show after what they have to do. An item
-    without a value, such as an app to download, has none to set."""
-    return item.shown if item.step and item.value is not None else ""
 
 
 def _saved_when(last_saved: datetime | None) -> str:

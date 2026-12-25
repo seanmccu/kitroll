@@ -190,8 +190,9 @@ the rest, without knowing any part by name:
 1. **Read this Mac's items,** as a name and a value.
 2. **Get items on this Mac.**
 3. **Store items in a Mac's folder, and load them.**
-4. **Say what is left to a person:** an item that kitroll can't set has a step, in words. It waits like any other until
-   the Mac has it. The step is logged as the reason, so it never has the value in it: the screen adds that after it.
+4. **Say what is left to a person:** an item that kitroll can't set has a step, in words, with what
+   [the checklist](#the-checklist-comes-from-the-parts) opens for it. It waits like any other until the Mac has it. The
+   step is logged as the reason, so it never has the value in it: the screen adds that after it.
 
 It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
 can [take one from another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get
@@ -433,3 +434,31 @@ a person. They matter most on a Mac without a screen, which nobody can reach if 
   on another Mac each would be a step that nobody should do.
 - **A service that launchd doesn't list is off.** It lists Remote Login and Screen Sharing only once somebody has turned
   them on or off.
+
+## The checklist comes from the parts
+
+What only a person can do takes minutes with a list, and a search through System Settings without one. `kitroll
+checklist` makes that list (`checklist.py`) from the steps that the parts give their items, and the user's own steps
+come after those. [checklist.md](checklist.md) says what is on it.
+
+- **A step has what to do, the rest of the sentence, and the place that it opens** (`Step` in `parts.py`). A new kind of
+  step needs no change to the core.
+- **Items that open the same place are one step,** so nobody opens a pane twice. The place counts with what is after the
+  `?` in its address: Remote Login and Screen Sharing are in one pane, and each has its own address there. Items that
+  open nothing are one step if they have the same thing to do.
+- **A place can have something to do before the next step** (`Place.then`). macOS opens nothing while a sheet is open in
+  System Settings, and `open` still ends with 0. So kitroll can't tell, and the step has to say to close it.
+- **The order is that of the parts.** Apps come before settings there already, and a later step can need an app.
+- **It compares this Mac with its folder each time,** and doesn't go by the waiting list. So a step is gone as soon as
+  somebody has done it. What kitroll can't tell stays on the list: a step too many costs a moment, and a missing one is
+  found out much later.
+- **No answer is remembered.** The list is used about once for each Mac, and that isn't worth a file.
+- **Return opens the place and goes on.** The next question waits while somebody is in System Settings, so there is
+  nothing to press in between.
+- **Nothing opens by itself, and an address from `kitroll.toml` only if it is a web page.** macOS's `open` starts apps
+  and files too, and that file can come from another Mac or from GitHub. The page is on the screen before the question,
+  with what can't be seen written out. `open -u` takes only an address, so a file by the same name doesn't count.
+- **It asks only if its output is on a terminal too.** Otherwise somebody would answer a question about a step that is in
+  a file.
+- **It takes no lock,** as `status` doesn't: it changes nothing, and it can be open for as long as a download takes.
+- **The user's own steps are never logged.** They are free text, and can be about anything.

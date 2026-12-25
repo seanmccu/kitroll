@@ -1,0 +1,73 @@
+# The checklist
+
+Some of what makes up a Mac only a person can set up. `kitroll checklist` has it as one list: it shows one step at a
+time, and opens the right page or pane for it. This page says what is on the list, and why kitroll leaves it to you.
+[cli.md](cli.md#checklist) has the command.
+
+```
+$ kitroll checklist
+==> Step 1 of 4: download Viewer
+    from https://example.com/download
+Open this page? [Return opens it, n is the next step, q stops]
+==> Step 2 of 4: run sudo pmset -c sleep
+    with this value (minutes until the Mac sleeps: 0 is never): 0
+Go on? [Return or n is the next step, q stops]
+==> Step 3 of 4: set Remote Login
+    in System Settings > General > Sharing: on
+    then close it with Done: until then, no other pane opens
+Open System Settings? [Return opens it, n is the next step, q stops] n
+==> Step 4 of 4: Clone your repos
+Go on? [Return or n is the next step, q stops]
+```
+
+## What is left to you
+
+In this order:
+
+| Step | Why kitroll doesn't do it | What it opens |
+|---|---|---|
+| download an app | Homebrew doesn't have it, and a page to download from is made for people | the page under [`download`](apps.md#apps-you-installed-by-hand) in `kitroll.toml` |
+| set a [setting that needs an administrator](settings-repo.md#settings-that-need-an-administrator), with the value | a wrong one can lock you out of a Mac that you can't sit at, and they are few | its pane in System Settings. For a power setting it is a command, which you run yourself |
+| [your own steps](#your-own-steps) | only you know them | nothing |
+
+Two more are rare. If the settings repo has something that this kitroll doesn't know, the step is to update kitroll. And
+if it has [what an app exported](app-settings.md#a-pair-of-commands), and `kitroll.toml` no longer has the commands for
+it, the step says what to add there.
+
+- **What this Mac has already isn't on the list,** and neither is what `skip` names. Your own steps always are: kitroll
+  can't see whether they are done.
+- **If kitroll can't tell whether something is done, it stays on the list.**
+- **Steps that open the same place are one,** such as two settings of the firewall.
+- **kitroll remembers no answer.** Run the command again to see what is left.
+
+## Your own steps
+
+What only you know goes under `steps` in [`kitroll.toml`](settings-repo.md#kitrolltoml), in the order in which you want
+to do it:
+
+```toml
+steps = ["Enter the license of Viewer", "Clone your repos"]
+```
+
+macOS lets only a person do some more things, and kitroll doesn't know about those yet. Write down the ones that you
+need:
+
+- allow Accessibility, Input Monitoring, Screen Recording or Full Disk Access for an app;
+- approve an app's system extension;
+- sign in, such as to your Apple Account, the App Store and your password manager;
+- have an app open at login, if it has no setting of its own for that.
+
+Never write a secret there, such as the license itself: the file is in the settings repo.
+
+## What it opens
+
+- **Nothing opens before you press Return.** The page to download an app from is shown above the question.
+- **Only a web page is opened for a download,** one that starts with `https://` or `http://`. `kitroll.toml` can come
+  from another Mac or from GitHub, and any other address could start an app. It is shown, and not opened.
+- **It opens on the Mac's own screen,** also if you are connected with SSH. With a remote desktop you see it.
+- **If it doesn't open,** the step says so, and has all you need to do it by hand.
+- **The addresses of the panes are for macOS 27,** where each was opened once. The one for the firewall opens Network,
+  with Firewall one click away. On another macOS a pane can have another name, or a step can open another pane. The text
+  says where to go.
+- **Remote Login and Screen Sharing open in a sheet,** a window over the pane. Close it with Done before you go on: while
+  it is open, macOS opens no other pane, and doesn't say so. kitroll can't see it, so the step says it.

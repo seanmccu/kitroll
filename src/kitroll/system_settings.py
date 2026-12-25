@@ -12,17 +12,22 @@ from pathlib import Path
 
 from kitroll import files, toml_file
 from kitroll.errors import KitrollError
-from kitroll.parts import NOT_KNOWN, Commands, Item, Result, on_screen
+from kitroll.parts import NOT_KNOWN, Commands, Item, Result, Step, on_screen, pane
 from kitroll.runner import Runner
 
 CHECKLIST, SYSTEM = "checklist.toml", "system"  # the file, and the table in it
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
+# Where System Settings has them. Each was opened on macOS 27.2.1. The one for the firewall opens Network, which has it
+NETWORK, SHARING = "com.apple.Network-Settings.extension?Firewall", "com.apple.Sharing-Settings.extension"
+# Each service opens in a sheet over Sharing. While one is open, no other address does anything, and open still ends
+# with 0
+CLOSE = "then close it with Done: until then, no other pane opens"
 
 
 @dataclass(frozen=True)
 class Setting:
     type: type
-    step: str  # what a person does to set it
+    step: Step  # what a person does to set it
     defaults: tuple[object, ...] = (False,)  # what macOS has if nobody chose a value
 
 
@@ -47,14 +52,31 @@ POWER: dict[str, tuple[str, tuple[int, ...], tuple[int, ...], tuple[int, ...]]] 
 }
 # Each setting by its name in the file
 SETTINGS = {
-    "firewall": Setting(bool, "set the firewall in System Settings > Network > Firewall"),
+    "firewall": Setting(bool, Step("set the firewall", "in System Settings > Network > Firewall", pane(NETWORK))),
     "firewall_block_all": Setting(
-        bool, "set Block all incoming connections in System Settings > Network > Firewall > Options"
+        bool,
+        Step("set Block all incoming connections", "in System Settings > Network > Firewall > Options", pane(NETWORK)),
     ),
-    "remote_login": Setting(bool, "set Remote Login in System Settings > General > Sharing"),
-    "screen_sharing": Setting(bool, "set Screen Sharing in System Settings > General > Sharing"),
+    "remote_login": Setting(
+        bool,
+        Step(
+            "set Remote Login",
+            "in System Settings > General > Sharing",
+            pane(f"{SHARING}?Services_RemoteLogin", CLOSE),
+        ),
+    ),
+    "screen_sharing": Setting(
+        bool,
+        Step(
+            "set Screen Sharing",
+            "in System Settings > General > Sharing",
+            pane(f"{SHARING}?Services_ScreenSharing", CLOSE),
+        ),
+    ),
 } | {
-    f"power_{source}_{name}": Setting(int, f"run sudo pmset {option} {name} with this value ({about})", default)
+    f"power_{source}_{name}": Setting(
+        int, Step(f"run sudo pmset {option} {name}", f"with this value ({about})"), default
+    )
     for name, (about, *defaults) in POWER.items()
     for (source, option), default in zip(SOURCES.values(), defaults, strict=True)
 }

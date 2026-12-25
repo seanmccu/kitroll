@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 from kitroll.errors import KitrollError
-from kitroll.parts import Commands, Item, Result
+from kitroll.parts import Commands, Item, Result, Step
 
 
 class Shelf:
@@ -33,7 +33,8 @@ class Shelf:
     def _item(self, name: str, value: str) -> Item:
         words = name.split()
         group = " ".join(words[:2]) if len(words) > 2 else ""
-        return Item(name, value, value, group, self.steps.get(name, ""), self.whole)
+        step = Step(self.steps[name]) if name in self.steps else None
+        return Item(name, value, value, group, step, self.whole)
 
     def commands(self) -> Mapping[str, Commands]:
         return self.runs

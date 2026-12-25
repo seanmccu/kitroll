@@ -802,8 +802,9 @@ def test_save_refuses_settings_that_dont_fit_the_clone(
     assert error in capsys.readouterr().err
 
 
-def test_save_needs_a_mac_that_is_set_up(desktop: Machine, capsys: Capture) -> None:
-    assert desktop.run("save", "--no-confirm") == 1
+@pytest.mark.parametrize("argv", [["save", "--no-confirm"], ["checklist"]], ids=lambda argv: argv[0])
+def test_a_command_needs_a_mac_that_is_set_up(argv: list[str], desktop: Machine, capsys: Capture) -> None:
+    assert desktop.run(*argv) == 1
     err = capsys.readouterr().err
     assert (
         "this Mac isn't set up yet: run kitroll add-mac <repo-url> to add it to the settings repo as a new one" in err
@@ -991,7 +992,10 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
     new = take_over(github, "new")
     assert new.run("apply", "--no-confirm") == 0
     out = capsys.readouterr().out
-    assert "==> Left to you\n    app com.example.player: download Player. " in out
+    assert (
+        "==> Left to you\n    app com.example.player: download Player from a page that kitroll.toml doesn't name\n"
+        in out
+    )
     assert new.brew.here == ['cask "viewer"']
     # It waits until somebody has done it, and a save leaves it in the repo until then
     assert new.run("save", "--no-confirm") == 0
@@ -1621,6 +1625,155 @@ def test_on_a_mac_that_never_applied_everything_else_still_waits_after_a_compare
     assert files.pop("Brewfile") == 'cask "editor"\ncask "viewer"\n'
     assert before.pop("Brewfile") == 'cask "editor"\n' and files == before
     assert (new.user / ".zprofile").read_text() == "its own\n"
+
+
+# checklist
+
+PAGE = "https://example.com/made-up-player"
+OWN = "Enter the made-up-license"
+PANES = "x-apple.systempreferences:com.apple."
+ASK = " [Return opens it, n is the next step, q stops] "
+STEPS = (
+    f"==> Step 1 of 6: download Player\n    from {PAGE}\n",
+    "==> Step 2 of 6: set the firewall and set Block all incoming connections\n"
+    "    set the firewall in System Settings > Network > Firewall: on\n"
+    "    set Block all incoming connections in System Settings > Network > Firewall > Options: on\n",
+    "==> Step 3 of 6: run sudo pmset -c sleep\n"
+    f"    with this value (minutes until the Mac sleeps: 0 is never): {MINUTES}\n",
+    "==> Step 4 of 6: set Remote Login\n    in System Settings > General > Sharing: on\n"
+    "    then close it with Done: until then, no other pane opens\n",
+    f"==> Step 5 of 6: {OWN}\n",
+    "==> Step 6 of 6: Clone your repos,\n        and \\x1b[8mbuild them\n",
+)
+QUESTIONS = (
+    f"Open this page?{ASK}",
+    f"Open System Settings?{ASK}",
+    "Go on? [Return or n is the next step, q stops] ",
+    f"Open System Settings?{ASK}",
+    *["Go on? [Return or n is the next step, q stops] "] * 2,
+)
+
+
+@pytest.fixture
+def to_do(github: GitHub, saved: Machine, capsys: Capture) -> Machine:
+    """A Mac that nobody has done anything for by hand yet."""
+    github.edit(
+        "machines/desktop/checklist.toml",
+        '[download]\n"com.example.player" = "Player"\n\n'
+        f"[system]\nfirewall = true\nfirewall_block_all = true\npower_ac_sleep = {MINUTES}\nremote_login = true\n",
+    )
+    github.edit(
+        "machines/desktop/kitroll.toml",
+        f'files = [".zprofile"]\nsteps = ["{OWN}", "", "Clone your repos,\\nand \\u001b[8mbuild them"]\n'
+        f'[app."com.example.player"]\ndownload = "{PAGE}"\n',
+    )
+    new = take_over(github, "new")
+    at_defaults(new)
+    capsys.readouterr()
+    return new
+
+
+def test_the_checklist_goes_through_the_steps_and_opens_what_the_user_wants(to_do: Machine) -> None:
+    assert to_do.run("checklist", typed="\nn\n\n\n\n\n", all_on_screen=True) == 0
+    assert to_do.screen.getvalue() == "".join(step + question for step, question in zip(STEPS, QUESTIONS, strict=True))
+    assert to_do.desktop.opened == [PAGE, f"{PANES}Sharing-Settings.extension?Services_RemoteLogin"]
+    # Not the values, and nothing of what the user wrote
+    log = to_do.log()
+    assert not any(text in log for text in (MINUTES, OWN, "Clone your repos", "build them"))
+    assert "==> Step 5 of 6: ***\n" in log and "Sharing: ***\n" in log
+
+
+@pytest.mark.parametrize(("typed", "steps"), [("n\n" * 6, 6), ("n\nq\n\n", 2), ("n\nx\n", 2), ("", 1)])
+def test_the_checklist_opens_nothing_before_return_is_pressed(typed: str, steps: int, to_do: Machine) -> None:
+    """The last two end with Ctrl+D."""
+    assert to_do.run("checklist", typed=typed, all_on_screen=True) == 0
+    assert to_do.screen.getvalue().count("==> Step ") == steps and to_do.desktop.opened == []
+
+
+@pytest.mark.parametrize("why", ["nobody is there", "the steps go to a file", "--quiet"])
+def test_without_a_terminal_the_checklist_is_printed_and_nothing_is_asked(
+    why: str, to_do: Machine, capsys: Capture
+) -> None:
+    quiet = why == "--quiet"
+    argv, typed = ["checklist", *(["--quiet"] if quiet else [])], None if why == "nobody is there" else "\n\n\n"
+    assert to_do.run(*argv, typed=typed, all_on_screen=quiet) == 0
+    assert capsys.readouterr() == ("" if quiet else "".join(STEPS), "")
+    assert to_do.screen.getvalue() == "" and to_do.desktop.opened == []
+
+
+def test_the_checklist_changes_nothing_and_needs_no_network(github: GitHub, to_do: Machine) -> None:
+    def all_files() -> dict[Path, bytes]:
+        paths = [path for path in to_do.user.rglob("*") if path.is_file() and "logs" not in path.parts]
+        return {path: path.read_bytes() for path in paths}
+
+    assert to_do.run("apply", "--no-confirm") == 0  # so that there is a waiting list
+    before, repo = (all_files(), state(to_do)), github.path.rename(github.tmp_path / "away.git")
+    assert to_do.run("checklist", typed="\n" * 6, all_on_screen=True) == 0
+    assert "==> Step 6 of 6" in to_do.screen.getvalue() and len(to_do.desktop.opened) == 3
+    repo.rename(github.path)
+    assert (all_files(), state(to_do)) == before
+
+
+def test_a_step_that_doesnt_open_can_be_done_by_hand_and_the_list_goes_on(to_do: Machine) -> None:
+    to_do.desktop.fails = True
+    assert to_do.run("checklist", typed="\nn\nq\n", all_on_screen=True) == 0
+    why = f"it didn't open, so do this step by hand: open -u {PAGE} failed (exit 1): made-up-output"
+    assert f"{STEPS[0]}{QUESTIONS[0]}    !! {why}\n{STEPS[1]}" in to_do.screen.getvalue()
+    assert f"open -u {PAGE} failed (exit 1): ***\n" in to_do.log() and "made-up-output" not in to_do.log()
+
+
+def test_a_download_that_isnt_a_web_page_is_shown_and_not_opened(github: GitHub, to_do: Machine) -> None:
+    path = to_do.home.repo / "machines/desktop/kitroll.toml"
+    path.write_text(path.read_text().replace(PAGE, "/Applications/Viewer.app"))
+    assert to_do.run("checklist", typed="\nq\n", all_on_screen=True) == 0
+    shown = to_do.screen.getvalue()
+    assert shown.startswith("==> Step 1 of 6: download Player\n    from /Applications/Viewer.app\nGo on? ")
+    assert to_do.desktop.opened == []
+
+
+def test_a_step_that_is_done_or_under_skip_isnt_on_the_checklist(
+    github: GitHub, to_do: Machine, capsys: Capture
+) -> None:
+    to_do.system.set(system.FIREWALL, "Firewall is enabled. (State = 1)\n")
+    to_do.brew.knows(viewer=("Viewer", "com.example.viewer"))
+    install(to_do.applications, "Player", "com.example.player")
+    path = to_do.home.repo / "machines/desktop/kitroll.toml"
+    text = path.read_text()
+    path.write_text(f'skip = ["system power_ac_sleep"]\n{text}')
+    assert to_do.run("checklist") == 0
+    todos = [line for line in capsys.readouterr().out.splitlines() if line.startswith("==> ")]
+    assert todos == [
+        "==> Step 1 of 4: set Block all incoming connections",
+        "==> Step 2 of 4: set Remote Login",
+        f"==> Step 3 of 4: {OWN}",
+        "==> Step 4 of 4: Clone your repos,",
+    ]
+    to_do.system.set(system.FIREWALL, "Firewall is enabled. (State = 2)\n")
+    to_do.system.set(system.SERVICES, system.services('"com.openssh.sshd" => enabled'))
+    path.write_text(f'skip = ["system power_ac_sleep"]\n{text.partition("steps")[0]}')
+    for typed in (None, ""):
+        assert to_do.run("checklist", typed=typed) == 0
+        assert capsys.readouterr().out == "==> Nothing is left to you\n"
+
+
+def test_what_cant_be_read_is_said_and_stays_on_the_checklist(to_do: Machine, capsys: Capture) -> None:
+    """Nothing shows whether it is done."""
+    install(to_do.applications, "Viewer", "com.example.viewer")
+    assert to_do.run("checklist") == 1
+    problem, steps = capsys.readouterr().out.split("\n", 1)
+    assert problem.startswith("    FAIL apps were left alone: Homebrew has no list of its casks") and steps == "".join(
+        STEPS
+    )
+    assert to_do.run("checklist", "--quiet") == 1
+    assert capsys.readouterr().out == f"{problem}\n"
+
+
+def test_the_checklist_says_what_needs_full_disk_access_before_the_first_step(
+    guarded: Machine, capsys: Capture
+) -> None:
+    at_defaults(guarded)
+    assert guarded.run("checklist") == 0
+    assert capsys.readouterr().out.startswith(f"{NEED_ACCESS}==> Step 1 of 2: run sudo pmset -c sleep\n")
 
 
 # status

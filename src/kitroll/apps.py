@@ -14,7 +14,7 @@ from kitroll import files, toml_file
 from kitroll.casks import Cask, apps_in, find_cask, read_tap_casks
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
-from kitroll.parts import Commands, Item, Result
+from kitroll.parts import Commands, Item, Place, Result, Step
 from kitroll.runner import Runner
 
 FILE = "Brewfile"
@@ -25,6 +25,7 @@ APPLICATIONS = Path("/Applications")
 TOOLS, UVS_OWN = Path(".local/bin"), Path(".local/share/uv")
 # A kind, a name and perhaps options, as in: cask "you/tap/viewer", trusted: true
 LINE = re.compile(r'([a-z]+) "((?:[^"\\]|\\.)+)"(?:, .+)?')
+WEB_PAGE = re.compile(r"https?://[^/\s]\S*", re.IGNORECASE)
 
 # The programs that Homebrew asks for what it doesn't install itself, by the kind of line. One of them is enough.
 # Without any, it leaves the kind out and says nothing
@@ -109,8 +110,8 @@ class Apps:
     def _download(self, identifier: str, name: str) -> Item:
         """An app that a person has to download. Only its identifier counts: the name can change with a version."""
         page = self._page(identifier)
-        step = f"download {name} from {page}" if page else f"download {name}. kitroll.toml doesn't say from where"
-        return Item(f"app {identifier}", shown=name, step=step)
+        about = f"from {page}" if page else "from a page that kitroll.toml doesn't name"
+        return Item(f"app {identifier}", shown=name, step=Step(f"download {name}", about, _web_page(page or "")))
 
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
@@ -160,6 +161,13 @@ class Apps:
 
     def needs_first(self, item: Item) -> None:
         return None
+
+
+def _web_page(address: str) -> Place | None:
+    """What a step opens for an address in kitroll.toml. Nothing if it isn't a web page: that file can come from another
+    Mac or from GitHub, and any other address could name a file or an app. Nor with a character that isn't seen, since
+    the user looks at the address before it is opened."""
+    return Place("this page", address) if WEB_PAGE.fullmatch(address) and address.isprintable() else None
 
 
 def _items(text: str, where: str) -> list[Item]:

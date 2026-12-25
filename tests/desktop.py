@@ -1,4 +1,4 @@
-"""A stand-in for osascript, for the tests: it says which apps run on a Mac."""
+"""A stand-in for osascript and open, for the tests: it says which apps run on a Mac, and what was opened there."""
 
 import json
 import plistlib
@@ -12,6 +12,7 @@ from kitroll.runner import CommandFailed, Completed
 class Desktop:
     def __init__(self) -> None:
         self.running: list[Path] = []  # the app of each one that runs
+        self.opened: list[str] = []  # the address of each thing that was opened
         self.fails = False
 
     def run(self, args: Sequence[str], *, input: bytes, timeout: float | None) -> Completed:
@@ -21,6 +22,15 @@ class Desktop:
         if self.fails:
             raise CommandFailed("osascript", "exit 1", "made-up-output")
         return Completed(0, json.dumps([(_identifier(path), str(path)) for path in self.running]).encode(), "")
+
+    def open(self, args: Sequence[str], *, timeout: float | None) -> Completed:
+        # With -u it takes only an address, and never a file or an app
+        assert list(args[:2]) == ["open", "-u"] and len(args) == 3
+        assert timeout, "without one, kitroll could wait forever"
+        if self.fails:
+            raise CommandFailed(" ".join(args), "exit 1", "made-up-output")
+        self.opened.append(args[2])
+        return Completed(0, b"", "")
 
 
 def _identifier(path: Path) -> str:

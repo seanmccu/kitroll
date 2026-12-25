@@ -58,6 +58,7 @@ From then on:
 | `kitroll save` | saves what changed on this Mac to the repo |
 | `kitroll apply` | changes this Mac to what the repo has |
 | `kitroll compare` | shows what differs from another Mac in the repo, and takes over what you choose |
+| `kitroll checklist` | goes through what only you can do, such as apps to download, and opens the right place for each step |
 
 `save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
@@ -91,7 +92,7 @@ By design, and `kitroll status` can't point these out to you:
 - **FileVault and the Mac's name.** macOS sets both by itself too, so kitroll can't tell what you chose.
 
 What needs an administrator is saved and never set: power, Remote Login, Screen Sharing and the firewall. Where a Mac
-differs, `kitroll apply` says what to do.
+differs, `kitroll checklist` says what to do.
 
 ## Docs
 
@@ -101,6 +102,7 @@ differs, `kitroll apply` says what to do.
 | [apps.md](https://github.com/seanmccu/kitroll/blob/main/docs/apps.md) | which apps and tools are saved, and how they are installed |
 | [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) | which macOS settings are saved, and when they take effect |
 | [app-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/app-settings.md) | which settings of other apps are saved, how, and why to close your apps first |
+| [checklist.md](https://github.com/seanmccu/kitroll/blob/main/docs/checklist.md) | what is left to you on a new Mac, and why |
 | [full-disk-access.md](https://github.com/seanmccu/kitroll/blob/main/docs/full-disk-access.md) | what Full Disk Access is for, how to turn it on, and what works without it |
 | [settings-repo.md](https://github.com/seanmccu/kitroll/blob/main/docs/settings-repo.md) | the files in your settings repo, and what you can write in `kitroll.toml` |
 | [several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) | how to use kitroll with several Macs, with an example |

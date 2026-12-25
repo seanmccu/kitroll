@@ -87,8 +87,8 @@ def test_both_are_in_one_folder_and_each_loads_only_its_own(mac: Account, folder
     }
     assert load_apps(mac, folder) == APPS
     assert [(item.name, item.step) for item in MacosSettings(mac).load(folder)] == [
-        ("setting com.apple.dock autohide", ""),
-        ("setting NSGlobalDomain NSUserKeyEquivalents Zoom", ""),
+        ("setting com.apple.dock autohide", None),
+        ("setting NSGlobalDomain NSUserKeyEquivalents Zoom", None),
     ]
 
 

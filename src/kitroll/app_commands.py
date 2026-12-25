@@ -13,7 +13,7 @@ from kitroll import approved, files, toml_file
 from kitroll.app_settings import installed
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
-from kitroll.parts import Commands, Item, Result
+from kitroll.parts import Commands, Item, Result, Step
 from kitroll.runner import CommandFailed, Hidden, Runner, TimedOut
 from kitroll.saved_settings import DATA
 
@@ -143,7 +143,7 @@ class AppCommands:
             if path.is_symlink() or path.parent.is_symlink():
                 raise KitrollError(f"{path}: kitroll doesn't take a link. Remove it from the settings repo")
             missing = self._missing(path.parent.name)
-            step = f"{missing} in kitroll.toml" if missing else ""
+            step = Step(f"{missing} in kitroll.toml") if missing else None
             items.append(Item(_name(path.parent.name), path.read_bytes(), step=step))
         return items
 
