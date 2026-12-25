@@ -10,6 +10,7 @@ them. This page says what that is for, what else it allows, how to turn it on, a
 | the settings of some of Apple's apps, such as TextEdit | kitroll can't read or set them |
 | the [settings of some other apps](app-settings.md), such as many of those from the App Store | the same |
 | the settings for [accessibility](macos-settings.md#comappleuniversalaccess) | kitroll can read them, so a save has them. It can't set them |
+| [what apps were allowed](settings-repo.md#what-apps-were-allowed), such as Accessibility | kitroll can't read it. It never sets it, so a new Mac needs the access only to see which steps are done |
 
 ## What else it allows
 
@@ -38,7 +39,9 @@ macOS never asks for it. A person has to turn it on, on the Mac's screen, which 
 ## What works without it
 
 Everything else. Each command says once what it skips, in [a message](cli.md#full-disk-access) that also says which app
-needs the access and how to turn it on, and goes on with the rest.
+needs the access and how to turn it on, and goes on with the rest. If something waits for an apply because of it, it is
+a step of [the checklist](checklist.md) too, which opens the right pane. If another app was allowed Full Disk Access on
+the Mac that was saved, both are one step.
 
 - **What is saved of it already stays in the settings repo,** and waits. kitroll never takes it for something that you
   removed.

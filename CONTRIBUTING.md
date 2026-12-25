@@ -80,6 +80,7 @@ only there once that line names a commit that has it, in a pull request after it
 | `docs/apps.md` | which apps and tools are saved, and how they are installed |
 | `docs/macos-settings.md` | which macOS settings are saved, and when they take effect |
 | `docs/app-settings.md` | which settings of other apps are saved, how an app exports them itself, and why to close it first |
+| `docs/checklist.md` | what is left to a person, and why |
 | `docs/full-disk-access.md` | what Full Disk Access is for, how to turn it on, and what works without it |
 | `docs/design.md` | the design |
 | `pyproject.toml`, `uv.lock` | the project, its tools, and their pinned versions |

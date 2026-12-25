@@ -33,7 +33,7 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
 | `data/` | property lists, as XML, with the settings that don't fit on a line in `settings.toml`, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
-| `checklist.toml` | what an apply can't do and a person has to | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6) |
+| `checklist.toml` | what an apply can't do and a person has to: the steps of [`kitroll checklist`](checklist.md) | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6), [#17](https://github.com/seanmccu/kitroll/issues/17) |
 
 ## Working in the repo by hand
 
@@ -81,11 +81,10 @@ apply = '''editor --import "$KITROLL_FILE"'''
 |---|---|---|
 | `files` | config files to keep, as paths in the home folder | [#13](https://github.com/seanmccu/kitroll/issues/13) |
 | `skip` | what is never saved or applied, by the names that `kitroll status` shows. What is saved already is taken out at the next save | [#13](https://github.com/seanmccu/kitroll/issues/13) |
-| `steps` | your own steps, at the end of the checklist | [#17](https://github.com/seanmccu/kitroll/issues/17) |
-| `download` | for an app that Homebrew doesn't have: the page to get it from | [#14](https://github.com/seanmccu/kitroll/issues/14) |
+| `steps` | your own steps, at the end of [the checklist](checklist.md#your-own-steps) | [#17](https://github.com/seanmccu/kitroll/issues/17) |
+| `download` | for an app that Homebrew doesn't have: the page to get it from. [The checklist](checklist.md#what-it-opens) opens it, if it is a web page | [#14](https://github.com/seanmccu/kitroll/issues/14) |
 | `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it. [app-settings.md](app-settings.md#a-pair-of-commands) has an example, and says how they run | [#15](https://github.com/seanmccu/kitroll/issues/15) |
 
-- **kitroll already checks all of them,** but `steps` does nothing until its issue is done.
 - **A command runs only after you have seen it on the Mac it runs on, and approved it.** A change to it needs a new
   approval: [app-settings.md](app-settings.md#before-a-command-runs-for-the-first-time).
 - **A name under `files` that kitroll doesn't take is an error:** see [config files](#config-files).
@@ -181,8 +180,15 @@ A table is a domain, as macOS calls the settings that belong together. Its name 
 
 ```toml
 # checklist.toml
+[accessibility]
+"com.example.editor" = "Editor"
+"com.example.viewer" = "Viewer"
+
 [download]
 "com.example.viewer" = "Viewer"
+
+[network_extension]
+"com.example.tunnel.network" = "Tunnel"
 
 [system]
 power_ac_sleep = 0
@@ -192,8 +198,9 @@ remote_login = true
 ### Settings that need an administrator
 
 `[system]` in `checklist.toml` has the macOS settings that only an administrator can change. kitroll reads them, which
-needs no password, and never sets them. Where a Mac differs, `kitroll apply` lists each with what you have to do. In
-`skip`, its name has `system` in front, such as `system remote_login`.
+needs no password, and never sets them. Where a Mac differs, each is a step of [`kitroll checklist`](checklist.md), which
+says what to set and opens the right place for it. In `skip`, its name has `system` in front, such as
+`system remote_login`.
 
 Only what somebody chose is saved, [as for the other macOS settings](macos-settings.md#what-is-saved): a setting that is
 at its default isn't in the file. The default of those that are on or off is off.
@@ -234,6 +241,37 @@ Settings, under Energy or Battery and under Lock Screen, but not always with the
 - **`pmset` has more,** such as `hibernatemode` and `standby`. They aren't saved: System Settings doesn't show them, and
   what is right depends on the model of the Mac.
 - **A setting that a Mac can't have,** such as one for the battery on a desktop, waits until you add it to `skip`.
+
+### What apps were allowed
+
+These tables in `checklist.toml` have what somebody allowed the apps on this Mac. macOS lets only a person do that, so
+kitroll reads it and never changes it. Where a Mac differs, it is a step of [`kitroll checklist`](checklist.md), one for
+each table, which opens the right place in System Settings.
+
+| Table | What it is | Where to allow it |
+|---|---|---|
+| `accessibility` | control this Mac | Privacy & Security > Accessibility (or Device Control and Data Access) |
+| `full_disk_access` | read all files, also those of other apps | Privacy & Security > Full Disk Access |
+| `input_monitoring` | see what is typed in other apps | Privacy & Security > Input Monitoring |
+| `screen_recording` | record the screen and the sound | Privacy & Security > Screen & System Audio Recording |
+| `camera_extension` | a system extension that is a camera | General > Login Items & Extensions > Camera Extensions |
+| `driver_extension` | one that is a driver | General > Login Items & Extensions > Driver Extensions |
+| `endpoint_security` | one that watches what programs do, such as a virus scanner | General > Login Items & Extensions > Endpoint Security Extensions |
+| `network_extension` | one that is part of the network, such as a VPN | General > Login Items & Extensions > Network Extensions |
+
+A line has the identifier of the app, or of the extension, and the name of the app. In `skip`, the name of the item has
+`permission` or `extension` in front, such as `permission accessibility com.example.viewer`. `permission` is all of the
+first four.
+
+- **Only what is allowed is saved, for an app in `/Applications` that isn't Apple's.** What somebody refused isn't. What
+  an app was allowed that is gone isn't either: macOS can keep that in its record.
+- **What a program without an app was allowed isn't saved,** such as a command-line tool, and neither is what one of
+  Apple's was, such as Terminal. The [log](cli.md#the-log) names each.
+- **What you take back leaves the file at the next save,** and so does what an app was allowed that you removed.
+- **Reading the four permissions needs [Full Disk Access](full-disk-access.md).** Without it, what is saved of them
+  stays as it is. The extensions need no access.
+- **kitroll saves nothing else that apps may use,** such as the camera, the microphone or your calendar. Most apps ask
+  for that by themselves.
 
 ## When gitleaks takes something harmless for a secret
 

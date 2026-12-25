@@ -134,3 +134,23 @@ def test_a_question_for_numbers_needs_an_answer_and_its_log_doesnt_have_it(logge
     # Without the time, which can have the same digits
     messages = {line.partition(" INFO ")[2] for line in logged().splitlines()}
     assert messages == {"asked: Which of these?"}
+
+
+HINT = "Return opens it, n is the next step, q stops"
+
+
+@pytest.mark.parametrize(
+    ("typed", "answer"), [("\n", ""), (" \n", ""), ("n\n", "n"), (" Q \n", "q"), ("no\nnq\n5\nn\n", "n")]
+)
+def test_a_letter_or_only_return_is_asked_again_until_it_is_one(typed: str, answer: str) -> None:
+    screen = Terminal()
+    assert asker(typed, screen).letter("Open this page?", HINT, "nq", at_end="q") == answer
+    assert screen.getvalue() == f"Open this page? [{HINT}] " * typed.count("\n")
+
+
+def test_a_question_for_a_letter_can_end_without_an_answer(logged: Callable[[], str]) -> None:
+    screen = Terminal()
+    assert asker("", screen).letter("Open this page?", HINT, "nq", at_end="q") == "q"  # Ctrl+D
+    assert screen.getvalue() == f"Open this page? [{HINT}] \n"
+    assert logged().endswith(" INFO asked: Open this page?\n")
+    assert asker(None, Terminal()).letter("Open this page?", HINT, "nq", at_end="q") == "q"

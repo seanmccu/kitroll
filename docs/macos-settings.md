@@ -171,7 +171,8 @@ With the names of macOS 27, in about the order of its sidebar. The reasons in th
 
 - **Administrator:** only an administrator can change it. The few of those that kitroll reads and leaves to you are in
   [the settings repo's page](settings-repo.md#settings-that-need-an-administrator).
-- **Protected:** macOS keeps it out of the reach of other programs.
+- **Protected:** macOS keeps it out of the reach of other programs. What kitroll reads of it with Full Disk Access, and
+  leaves to you, is in [the settings repo's page](settings-repo.md#what-apps-were-allowed) too.
 - **Account:** it is in iCloud or with the account, and comes with signing in.
 - **This Mac:** it belongs to the hardware, or to a device that is connected.
 - **Not found:** we didn't find where macOS keeps it, so whether it can be saved isn't checked.
@@ -192,7 +193,7 @@ With the names of macOS 27, in about the order of its sidebar. The reasons in th
 | General > AutoFill & Passwords | nothing | which apps fill in passwords: protected. On or off: not found. Deleting codes after use: [left off](#left-off-the-list) |
 | General > Date & Time | 24-hour time | time zone, time server and setting them automatically: administrator |
 | General > Language & Region | languages, region, formats, units, sort order, Live Text | a language for one app: it is with that app. Translation languages: not found |
-| General > Login Items & Extensions | nothing | login items and what runs in the background: protected. Extensions: administrator, or in a database of macOS |
+| General > Login Items & Extensions | system extensions that you approved, for you to approve | login items and what runs in the background: protected. Other extensions: administrator, or in a database of macOS |
 | General > Sharing | Bluetooth Sharing. Screen Sharing and Remote Login, for you to set | the other services: administrator. Media Sharing: not checked |
 | General > Startup Disk | nothing | administrator |
 | General > Time Machine | nothing | administrator |
@@ -211,7 +212,7 @@ With the names of macOS 27, in about the order of its sidebar. The reasons in th
 | Focus | nothing | protected, and iCloud shares it |
 | Screen Time | nothing | in a database of macOS with its own passcode, and iCloud shares it |
 | Lock Screen | when the screen saver starts, Live Activities. When the display turns off, for you to set | asking for the password: needs the password. What the login window shows: administrator |
-| Privacy & Security | Apple's personalized ads, the screen saver when a smart card is removed | what each app may use: protected. Location Services, FileVault, Lockdown Mode, analytics and which apps may open: administrator |
+| Privacy & Security | Apple's personalized ads, the screen saver when a smart card is removed. What apps may do under Accessibility, Full Disk Access, Input Monitoring and Screen & System Audio Recording, for you to allow | what else each app may use: protected. Location Services, FileVault, Lockdown Mode, analytics and which apps may open: administrator |
 | Touch ID & Password | nothing | fingerprints and Apple Watch: protected. The password: administrator |
 | Users & Groups | nothing | administrator |
 | Internet Accounts | nothing | account |
