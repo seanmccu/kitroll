@@ -307,9 +307,9 @@ def test_a_date_in_an_export_can_be_taken_out_by_the_command(mac: Mac) -> None:
     assert mac.look().differences == ()
 
 
-# The app's own command, as far as it was seen in a VM: each export has another ID, and an import asks on the screen. If
-# nobody answers, it ends with 0 all the same, and so does an export then, which writes nothing. What it does after an
-# answer wasn't seen
+# The app's own command, as far as it was seen in a VM: each export has another ID, and its file is there only a moment
+# later. An import asks on the screen. If nobody answers, it ends with 0 all the same. So does an export then,
+# which writes nothing. What it does after an answer wasn't seen
 BTTCLI = """#!/bin/sh
 case "$1" in
 export_preset)
@@ -320,7 +320,8 @@ export_preset)
       echo '    "BTTNumberOfStarts" : '$$
       echo '  },'
       echo '  "BTTPresetUUID" : "'$$'",'
-      cat triggers; } > "${3#outputPath=}" ;;
+      cat triggers; } > late
+    echo "${3#outputPath=}" > where ;;
 import_preset)
     case "$(cat answer)" in
     Import) sed -n '/"BTTPresetContent"/,$p' "${2#path=}" > triggers ;;
@@ -328,6 +329,7 @@ import_preset)
     esac ;;
 esac
 """
+SLEEP = '#!/bin/sh\n[ ! -e late ] || mv late "$(cat where)"\n'  # that moment, without waiting for it
 
 
 @pytest.mark.parametrize(("answer", "works"), [("Import", True), ("Cancel", False), ("nobody", False)])
@@ -335,9 +337,10 @@ def test_the_pair_for_bettertouchtool_in_the_docs(mac: Mac, answer: str, works: 
     """A second save finds nothing, and an import fails if nothing was imported. The real app can be on this Mac, so its
     command must never run here."""
     (mac.home / "bin").mkdir()
-    program = mac.home / "bin/bttcli"
-    program.write_text(BTTCLI)
-    program.chmod(program.stat().st_mode | stat.S_IXUSR)
+    for name, text in (("bttcli", BTTCLI), ("sleep", SLEEP)):
+        program = mac.home / "bin" / name
+        program.write_text(text)
+        program.chmod(program.stat().st_mode | stat.S_IXUSR)
     docs = (Path(__file__).resolve().parents[1] / "docs/app-settings.md").read_text(encoding="utf-8")
     (table,) = (part for part in docs.split("```") if part.startswith('toml\n[app."com.hegenberg.BetterTouchTool"]'))
     (pair,) = tomllib.loads(table.removeprefix("toml\n"))["app"].values()

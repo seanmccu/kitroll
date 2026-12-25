@@ -294,8 +294,8 @@ runs `save` once more:
 ### If an export is never the same
 
 Some apps write the date of the export in it, or an ID that is new each time. Then every save finds a change. kitroll
-can't tell that from a real one, so let the `save` command take it out. For a date in a JSON file, with `jq`, which comes
-with macOS:
+can't tell that from a real one, so let the `save` command take it out. For a date in a JSON file, with `jq`, which
+comes with macOS:
 
 ```toml
 save = '''viewer --export "$KITROLL_FILE.json" && jq 'del(.exportedAt)' "$KITROLL_FILE.json" > "$KITROLL_FILE"'''
@@ -321,7 +321,7 @@ The app has a command of its own, `bttcli`. This pair keeps the triggers and pre
 [app."com.hegenberg.BetterTouchTool"]
 save = '''
 PATH="/Applications/BetterTouchTool.app/Contents/SharedSupport/bin:$PATH"
-bttcli export_preset name=Default outputPath="$KITROLL_FILE.json" includeSettings=1 &&
+bttcli export_preset name=Default outputPath="$KITROLL_FILE.json" includeSettings=1 && sleep 2 &&
 jq 'del(.BTTPresetUUID, .BTTGeneralSettings["BTTNumberOfStarts", "BTTDidRegisterForUpdateStats"])' \
   "$KITROLL_FILE.json" > "$KITROLL_FILE"'''
 apply = '''
@@ -337,8 +337,9 @@ bttcli import_preset path="$KITROLL_FILE"'''
   Answer "Import and do not ask again" within 30 seconds. If you are too late, choose Cancel, and apply again.
 - **If nobody answers,** `bttcli` reports no error. [kitroll notices](#how-kitroll-checks-an-import), since the app
   exports nothing while it asks.
-- **`save` takes out three values** that [would never be the same](#if-an-export-is-never-the-same): an ID that is new in
-  each export, how often the app was started, and the version of the app.
+- **`save` waits 2 seconds,** since `bttcli` ends before the app has written the file. Then it takes out three values
+  that [would never be the same](#if-an-export-is-never-the-same): an ID that is new in each export, how often the app
+  was started, and the version of the app.
 
 What was tried is the export, a second save that finds nothing, and an import that nobody answered. **An import that
 somebody answered hasn't been tried.** If the item still waits after one, import the file by hand: the reason in
