@@ -91,12 +91,15 @@ class GitHub:
             name.removeprefix(prefix): self.git("show", f"main:{name}") for name in names if name.startswith(prefix)
         }
 
-    def edit(self, name: str, text: str) -> None:
-        """Change a file in the repo by hand, as somebody does on GitHub's page."""
+    def edit(self, name: str, text: str | None) -> None:
+        """Change a file in the repo by hand, as somebody does on GitHub's page. None deletes it."""
         clone = self.tmp_path / "by-hand"
         subprocess.run(["git", "clone", "--quiet", str(self.path), str(clone)], check=True)
         (clone / name).parent.mkdir(parents=True, exist_ok=True)
-        (clone / name).write_text(text, encoding="utf-8")
+        if text is None:
+            (clone / name).unlink()
+        else:
+            (clone / name).write_text(text, encoding="utf-8")
         who = ["-c", "user.name=somebody", "-c", "user.email=somebody@example.com", "-c", "commit.gpgsign=false"]
         for command in (
             ["add", "--all"],

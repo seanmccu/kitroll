@@ -28,6 +28,8 @@ NOT_APPROVED = (
     f"apply show them in full and run them once you approve them, at a terminal or with {approved.OPTION}"
 )
 
+NO_ERROR = "its apply command reported no error, but"
+
 _log = logging.getLogger(__name__)
 
 
@@ -44,14 +46,14 @@ class AppCommands:
         }
         self._unsure: dict[str, str] = {}  # what the last read couldn't get from its app, and why
         self._not_here: dict[str, str] = {}  # and what it couldn't, since the app isn't on this Mac
+        self._exported: dict[str, bytes] = {}  # what the last read did get
         self._folder = Path()  # the Mac's folder that was loaded last
 
     def commands(self) -> Mapping[str, Commands]:
         return {_name(identifier): _pair(app) for identifier, app in self._apps.items()}
 
     def read(self) -> list[Item]:
-        self._unsure, self._not_here = {}, {}
-        items = []
+        self._unsure, self._not_here, self._exported = {}, {}, {}
         here, new = installed(), self._new()
         for identifier, app in self._apps.items():
             name = _name(identifier)
@@ -61,10 +63,10 @@ class AppCommands:
                 self._unsure[name] = NOT_APPROVED
             else:
                 try:
-                    items.append(Item(name, self._export(name, app)))
+                    self._exported[name] = self._export(name, app)
                 except KitrollError as e:
                     self._unsure[name] = str(e)
-        return items
+        return [Item(name, content) for name, content in self._exported.items()]
 
     def _new(self) -> Mapping[str, Commands]:
         """The commands that may not run yet."""
@@ -97,13 +99,24 @@ class AppCommands:
             yield Result(item.name, problem)
 
     def _import(self, item: Item, app: App) -> None:
-        with files.throwaway(FILE) as file:  # a copy, so that no command can change the settings repo
-            file.write_bytes(_content(item))
-            try:
+        try:
+            with files.throwaway(FILE) as file:  # a copy, so that no command can change the settings repo
+                file.write_bytes(_content(item))
                 self._run(item.name, "apply", app.apply, file)
-            except KitrollError as e:
-                path = _path(self._folder, _identifier(item))
-                raise KitrollError(f"{e}. To import it by hand, the file is {path}", unlogged=e.unlogged) from None
+            self._check(item.name, app)
+        except KitrollError as e:
+            path = _path(self._folder, _identifier(item))
+            raise KitrollError(f"{e}. To import it by hand, the file is {path}", unlogged=e.unlogged) from None
+
+    def _check(self, name: str, app: App) -> None:
+        """Whether the app has something else than before its import. One that asks about it on the screen can import
+        nothing and report no error. The next save would then put what it still has in place of what was saved."""
+        try:
+            now = self._export(name, app)
+        except KitrollError as e:
+            raise KitrollError(f"{NO_ERROR} kitroll can't tell whether it worked: {e}", unlogged=e.unlogged) from None
+        if now == self._exported.get(name):  # nothing to compare with if it couldn't export before
+            raise KitrollError(f"{NO_ERROR} the app still exports what it did before")
 
     def _run(self, name: str, what: str, command: str | None, file: Path) -> None:
         assert command

@@ -1,6 +1,6 @@
 """kitroll save has an app export its settings with the command in kitroll.toml, and kitroll apply has it import them
-again. A command that is new or has changed isn't run before the user approves it, which --no-confirm doesn't, and one
-that fails waits.
+again. A command that is new or has changed isn't run before the user approves it, which --no-confirm doesn't. One that
+fails waits, and so does an import after which the app still has what it had.
 
 The app is made here. It keeps its settings in a file of its own, and has a command line that exports and imports
 them, as many apps do."""
@@ -80,12 +80,21 @@ def check(world: World, results: Results) -> None:
     world.kitroll("apply", "--no-confirm", fails=True)
     results.check("an import that changed isn't run with --no-confirm", not mark.exists())
     world.kitroll("apply", "--no-confirm", "--approve-commands", fails=True)
-    why = {item["name"]: item["why"] for item in world.status()["waiting"]}.get(ITEM, "it doesn't wait")
+    why = reason(world)
     file = world.home / f".kitroll/repo/machines/{MAC}/data/{IDENTIFIER}/export"
     says = mark.exists() and "exit 3" in why and str(file) in why and file.is_file()
     results.check("an import that fails waits, and the reason says where the file is", says, why)
     world.kitroll("save", "--no-confirm")
     results.check("a save leaves what waits", exported(world) == f"made-up-format-1\n{OTHER}", exported(world))
+
+    # As an app does that asks about it on the screen, where nobody answers
+    commands(world, SAVE, ": made-up-import-of-nothing")
+    world.kitroll("apply", "--no-confirm", "--approve-commands", fails=True)
+    why = reason(world)
+    says = "still exports what it did before" in why and str(file) in why
+    results.check("an import that did nothing waits, though it reported no error", says, why)
+    world.kitroll("save", "--no-confirm")
+    results.check("a save after it leaves it too", exported(world) == f"made-up-format-1\n{OTHER}", exported(world))
 
 
 def make() -> None:
@@ -103,6 +112,12 @@ def commands(world: World, save: str, apply: str) -> None:
     table = f"[app.{json.dumps(IDENTIFIER)}]\nsave = '''{save}'''\napply = '''{apply}'''\n"
     path.write_text(f"{text}\n{table}", encoding="utf-8")
     world.values |= {save, apply, "made-up-format-1"}  # none of it may be in a log
+
+
+def reason(world: World) -> str:
+    """Why the export waits."""
+    why: str = {item["name"]: item["why"] for item in world.status()["waiting"]}.get(ITEM, "it doesn't wait")
+    return why
 
 
 def exported(world: World) -> str:
