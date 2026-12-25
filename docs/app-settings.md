@@ -16,8 +16,8 @@ Those of macOS and of Apple's own apps are another list, in [macos-settings.md](
   before it asks.
 
 Closing an app's window isn't enough. Quit it from its menu, or from its icon in the menu bar. Some apps refuse to quit
-when macOS asks them to, and quit only from their own menu. An app with [a pair of commands](#a-pair-of-commands) can
-have to be open instead: that depends on the app.
+when macOS asks them to, and quit only from their own menu, such as Tailscale. An app with
+[a pair of commands](#a-pair-of-commands) can have to be open instead, such as [BetterTouchTool](#bettertouchtool).
 
 ## The ways to keep an app's settings
 
@@ -69,20 +69,31 @@ This prints an app's identifier: `osascript -e 'id of app "Viewer"'`.
 - **An app isn't named** once a file in one of its places is under `files`, or once it has a pair of commands. Also not
   while the settings repo has settings of it: those are listed as what they are, such as waiting for an apply.
 
-### Some apps that were looked at
+### Some apps that were tried
 
-This was on one Mac, on 24 December 2026. It was only a look at what is saved: setting them on another Mac hasn't been
-tried yet with these apps.
+Each was tried on 24 December 2026, in a virtual Mac with one display: its settings were saved, deleted and applied, and
+then looked for in the app itself. Nobody signed in, entered a license or agreed to any terms there.
 
-| App | Identifier | What keeps its settings |
-|---|---|---|
-| AutoRaise | `com.sbmpost.AutoRaise` | the automatic way: 5 of the 5 values it stores |
-| BetterDisplay | `pro.betterdisplay.BetterDisplay` | the automatic way: 537 of 652. Most are about the displays of that one Mac, so leave it out on a Mac with others |
-| BetterTouchTool | `com.hegenberg.BetterTouchTool` | the automatic way has 30 of 81, and few of them are what you set in it. Those are in its database, so it needs [a pair of commands](#a-pair-of-commands) |
-| CotEditor | `com.coteditor.CotEditor` | not looked at: [macOS protects them](#apps-that-macos-protects), so kitroll needs Full Disk Access for the automatic way |
-| ProRDP | `com.prordp.prordp` | the automatic way: 4 of 8 |
-| Tailscale | `io.tailscale.ipn.macsys` | the automatic way: 6 of 20 |
-| VS Code | `com.microsoft.VSCode` | a file: `Library/Application Support/Code/User/settings.json` |
+| App | Identifier | What keeps its settings | On a new Mac |
+|---|---|---|---|
+| AutoRaise | `com.sbmpost.AutoRaise` | the automatic way. The app had them | Homebrew doesn't have it: install it by hand, and apply again. Set its shortcut by hand, and allow it under Accessibility |
+| BetterDisplay | `pro.betterdisplay.BetterDisplay` | the automatic way. The app had them: a virtual display, and the brightness of a real one | [with other displays](#betterdisplay), add it to `skip` |
+| BetterTouchTool | `com.hegenberg.BetterTouchTool` | the automatic way has only some of its preferences, and the app had those. Its triggers are in a database, so it needs a pair of commands | what [its pair](#bettertouchtool) needs, with somebody at the screen |
+| CotEditor | `com.coteditor.CotEditor` | not tried: [macOS protects them](#apps-that-macos-protects), so kitroll needs Full Disk Access for the automatic way | |
+| ProRDP | `com.prordp.prordp` | the automatic way saves them. **Not seen in the app:** it does nothing before somebody agrees to its terms | agree to its terms, and look whether your settings are there |
+| Tailscale | `io.tailscale.ipn.macsys` | the automatic way. The app had the one that shows without signing in: no Dock icon | its installer starts it. So quit it from its own menu, and apply again. Then allow its VPN, and sign in |
+| VS Code | `com.microsoft.VSCode` | not tried. A file: `Library/Application Support/Code/User/settings.json` | |
+
+**The first start of an app that Homebrew installed needs you:** macOS asks once, on the screen, whether to open it. The
+virtual Mac had nobody to answer, so the mark that makes macOS ask was taken off BetterDisplay, BetterTouchTool and
+ProRDP there.
+
+#### BetterDisplay
+
+- **Its settings for a display go by a number that it gives each one,** and not by which display it is. What tells them
+  apart looks private, so it isn't saved. With other displays, a setting can land on the wrong one. That wasn't tried.
+- **It changes some values by itself,** such as `displayConfigurationId` when it starts again with a virtual display. At
+  its first start on a new Mac, it adds dozens. They are listed as changes to save.
 
 ## The automatic way
 
@@ -129,7 +140,8 @@ value:
 No rule is right about every app. **Left out, though you may have chosen it.** Set these by hand on a new Mac:
 
 - anything but a switch with a word such as `Window`, `Selected`, `profile` or `session` in its name, such as
-  `windowStyle` and `selectedTheme`, or with a name that ends in `Count` or `Version`, such as `maxItemCount`;
+  `windowStyle`, `selectedTheme` and `menuLevelWindowStream`, or with a name that ends in `Count` or `Version`, such as
+  `maxItemCount`;
 - a switch with a word for a secret or a person in its name, such as `showAccountName` and `rememberPassword`;
 - colors, fonts and shortcuts that an app keeps as binary data;
 - whether an app looks for updates by itself, if it uses Sparkle for that, and macOS's own switches for one app, such
@@ -137,7 +149,8 @@ No rule is right about every app. **Left out, though you may have chosen it.** S
 
 **Saved, though it shouldn't be.** Add these to `skip`:
 
-- state with a name that doesn't say so, such as which pane was open. It shows up as a change that you didn't make;
+- state with a name that doesn't say so, such as which pane was open, or a counter called `displayConfigurationId`. It
+  shows up as a change that you didn't make;
 - a secret with fewer than 20 characters, or a number, under a name that says nothing.
 
 So look at the list before you say yes to the first save of an app. Two more things stand behind the rules:
@@ -187,15 +200,14 @@ ends your connection, and kitroll doesn't start it again. So for such an app, do
 ## A pair of commands
 
 For an app that keeps its settings where only the app can read them, and that can export and import them. You say how,
-with two commands in [`kitroll.toml`](settings-repo.md#kitrolltoml), under the app's identifier. For BetterTouchTool:
+with two commands in [`kitroll.toml`](settings-repo.md#kitrolltoml), under the app's identifier.
+[BetterTouchTool](#bettertouchtool) has a real pair. The simplest one looks like this:
 
 ```toml
-[app."com.hegenberg.BetterTouchTool"]
-save = '''osascript -e "tell application \"BetterTouchTool\" to export_preset \"Default\" outputPath \"$KITROLL_FILE\" with includeSettings"'''
-apply = '''osascript -e "tell application \"BetterTouchTool\" to import_preset \"$KITROLL_FILE\""'''
+[app."com.example.viewer"]
+save = '''viewer --export "$KITROLL_FILE"'''
+apply = '''viewer --import "$KITROLL_FILE"'''
 ```
-
-This pair hasn't been tried yet.
 
 - **`save` writes the app's settings to the file that `$KITROLL_FILE` names.** kitroll keeps that file as it is, with
   any defaults in it, and doesn't look inside. In the settings repo it is `data/<identifier>/export`.
@@ -255,6 +267,8 @@ leaves no file, or an empty one. Only this one app is left alone then:
 | `save` | what the settings repo has of the app stays. `kitroll status` names the app, with the reason |
 | `apply` | the item waits for the next apply. The reason says where the saved file is, so that you can import it by hand |
 
+- **An app can say that an import worked when it didn't,** and kitroll only sees the exit code. So try the pair by hand
+  first, and let `apply` check what came of it, as the one for [BetterTouchTool](#bettertouchtool) does.
 - **To see why, run the command yourself:** `KITROLL_FILE=/tmp/export sh -c '<command>'`. An apply also shows the errors
   that the command printed.
 - **After 60 seconds, macOS can be waiting for an answer.** The first time that a command controls another app, as with
@@ -275,6 +289,40 @@ save = '''viewer --export "$KITROLL_FILE.json" && sed '/"exportedAt"/d' "$KITROL
 
 To find out what differs, export twice and compare the files with `diff`. If the file is a zip archive, unpack it there:
 an archive has the time of each file in it.
+
+### BetterTouchTool
+
+The app has a command of its own, `bttcli`:
+
+```toml
+[app."com.hegenberg.BetterTouchTool"]
+save = '''
+PATH="/Applications/BetterTouchTool.app/Contents/SharedSupport/bin:$PATH"
+bttcli export_preset name=Default outputPath="$KITROLL_FILE.new" includeSettings=1 &&
+sed -E '/"BTT(PresetUUID|NumberOfStarts)"/d' "$KITROLL_FILE.new" > "$KITROLL_FILE"'''
+apply = '''
+PATH="/Applications/BetterTouchTool.app/Contents/SharedSupport/bin:$PATH"
+bttcli import_preset path="$KITROLL_FILE" &&
+bttcli export_preset name=Default outputPath="$KITROLL_FILE.new" &&
+sed -n '/"BTTPresetContent"/,$p' "$KITROLL_FILE" > "$KITROLL_FILE.wanted" &&
+sed -n '/"BTTPresetContent"/,$p' "$KITROLL_FILE.new" | cmp -s - "$KITROLL_FILE.wanted"'''
+```
+
+It has the triggers and preferences of the preset `Default`. For another one, change the name in both commands.
+
+- **The app has to be open,** also for `status` and `compare`. While it is closed, `save` fails, and what the settings
+  repo has of it stays.
+- **Turn `bttcli` on first, on each Mac:** in the app's settings, under Scripting > Command Line. Then quit the app, and
+  open it again.
+- **An import needs somebody at the screen once,** which can be over a remote desktop. The app asks "Import Preset?".
+  Answer "Import and do not ask again" within 30 seconds. If you are too late, choose Cancel, and apply again.
+- **`bttcli` says that an import worked also if nobody answered.** So `apply` exports again, and fails if the triggers
+  aren't the ones that it was to import. The app exports nothing while it asks.
+- **`save` takes out two lines:** an ID that is new in each export, and how often the app was started.
+
+What was tried is the export, a second save that finds nothing, and an import that nobody answered. **An import that
+somebody answered hasn't been tried.** If it fails too, import the file by hand: the reason in `kitroll status` says
+where it is.
 
 ## Apps that macOS protects
 
