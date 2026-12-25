@@ -155,7 +155,7 @@ class Machine:
 
     def take_over(self) -> None:
         """Set this Mac up with the folder that the repo has for its name. Nothing was applied yet."""
-        assert self.run("join", URL, "--name", self.name, "--yes", "--quiet") == 0
+        assert self.run("join", URL, "--name", self.name, "--no-confirm", "--quiet") == 0
 
     def log(self) -> str:
         return "".join(path.read_text(encoding="utf-8") for path in self.home.logs.glob("*.log"))

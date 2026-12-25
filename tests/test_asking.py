@@ -26,13 +26,13 @@ def asker(typed: str | None, screen: Terminal) -> Asker:
 )
 def test_only_a_clear_yes_is_one(typed: str, answer: bool) -> None:
     screen = Terminal()
-    assert asker(typed, screen).yes("Save this?", "--yes") is answer
+    assert asker(typed, screen).yes("Save this?", "--no-confirm") is answer
     assert screen.getvalue() == "Save this? [y/N] "
 
 
 def test_an_answer_that_is_neither_yes_nor_no_is_asked_again() -> None:
     screen = Terminal()
-    assert asker("sure\ny\n", screen).yes("Save this?", "--yes")
+    assert asker("sure\ny\n", screen).yes("Save this?", "--no-confirm")
     assert screen.getvalue() == "Save this? [y/N] " * 2
 
 
@@ -50,11 +50,11 @@ def test_without_an_answer_the_error_names_the_option() -> None:
         with pytest.raises(KitrollError) as error:
             asker(typed, screen).text(NAME, "desktop", "--name")
         assert str(error.value) == (
-            f'nothing was changed: "{NAME}" needs an answer. Give it at a terminal and without --quiet, or with --name'
+            f'nothing was changed: "{NAME}" needs an answer. Give it at a terminal and without --quiet, or use --name'
         )
         assert screen.getvalue() == shown
-        with pytest.raises(KitrollError, match="^nothing was changed: .* or with --yes$"):
-            asker(typed, screen).yes("Save this?", "--yes")
+        with pytest.raises(KitrollError, match="^nothing was changed: .* or use --no-confirm$"):
+            asker(typed, screen).yes("Save this?", "--no-confirm")
 
 
 def test_what_comes_after_ctrl_c_gets_a_line_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,7 +64,7 @@ def test_what_comes_after_ctrl_c_gets_a_line_of_its_own(monkeypatch: pytest.Monk
     user, screen = Terminal(), Terminal()
     monkeypatch.setattr(user, "readline", stop)
     with pytest.raises(KeyboardInterrupt):
-        Asker(user, screen.write, Progress(None)).yes("Save this?", "--yes")
+        Asker(user, screen.write, Progress(None)).yes("Save this?", "--no-confirm")
     assert screen.getvalue() == "Save this? [y/N] \n"
 
 
@@ -82,7 +82,7 @@ def test_the_progress_stays_away_until_there_is_an_answer(monkeypatch: pytest.Mo
     line = Progress(screen)
     with line.show("looking at this Mac"):
         assert re.fullmatch(r"kitroll: looking at this Mac\.\.\. \d+s", screen.screen())
-        assert Asker(user, screen.write, line).yes("Save this?", "--yes")
+        assert Asker(user, screen.write, line).yes("Save this?", "--no-confirm")
 
 
 def test_the_log_has_the_question_and_not_the_answer(logged: Callable[[], str]) -> None:
@@ -104,7 +104,7 @@ def test_the_log_has_the_question_and_not_the_answer(logged: Callable[[], str]) 
 )
 def test_numbers_and_ranges_are_picked_from_a_list(typed: str, numbers: set[int]) -> None:
     screen = Terminal()
-    assert asker(typed, screen).numbers("Which of these?", 9, "--yes") == numbers
+    assert asker(typed, screen).numbers("Which of these?", 9, "--no-confirm") == numbers
     assert screen.getvalue() == "Which of these? [numbers such as 3 5-8, or Return for none] "
 
 
@@ -114,7 +114,7 @@ def test_numbers_and_ranges_are_picked_from_a_list(typed: str, numbers: set[int]
 def test_an_answer_that_isnt_numbers_from_the_list_is_asked_again(typed: str) -> None:
     """Also if only a part of it is wrong: nothing is picked by half an answer."""
     screen = Terminal()
-    assert asker(f"{typed}\n4\n", screen).numbers("Which of these?", 9, "--yes") == {4}
+    assert asker(f"{typed}\n4\n", screen).numbers("Which of these?", 9, "--no-confirm") == {4}
     assert screen.getvalue().count("Which of these?") == 2
 
 
@@ -127,11 +127,11 @@ def test_one_number_is_asked_for_until_there_is_one(typed: str) -> None:
 
 def test_a_question_for_numbers_needs_an_answer_and_its_log_doesnt_have_it(logged: Callable[[], str]) -> None:
     for typed in (None, "", "77\n"):  # nobody is there, Ctrl+D, and Ctrl+D after a wrong answer
-        with pytest.raises(KitrollError, match="^nothing was changed: .* or with --yes$"):
-            asker(typed, Terminal()).numbers("Which of these?", 9, "--yes")
-        with pytest.raises(KitrollError, match="^nothing was changed: .* or with --copy$"):
+        with pytest.raises(KitrollError, match="^nothing was changed: .* or use --no-confirm$"):
+            asker(typed, Terminal()).numbers("Which of these?", 9, "--no-confirm")
+        with pytest.raises(KitrollError, match="^nothing was changed: .* or use --copy$"):
             asker(typed, Terminal()).number("Which one?", 9, "--copy")
-    assert asker("66-68\n", Terminal()).numbers("Which of these?", 99, "--yes") == {66, 67, 68}
+    assert asker("66-68\n", Terminal()).numbers("Which of these?", 99, "--no-confirm") == {66, 67, 68}
     # Without the time, which can have the same digits
     messages = {line.partition(" INFO ")[2] for line in logged().splitlines()}
     assert messages == {"asked: Which of these?", "asked: Which one?"}

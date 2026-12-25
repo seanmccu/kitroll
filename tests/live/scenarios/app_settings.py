@@ -66,7 +66,7 @@ def check(world: World, results: Results) -> None:
     subprocess.run(["defaults", "write", IDENTIFIER, "NSUserKeyEquivalents", "-dict", *pairs(SHORTCUTS)], check=True)
     change(ITS_IDENTIFIER, {"theme": "made-up-dark"})
     start(APP)
-    world.kitroll("init", world.url, "--name", MAC, "--yes")
+    world.kitroll("init", world.url, "--name", MAC, "--no-confirm")
     saved = tomllib.loads(world.saved("settings.toml"))
     results.check("a save has what was chosen, and nothing else", saved.get(IDENTIFIER) == IN_THE_FILE, str(saved))
     data = plistlib.loads(world.saved(f"data/{IDENTIFIER}.plist").encode() or plistlib.dumps({}))
@@ -80,7 +80,7 @@ def check(world: World, results: Results) -> None:
     before = ids(APP)
     results.check("the app runs with another theme", bool(before) and started_with() == "made-up-light", started_with())
     stored = read(IDENTIFIER)
-    shown = world.kitroll("apply", "--yes", fails=True)
+    shown = world.kitroll("apply", "--no-confirm", fails=True)
     results.check("an apply names the app that runs", f"!! {APP.stem} is running" in shown, shown)
     same = ids(APP) == before and read(IDENTIFIER) == stored
     results.check("an apply changes nothing of an app that runs", same, str(read(IDENTIFIER)))
@@ -92,9 +92,9 @@ def check(world: World, results: Results) -> None:
 
     quit(APP, IDENTIFIER)
     commits = world.commits()
-    world.kitroll("save", "--yes")
+    world.kitroll("save", "--no-confirm")
     results.check("a save doesn't take what the app wrote as it quit", world.commits() == commits, world.tree())
-    world.kitroll("apply", "--yes")
+    world.kitroll("apply", "--no-confirm")
     here = {name: read(IDENTIFIER).get(name) for name in CHOSEN}
     results.check("an apply sets what was saved once the app has quit", here == CHOSEN, str(here))
     counted = read(IDENTIFIER).get("launchCount")
@@ -103,8 +103,8 @@ def check(world: World, results: Results) -> None:
     start(APP)
     results.check("the app starts with what was saved", started_with() == "made-up-dark", started_with())
 
-    world.kitroll("save", "--yes")
-    world.kitroll("apply", "--yes")
+    world.kitroll("save", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     results.check("a second save and apply find nothing to do, also while the app runs", nothing, str(status))

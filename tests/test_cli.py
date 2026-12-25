@@ -117,6 +117,11 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
         ["join", "https://example.com/m.git", "--approve-commands"],
         ["compare", "desktop", "--approve-commands"],
         ["status", "--approve-commands"],
+        # It doesn't say what somebody agrees to: the option is --no-confirm
+        ["init", "https://example.com/m.git", "--yes"],
+        ["join", "https://example.com/m.git", "--yes"],
+        ["save", "--yes"],
+        ["apply", "--yes"],
     ],
 )
 def test_what_kitroll_doesnt_know_is_wrong_usage(argv: list[str], capsys: Capture) -> None:
@@ -427,7 +432,7 @@ def asking(monkeypatch: pytest.MonkeyPatch) -> list[object]:
 
     def ask(asker: Asker) -> None:
         answers.append(asker.text("What is this Mac called?", "desktop", "--name"))
-        answers.append(asker.yes("Save this?", "--yes"))
+        answers.append(asker.yes("Save this?", "--no-confirm"))
 
     monkeypatch.setattr(cli, "run", lambda args, home, settings, report, progress, asker: ask(asker))
     return answers
@@ -472,7 +477,7 @@ def test_a_question_without_an_answer_fails(
     assert screen.getvalue() == (
         ("What is this Mac called? [desktop] \n" if why == "Ctrl+D" else "")
         + 'kitroll: error: nothing was changed: "What is this Mac called?" needs an answer. '
-        "Give it at a terminal and without --quiet, or with --name\n"
+        "Give it at a terminal and without --quiet, or use --name\n"
         f"kitroll: the log is {logs(home)[0]}\n"
     )
 
