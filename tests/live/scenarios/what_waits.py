@@ -24,7 +24,7 @@ SAVE, APPLY = f'cat "$HOME/{DATABASE}" > "$KITROLL_FILE"', "exit 3  # made-up-pr
 CHOSEN, OTHER = "a-made-up-database-of-the-old-mac\n", "a-made-up-database-of-the-new-mac\n"
 OWN = "Enter the made-up-license"
 STORE, FROM_THE_STORE = "/System/Applications/App Store.app", "Kitroll Made Up"
-AGAIN = "run kitroll apply"
+CLOSE, AGAIN = f"close {APP.stem}\n", "run kitroll apply"  # the whole line: the other name starts with this one
 
 
 def run(world: World, results: Results) -> None:
@@ -67,7 +67,7 @@ def restore(wiped: World, results: Results) -> None:
     names = {f"setting {IDENTIFIER} theme", f"export {ITS_IDENTIFIER}"}
     results.check("what an apply couldn't get waits", waits == names, str(waits))
     listed = shown[shown.find("==> Step ") :]
-    in_order = steps(shown) == 4 and are_in_order(listed, APP.stem, IMPORTER.stem, AGAIN, OWN)
+    in_order = steps(shown) == 4 and are_in_order(listed, CLOSE, IMPORTER.stem, AGAIN, OWN)
     results.check("restore-mac ends with the checklist, also after an apply that failed", in_order, shown)
     time.sleep(NOTHING_SECONDS)
     results.check("the app to close still runs", bool(before) and ids(APP) == before, str(ids(APP)))
@@ -83,7 +83,7 @@ def restore(wiped: World, results: Results) -> None:
 
     quit(APP, IDENTIFIER)
     left = wiped.kitroll("checklist")
-    gone = steps(left) == 3 and APP.stem not in left and AGAIN in left
+    gone = steps(left) == 3 and CLOSE not in left and AGAIN in left
     results.check("the step to close an app is gone once it is closed", gone, left)
     wiped.write(DATABASE, CHOSEN)  # what the import by hand does
     shown = wiped.kitroll("apply", "--no-confirm")
