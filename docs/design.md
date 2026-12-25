@@ -155,7 +155,9 @@ folder, such an item looks like one that was removed from the Mac, and the next 
   has none yet, so its first save can't empty that folder.
 - **An item leaves the list once the Mac has it,** however it got there.
 - **What a part can't tell waits too.** Homebrew doesn't list App Store apps without the program `mas`, for example, and
-  says nothing about it. Those would look like removed ones.
+  says nothing about it. Those would look like removed ones. But a save doesn't put them on the list: this Mac had them.
+  Once kitroll can tell again, the next save takes what the Mac has by then. On the list, they would wait for an apply,
+  and that would put back what is older.
 
 ## What a part does
 

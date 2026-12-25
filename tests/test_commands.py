@@ -2065,6 +2065,18 @@ def test_an_import_that_fails_waits_with_the_file_and_shows_what_the_app_said(
     assert file.read_text() == "made-up-value"
 
 
+def test_an_export_that_works_again_is_saved_with_what_the_app_has_by_then(exported: Machine, capsys: Capture) -> None:
+    add_commands(exported, save="false")
+    assert exported.run("save", typed="y\ny\n") == 0
+    assert exported.folder.joinpath(f"data/{VIEWER}/export").read_text() == "made-up-value"
+    add_commands(exported)
+    exported.write("made-up.db", "newer")
+    capsys.readouterr()
+    assert exported.run("save", typed="y\ny\n") == 0
+    assert f"    {EXPORT}: changed\n" in capsys.readouterr().out
+    assert exported.folder.joinpath(f"data/{VIEWER}/export").read_text() == "newer"
+
+
 def test_a_save_says_so_if_a_new_command_fails(exported: Machine, capsys: Capture) -> None:
     exported.keep(".zprofile")
     assert exported.run("save", "--yes") == 0  # without the commands, what was exported is gone

@@ -17,7 +17,7 @@ from kitroll import approved, compare, files, machine_file, waiting
 from kitroll.all_parts import Mac, parts_of
 from kitroll.asking import Asker
 from kitroll.choosing import Choices
-from kitroll.compare import Comparison, Difference, counted, still_waiting
+from kitroll.compare import Comparison, Difference, counted, never_got, still_waiting
 from kitroll.errors import KitrollError
 from kitroll.home import Home
 from kitroll.lock import hold
@@ -265,13 +265,13 @@ def save(kitroll: Kitroll, *, yes: bool) -> None:
             kitroll.report.heading("Nothing to save")
             with kitroll.progress.show("pushing to the settings repo"):
                 repo.push(name)  # what an earlier save couldn't
-            waiting.write(kitroll.home.waiting, still_waiting(found))
+            waiting.write(kitroll.home.waiting, never_got(found))
             return
         if not yes and not kitroll.asker.yes("Save this to the settings repo?", "--yes"):
             kitroll.report.heading("Nothing was saved")
             return
         _save(kitroll, repo, name, found, by_hand)
-        waiting.write(kitroll.home.waiting, still_waiting(found))
+        waiting.write(kitroll.home.waiting, never_got(found))
 
 
 def status(kitroll: Kitroll) -> None:
@@ -346,7 +346,7 @@ def apply(kitroll: Kitroll, *, yes: bool) -> None:
         _problems(report, found)
         if not changes:
             report.heading("Nothing to apply")
-            waiting.write(kitroll.home.waiting, still_waiting(found) | {change.name: change.step for change in wanted})
+            waiting.write(kitroll.home.waiting, never_got(found) | {change.name: change.step for change in wanted})
             return
         _running(report, found, {change.name for change in changes})
         if not yes and not kitroll.asker.yes("Apply this to this Mac?", "--yes"):

@@ -53,6 +53,7 @@ class Comparison:
     saved: tuple[Item, ...]  # everything the folder has of this part
     differences: tuple[Difference, ...] = ()  # by name
     waiting: Mapping[str, str] = field(default_factory=dict)  # what still waits for an apply, and why
+    unsure: Collection[str] = ()  # what of it waits only because the part can't tell now whether this Mac has it
     problem: KitrollError | None = None  # why this Mac can't be read. A save and an apply leave the part alone then
 
 
@@ -74,16 +75,16 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
         problem = e if isinstance(e, KitrollError) else KitrollError(str(e))
         return Comparison(part, tuple(saved.values()), waiting=may_wait, problem=problem)
     # What may be here is no reason to take it out of the folder
-    for name in saved.keys() - here.keys() - skipped - may_wait.keys():
-        if unsure := part.why_unsure(saved[name]):
-            may_wait[name] = unsure
+    missing = saved.keys() - here.keys() - skipped - may_wait.keys()
+    unsure = {name: reason for name in missing if (reason := part.why_unsure(saved[name]))}
+    may_wait |= unsure
     differences = tuple(
         Difference(name, here.get(name), saved.get(name), name in may_wait, name in skipped)
         for name in sorted(here.keys() | saved.keys())
         if name in skipped or not _same(here.get(name), saved.get(name))
     )
     still = {difference.name: may_wait[difference.name] for difference in differences if difference.waiting}
-    return Comparison(part, tuple(saved.values()), differences, still)
+    return Comparison(part, tuple(saved.values()), differences, still, unsure.keys())
 
 
 def compare_folders(parts: Sequence[Part], other: Path, folder: Path, skip: Collection[str]) -> list[Comparison]:
@@ -152,8 +153,15 @@ def store(comparisons: Sequence[Comparison], folder: Path) -> None:
 
 
 def still_waiting(comparisons: Sequence[Comparison]) -> dict[str, str]:
-    """The waiting list after a save: without what this Mac has by now, or what the folder no longer has."""
+    """What waits for an apply, and why."""
     return {name: why for comparison in comparisons for name, why in comparison.waiting.items()}
+
+
+def never_got(comparisons: Sequence[Comparison]) -> dict[str, str]:
+    """The waiting list after a save: without what this Mac has by now, or what the folder no longer has. What a part
+    only can't tell now isn't on it. This Mac had that, and once the part can tell again, a save takes what it has."""
+    unsure = {name for comparison in comparisons for name in comparison.unsure}
+    return {name: why for name, why in still_waiting(comparisons).items() if name not in unsure}
 
 
 def apply(
@@ -165,7 +173,7 @@ def apply(
     """Make this Mac match its folder, but for what only this Mac has. on_result gets what came of each item that
     kitroll can do. waiting is the file of the waiting list, which has what is left after it. With wanted, only those
     items are done, by name. The others stay as they are, and what of them waits still does, for the same reason."""
-    left = still_waiting(comparisons)
+    left = never_got(comparisons)
     todo: list[tuple[Part, list[Item]]] = []
     for comparison in comparisons:
         items = [d.saved for d in comparison.differences if d.for_apply and d.saved is not None and wanted(d.name)]
