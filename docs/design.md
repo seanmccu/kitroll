@@ -225,9 +225,6 @@ macOS keeps the settings of some apps from other programs, unless the app that k
   set, such as the settings for accessibility, counts only if an apply would set it.
 - **kitroll never opens a file to find out.** macOS could ask on the screen whether it may, and on a Mac without one
   nobody sees that. It asks the system whether it could (`os.access`).
-- **Settings that only the file shows count as protected too.** kitroll reads them with the program `defaults`, which
-  shows none, and no error, if macOS doesn't let it. So if it shows none, kitroll looks in the file, once the system has
-  said that it may. Otherwise the next save would take all of an app's settings out of the folder.
 - **The app is the one that macOS says kitroll was started by,** in an environment variable that isn't documented. If
   there is none, or the app doesn't run, the message says "the app that kitroll runs in, such as Terminal". Over SSH
   there is no app, and the access is a switch of Remote Login.

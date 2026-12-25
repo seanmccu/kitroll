@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from defaults import Defaults, to_xml
+from defaults import Defaults
 
 from kitroll import preferences
 from kitroll.errors import KitrollError
@@ -77,37 +77,6 @@ def test_what_macos_lets_only_be_read_isnt_changed(defaults: Defaults) -> None:
     assert read(defaults, EDITOR) == {"size": 12} and not can_write(EDITOR)
     with pytest.raises(Protected, match=r"^kitroll needs Full Disk Access to change it$"):
         write(defaults, EDITOR, {"size": 14})
-
-
-class Refused(Defaults):
-    """macOS lets kitroll read everything, and defaults nothing: it shows no settings then, and no error."""
-
-    def run(self, args: Sequence[str], *, input: bytes = b"", **_: object) -> Completed:
-        if args[0] == "defaults":
-            return Completed(0, to_xml({}), "")
-        if input == b"damaged":
-            raise KitrollError("plutil failed (exit 1)")
-        return super().run(args, input=input)
-
-
-@pytest.mark.parametrize("folder", ["Preferences", f"Containers/{EDITOR}/Data/Library/Preferences"])
-def test_settings_that_only_the_file_shows_arent_taken_for_removed(folder: str, account: Path) -> None:
-    file = account / "Library" / folder / f"{EDITOR}.plist"
-    file.parent.mkdir(parents=True)
-    file.write_bytes(plistlib.dumps({"size": 12}, fmt=plistlib.FMT_BINARY))
-    with pytest.raises(Protected, match=r"^kitroll needs Full Disk Access to read it$"):
-        read(Refused(account), EDITOR)
-    assert read(Defaults(account), "com.example.viewer") == {}
-    # A file without any is no reason to think so
-    for nothing in (plistlib.dumps({}), b"damaged"):
-        file.write_bytes(nothing)
-        assert read(Refused(account), EDITOR) == {}
-
-
-def test_files_for_another_mac_dont_count(account: Path) -> None:
-    """A Mac that was set up from an older one can have that one's files too, by the identifier of its hardware."""
-    Defaults(account).set(EDITOR, {"size": 12}, this_mac_only=True)
-    assert read(Refused(account), EDITOR, this_mac_only=True) == {}
 
 
 def test_a_write_that_fails_without_an_error_is_one(defaults: Defaults) -> None:

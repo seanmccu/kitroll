@@ -8,7 +8,6 @@ import plistlib
 import pwd
 import re
 from collections.abc import Mapping
-from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -29,15 +28,9 @@ class Protected(KitrollError):
 def read(runner: Runner, domain: str, *, this_mac_only: bool = False) -> dict[str, Any]:
     """All settings of a domain, by name. Empty if it has none. With this_mac_only, the ones that macOS keeps apart for
     this one Mac. Raises Protected if macOS doesn't let kitroll read them."""
-    here: dict[str, Any] = {}
-    protected = _is_protected(domain, this_mac_only, os.R_OK)
-    if not protected:
-        here = _parsed(runner, runner.run(_defaults("export", domain, this_mac_only)).stdout)
-        # Not for one Mac's settings: a Mac can have files there of the one that it was set up from
-        protected = not here and not this_mac_only and _has_settings(runner, domain)
-    if protected:
+    if _is_protected(domain, this_mac_only, os.R_OK):
         raise Protected("kitroll needs Full Disk Access to read it")
-    return here
+    return _parsed(runner, runner.run(_defaults("export", domain, this_mac_only)).stdout)
 
 
 def write(runner: Runner, domain: str, settings: Mapping[str, object], *, this_mac_only: bool = False) -> None:
@@ -90,17 +83,6 @@ def _converted(runner: Runner, to: str, data: bytes) -> bytes:
 
 def _defaults(what: str, domain: str, this_mac_only: bool) -> list[str]:
     return ["defaults", *(["-currentHost"] if this_mac_only else []), what, domain, "-"]
-
-
-def _has_settings(runner: Runner, domain: str) -> bool:
-    """Whether a file of the domain has settings in it. If macOS lets kitroll read it and not the program defaults, that
-    shows none and no error, and a save would take them for removed."""
-    for folder in _folders(domain):
-        path = folder / f"{domain}.plist"
-        with suppress(KitrollError):  # one that isn't a property list has none for macOS either
-            if os.access(path, os.R_OK) and _parsed(runner, _converted(runner, "xml1", path.read_bytes())):
-                return True
-    return False
 
 
 def _is_protected(domain: str, this_mac_only: bool, access: int) -> bool:

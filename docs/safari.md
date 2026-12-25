@@ -38,9 +38,6 @@ macOS never asks for it. A person has to turn it on, on the Mac's screen, which 
    Sharing. That is for everything that runs over SSH.
 2. Connect again.
 
-**If it is on, and kitroll still says that it needs it,** turn it on for `/usr/bin/defaults` too, the program that
-kitroll reads settings with. There is a report that macOS 27 needs that. It isn't confirmed.
-
 ## What works without it
 
 Everything else. Each command says once what it skips, in [a message](cli.md#full-disk-access) that also says which app
