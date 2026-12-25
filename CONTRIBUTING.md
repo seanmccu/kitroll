@@ -41,9 +41,9 @@ It changes the settings and apps of the Mac it runs on, so on one that isn't a V
 nothing. CI runs it. How to use it and how to add a scenario is in [live-test](.agents/skills/live-test/SKILL.md).
 
 CI (`.github/workflows/ci.yml`) runs the same checks on Linux and macOS, runs kitroll from its built wheel, and scans
-the whole history for secrets. It runs on every pull request into any branch, on every push to `main` and to
-`feature/**` branches, and weekly on `main`. The live test runs only on pull requests into `main`, weekly, and when
-somebody starts the workflow by hand. While this repo is private, its jobs run on the maintainer's machines through
+the whole history for secrets. It runs on every pull request into any branch, on every push to `main`, and weekly on
+`main`. The live test (`.github/workflows/live.yml`) runs only on pull requests into `main`, weekly, and when somebody
+starts it by hand. While this repo is private, its jobs run on the maintainer's machines through
 [runshed](https://github.com/seanmccu/runshed). One job, `kitroll: all checks`, passes only when all the others passed
 or were skipped; it's the check `main` requires. Renovate (`renovate.json`) opens weekly update PRs, grouped, for
 versions at least 14 days old.
@@ -82,6 +82,7 @@ nothing in it but the name and description. It uses trusted publishing, so no to
 | `SECURITY.md` | how to report a vulnerability privately |
 | `LICENSE` | MIT |
 | `.github/workflows/ci.yml` | CI |
+| `.github/workflows/live.yml` | the live test, which CI calls and which can be started by hand |
 | `.github/workflows/release.yml` | holds the name on PyPI |
 | `.github/CODEOWNERS` | who approves changes |
 | `renovate.json` | dependency updates |
