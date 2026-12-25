@@ -213,7 +213,7 @@ so it isn't one.
 ## Full Disk Access is said once
 
 macOS keeps the settings of some apps from other programs, unless the app that kitroll runs in has Full Disk Access.
-[safari.md](safari.md) says what that is for and what else it allows.
+[full-disk-access.md](full-disk-access.md) says what that is for and what else it allows.
 
 - **It is one message in each run,** and not one for each app: the reason and what to do are the same for all of them.
   An item that waits or fails because of it has only a short reason.

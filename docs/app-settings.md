@@ -65,7 +65,7 @@ This prints an app's identifier: `osascript -e 'id of app "Viewer"'`.
   folder with the app's name in `~/.config`, in `~/Library/Application Support`, or with a dot in front in your home
   folder.
 - **`~/Library/Containers/<identifier>`** has all files of an app that macOS keeps in a sandbox. kitroll names it if
-  there is no other place. To save a file in there, kitroll can need [Full Disk Access](safari.md).
+  there is no other place. To save a file in there, kitroll can need [Full Disk Access](full-disk-access.md).
 - **An app isn't named** once a file in one of its places is under `files`, or once it has a pair of commands. Also not
   while the settings repo has settings of it: those are listed as what they are, such as waiting for an apply.
 
@@ -80,7 +80,7 @@ terms there.
 | AutoRaise | `com.sbmpost.AutoRaise` | the automatic way. The app had them | Homebrew doesn't have it: install it by hand, and apply again. Set its shortcut by hand, and allow it under Accessibility |
 | BetterDisplay | `pro.betterdisplay.BetterDisplay` | the automatic way. The app had them: a virtual display, and the brightness of a real one | [with other displays](#betterdisplay), add it to `skip` |
 | BetterTouchTool | `com.hegenberg.BetterTouchTool` | the automatic way has only some of its preferences, and the app had those. Its triggers are in a database, so it needs a pair of commands | what [its pair](#bettertouchtool) needs, with somebody at the screen |
-| CotEditor | `com.coteditor.CotEditor` | not tried: macOS protects them, so kitroll needs [Full Disk Access](safari.md) for the automatic way | |
+| CotEditor | `com.coteditor.CotEditor` | not tried: macOS protects them, so kitroll needs [Full Disk Access](full-disk-access.md) for the automatic way | |
 | ProRDP | `com.prordp.prordp` | the automatic way saves them. **Not seen in the app:** it does nothing before somebody agrees to its terms | agree to its terms, and look whether your settings are there |
 | Tailscale | `io.tailscale.ipn.macsys` | the automatic way. The app had the one that shows without signing in: no Dock icon | its installer starts it. So quit it from its own menu, and apply again. Then allow its VPN, and sign in |
 | VS Code | `com.microsoft.VSCode` | not tried. A file: `Library/Application Support/Code/User/settings.json` | |
@@ -189,7 +189,7 @@ The settings of an app wait, and the others go on, if:
 | it is running. It can also be one that the apply has just installed: some installers start their app | close it, and apply again |
 | it is running, and kitroll runs in it, such as in the terminal that you use | close it, and run kitroll in another terminal or over SSH |
 | kitroll can't tell which apps are running | apply again. The reason says what failed |
-| macOS protects its settings, as it does for many apps from the App Store | turn on [Full Disk Access](safari.md#how-to-turn-it-on), and apply again |
+| macOS protects its settings, as it does for many apps from the App Store | turn on [Full Disk Access](full-disk-access.md#how-to-turn-it-on), and apply again |
 
 ### On a Mac without a screen
 

@@ -1,5 +1,5 @@
 """Full Disk Access: what an app needs, and with it all that runs in the app, to read and change what macOS protects.
-macOS never asks for it. docs/safari.md says more."""
+macOS never asks for it. docs/full-disk-access.md says more."""
 
 import os
 

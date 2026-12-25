@@ -151,7 +151,7 @@ needs it, every command that looks at this Mac says so once, before it asks anyt
 - **It is no error by itself,** and it is shown with `--quiet` too. `status --json` has it as the `advice` for each name.
 - **What `skip` names isn't in it.**
 
-[safari.md](safari.md) says what else the access allows, and what works without it.
+[full-disk-access.md](full-disk-access.md) says what else the access allows, and what works without it.
 
 ### Commands in `kitroll.toml`
 

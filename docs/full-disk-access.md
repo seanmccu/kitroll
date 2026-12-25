@@ -1,10 +1,7 @@
-# Safari and Full Disk Access
+# Full Disk Access
 
-macOS keeps the settings of Safari and of some other apps from other programs. The app that kitroll runs in needs Full
-Disk Access to reach them. This page says what that is for, what else it allows, how to turn it on, and what works
-without it.
-
-**kitroll saves nothing of Safari yet.** [Issue 16](https://github.com/seanmccu/kitroll/issues/16) adds that.
+macOS keeps the settings of some apps from other programs. The app that kitroll runs in needs Full Disk Access to reach
+them. This page says what that is for, what else it allows, how to turn it on, and what works without it.
 
 ## What it is for
 
@@ -48,8 +45,3 @@ needs the access and how to turn it on, and goes on with the rest.
 - **To leave something out for good,** add its name to `skip` in [`kitroll.toml`](settings-repo.md#kitrolltoml), such as
   `setting com.example.viewer`. Then the message doesn't name it any more.
 - **With Full Disk Access there is no message.**
-
-## What iCloud does
-
-iCloud syncs Safari's bookmarks, tabs, history and profiles between Macs with the same Apple Account, if Safari is on in
-the iCloud settings. kitroll doesn't save any of these.
