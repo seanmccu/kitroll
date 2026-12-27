@@ -52,7 +52,8 @@ versions at least 14 days old.
 ## Docs
 
 PyPI shows the README too, where a link to a file in this repo doesn't work. So the README links to files by their full
-URL, `https://github.com/seanmccu/kitroll/blob/main/<path>`. The other pages use relative links.
+URL, `https://github.com/seanmccu/kitroll/blob/main/<path>`. The other pages use relative links. `tests/test_docs.py`
+checks the links to this repo, and that `docs/cli.md` has the commands, options and settings that the code has.
 
 ## Releases
 

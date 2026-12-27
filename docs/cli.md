@@ -3,6 +3,10 @@
 This is kitroll's interface: its commands, options, output, exit codes and settings. A change to it changes this file in
 the same pull request. Why kitroll works the way it does is in [design.md](design.md).
 
+From 0.1.0 on, renaming or removing anything here, or changing what it means, is a breaking change. Adding a command,
+an option, a setting or a JSON field isn't. The same goes for the [layout of the settings repo](settings-repo.md#layout)
+and for the [keys of `kitroll.toml`](settings-repo.md#kitrolltoml).
+
 ## Commands
 
 | Command | What it does | What it changes |
@@ -654,6 +658,7 @@ The settings file is this Mac's own. It is never synced.
 | `KITROLL_CONFIG` | names another settings file, as `--config` does |
 | `KITROLL_HOME` | names another home folder than `~/.kitroll` |
 | `KITROLL_DEBUG` | any value but `0` does what `--verbose` does |
+| `KITROLL_FILE` | names the file for an app's [`save` and `apply` commands](app-settings.md#a-pair-of-commands). Only kitroll sets it, for the command. If it is set before kitroll starts, such as in a shell where you tried a command, kitroll stops with an error |
 
 ## The home folder
 

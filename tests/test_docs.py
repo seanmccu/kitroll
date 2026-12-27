@@ -11,7 +11,6 @@ from urllib.parse import unquote
 import pytest
 
 import kitroll
-from kitroll import app_commands
 from kitroll.cli import parser
 from kitroll.home import Home
 from kitroll.settings import PREFIX, env_name, load
@@ -143,15 +142,6 @@ def other_variables() -> set[str]:
     return {value for value in values if re.fullmatch(rf"{PREFIX}[A-Z_]+", value)}
 
 
-def documented_variables() -> set[str]:
-    return {row[0].strip("`") for row in table("### Other environment variables")}
-
-
 def test_the_cli_page_has_every_other_environment_variable() -> None:
-    assert documented_variables() - {app_commands.VARIABLE} == other_variables() - {app_commands.VARIABLE}
-
-
-# The page is written once the audit's other fixes are in. Then this goes, and the test above compares all of them
-@pytest.mark.xfail(strict=True, reason="docs/cli.md gets its row for KITROLL_FILE later")
-def test_the_cli_page_has_the_variable_of_an_apps_commands() -> None:
-    assert app_commands.VARIABLE in documented_variables()
+    documented = {row[0].strip("`") for row in table("### Other environment variables")}
+    assert documented == other_variables()

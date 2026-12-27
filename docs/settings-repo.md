@@ -1,7 +1,8 @@
 # The settings repo
 
 The private git repo of your own that kitroll saves your Macs to. This page says what each file in it is, and what you
-can write in `kitroll.toml`. A change to either changes this file in the same pull request.
+can write in `kitroll.toml`. A change to either changes this file in the same pull request, and [cli.md](cli.md) says
+which changes are breaking ones.
 
 ## Layout
 
