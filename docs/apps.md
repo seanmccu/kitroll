@@ -27,11 +27,10 @@ A save writes down what Homebrew says is on this Mac (`brew bundle dump`):
 - **An app can have another name by now.** Homebrew renames casks and tools, such as `docker` to `docker-desktop`, and
   the name of an app in the App Store can change. The repo keeps the name that it has, and an apply installs it by that.
   kitroll knows it again by its id in the App Store, or by the old names that Homebrew keeps on the disk. Homebrew has
-  none there for other people's taps, or for a cask that became a tool. Such an app is a new one to kitroll: save it by
-  its new name, and take the old one out of the `Brewfile`.
+  none there for other people's taps, or for a cask that became a tool. Such an app is a new one to kitroll, and a save
+  adds it by its new name. If the old name waits, take its line out of the `Brewfile` on GitHub.
 - **kitroll itself isn't saved,** though it is a tool of uv. [`setup.sh`](new-mac.md) installs it on a new Mac, and an
   apply there would put back the one that this Mac had. A line with it in a `Brewfile` doesn't count.
-
 - **What has a sign-in in an address isn't saved,** such as a tap, or a tool that cargo installed from git. Whatever is
   before the `@` of a web address can be a password or a token, also a name alone. `kitroll status` names the item. Let
   git sign in by itself, such as with a credential helper or `gh auth setup-git`. Then install a tool again from the
@@ -94,7 +93,7 @@ yours, or add it to `skip`.
 - **It takes only lines as `brew bundle dump` writes them.** A `Brewfile` is Ruby, so any other line could run a
   command. Homebrew never gets such a line, also not one with an option that dump doesn't write, such as `greedy` or
   `postinstall`. It stays in the repo, and is a step of [the checklist](checklist.md): `Brewfile line 3`, with the line
-  itself. Correct it or remove it there. The other apps are installed.
+  itself. Correct it or remove it there, and commit and push that. The other apps are installed.
 - **An app, a package or a tap is code itself.** Homebrew runs it, and
   [the approval of commands](design.md#a-command-is-shown-before-it-runs) doesn't cover it. So look at the list before
   you say yes, above all at a tap that you don't know.

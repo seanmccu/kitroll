@@ -45,7 +45,7 @@ Mac's folder in it, and only uses the branch `main`.
 |---|---|
 | this Mac's `kitroll.toml`, here or on GitHub | keeps it, and the next save commits it if you didn't |
 | it both here and on GitHub | stops. Put what you want to keep in the one here, and undo the change on GitHub |
-| another file in this Mac's folder | puts it back at the next save, apply or compare |
+| another file in this Mac's folder | puts it back at the next save, apply or compare, unless you commit it, here or on GitHub. Then an apply brings it to this Mac, and a save writes over it |
 | anything else, such as a README, `.gitleaksignore` or another Mac's folder | stops until you commit and push it, or undo it |
 | a folder in this Mac's folder into a link, such as `files/` | stops until you remove the link and commit and push that. A save would write where it leads, such as to another Mac's folder |
 
@@ -118,7 +118,7 @@ kitroll doesn't take these. They are errors that say why:
 | Name | Why |
 |---|---|
 | anything in `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.config/1Password`, `.config/op`, `.config/gcloud`, `Library/Keychains` or `Library/Cookies` | it may hold a secret |
-| `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `.curlrc`, `.wgetrc`, `.terraformrc`, `.git-credentials`, `.docker/config.json`, `.config/gh/hosts.yml`, glab's `config.yml`, `rclone.conf`, `.m2/settings.xml`, `.gradle/gradle.properties`, `.claude.json`, `.parsec/user.bin` | it may hold a secret |
+| `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf` and `.my-*.cnf`, `.curlrc`, `.wgetrc`, `.terraformrc`, `.git-credentials`, `.docker/config.json`, `.config/gh/hosts.yml`, glab's `config.yml`, `rclone.conf`, `.m2/settings.xml` and `settings-security.xml`, `.gradle/gradle.properties`, `.claude.json` and its copies, `.parsec/user.bin` | it may hold a secret |
 | the history of a shell, such as `.zsh_history` | it may hold a secret |
 | a key or certificate, such as `*.pem`, `*.key` or `*id_ed25519*`, an `.env` or `.envrc` file, and a name with `secret`, `token`, `credential` or `password` in it | it may hold a secret |
 | `CLAUDE.md`, rules, skills and project memories in `.claude` | [memloft](https://github.com/seanmccu/memloft) syncs them, and two tools can't both write one file. Claude Code's `settings.json` can be listed |
