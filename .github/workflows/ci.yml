@@ -31,15 +31,10 @@ jobs:
   # anyone could run code on those machines.
 
   python:
-    # kitroll is for Macs. Its tests run on Linux too, since they use no real setting or app. With the Python in
-    # .python-version, the oldest pyproject.toml allows. Then the package is built and run from its wheel, outside the
-    # checkout, as a user would install it.
-    name: "Python from .python-version (${{ matrix.system }})"
-    strategy:
-      fail-fast: false
-      matrix:
-        system: [linux, macos]
-    runs-on: [self-hosted, "runshed-${{ matrix.system }}"]
+    # Only on macOS, since kitroll is only for Macs. With the Python in .python-version, the oldest pyproject.toml
+    # allows. Then the package is built and run from its wheel, outside the checkout, as a user would install it.
+    name: Python from .python-version (macos)
+    runs-on: [self-hosted, runshed-macos]
     timeout-minutes: 15
     defaults:
       run:
