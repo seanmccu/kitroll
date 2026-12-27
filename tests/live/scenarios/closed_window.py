@@ -3,6 +3,7 @@ The import is stopped and no copy of the export is left behind. What the apply d
 save takes a change to it. The rest waits, and the next apply does it."""
 
 import shutil
+import subprocess
 
 from machines import MAC, Results, World
 
@@ -25,7 +26,7 @@ def check(world: World, results: Results) -> None:
     temporary.mkdir()
     world.env["TMPDIR"] = str(temporary)
     started, went_on = world.home / "started", world.home / "went-on"
-    slow = f"touch '{started}'; sleep 5; touch '{went_on}'; {APPLY}"
+    slow = f"touch '{started}'; sleep 10; touch '{went_on}'; {APPLY}"
 
     world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
     world.keep(PROFILE)
@@ -36,6 +37,8 @@ def check(world: World, results: Results) -> None:
     world.write(DATABASE, OTHER)
 
     world.kitroll("apply", "--no-confirm", typed="", until=started.exists)
+    running = subprocess.run(["ps", "-axww", "-o", "command="], capture_output=True, text=True, check=True).stdout
+    results.check("the import was stopped", str(went_on) not in running and not went_on.exists())
     results.check("closing the window stops the apply", " INFO exit 130\n" in world.logs())
     left = [str(path.relative_to(temporary)) for path in temporary.glob("kitroll-*/*")]
     results.check("no copy of the app's export is left behind", started.exists() and not left, str(left))
@@ -50,7 +53,6 @@ def check(world: World, results: Results) -> None:
     results.check(
         "a save takes a change to the file, and leaves what waits", has == (EDITED, f"made-up-format-1\n{CHOSEN}")
     )
-    results.check("the import was stopped", not went_on.exists())
     world.kitroll("apply", "--no-confirm")
     here = settings.read_text(encoding="utf-8")
     results.check("the next apply does the import", here == CHOSEN and went_on.exists(), here)
