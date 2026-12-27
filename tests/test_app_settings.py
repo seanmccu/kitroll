@@ -1,4 +1,4 @@
-"""The settings of apps that aren't Apple's: which are saved, what is in a Mac's folder, what an apply sets, and which
+"""The settings of apps that aren't Apple's: which are saved, what is in a Mac's folder, what a restore sets, and which
 apps are gaps.
 All apps are made up, and defaults and the apps that run are stand-ins."""
 
@@ -91,14 +91,14 @@ def save(mac: Mac, folder: Path, choices: MachineFile | None = None) -> dict[str
     return still_waiting(found)
 
 
-def apply(mac: Mac, folder: Path, meanwhile: Callable[[], object] = lambda: None) -> tuple[list[str], dict[str, str]]:
-    """Apply the folder, and return which apps the user was told to close first, and why each item that failed did.
+def restore(mac: Mac, folder: Path, meanwhile: Callable[[], object] = lambda: None) -> tuple[list[str], dict[str, str]]:
+    """Restore the folder, and return which apps the user was told to close first, and why each item that failed did.
     meanwhile is what happens in between."""
     found = look(mac, folder)
     items = [change.saved for change in found.differences if change.saved]
     said = list(found.part.to_close(items))
     meanwhile()
-    results = list(found.part.apply(items))
+    results = list(found.part.restore(items))
     assert [result.name for result in results] == [item.name for item in items]
     return said, {result.name: str(result.problem) for result in results if result.problem}
 
@@ -190,7 +190,7 @@ def test_an_identifier_that_isnt_one_is_refused(identifier: str, mac: Mac) -> No
     assert [item.group for item in part.read()] == [f"setting {VIEWER}"]
     assert mac.asked == [VIEWER] and part.gaps().keys() == {f"setting {identifier}"}
     # And also when the folder has it
-    results = list(part.apply([Item("setting com.example.none theme", 1, group="setting com.example.none")]))
+    results = list(part.restore([Item("setting com.example.none theme", 1, group="setting com.example.none")]))
     assert str(results[0].problem) == "the app isn't on this Mac" and mac.asked == [VIEWER]
 
 
@@ -199,7 +199,7 @@ def test_an_app_that_exports_its_settings_itself_isnt_saved_this_way(mac: Mac, f
     mac.install("Editor", EDITOR, {"theme": "dark"})
     save(mac, folder)
     # What was saved before it had the commands goes. A page to download it from changes nothing
-    choices = MachineFile(apps={VIEWER: App(save="x", apply="x"), EDITOR: App(download="https://example.com")})
+    choices = MachineFile(apps={VIEWER: App(save="x", restore="x"), EDITOR: App(download="https://example.com")})
     save(mac, folder, choices)
     assert (folder / "settings.toml").read_text() == f'["{EDITOR}"]\ntheme = "dark"\n'
 
@@ -219,7 +219,7 @@ def test_a_protected_app_stays_in_the_folder_and_is_a_gap(mac: Mac, folder: Path
     assert gaps([look(mac, folder, {})], []).keys() == {f"setting {VIEWER}"}
     # Closing it wouldn't help
     mac.desktop.running.append(mac.applications / "Viewer.app")
-    assert apply(mac, folder) == ([], waits)
+    assert restore(mac, folder) == ([], waits)
 
 
 def test_each_app_that_needs_full_disk_access_is_named_once(mac: Mac, folder: Path) -> None:
@@ -232,7 +232,7 @@ def test_each_app_that_needs_full_disk_access_is_named_once(mac: Mac, folder: Pa
     assert len(items) == 4 and part.protected(items) == []
     mac.protect(VIEWER)
     mac.protect_from_changes(EDITOR)
-    # What can be read counts only for an apply that is about to set it
+    # What can be read counts only for a restore that is about to set it
     part.read()
     assert part.protected([]) == [f"setting {VIEWER}"]
     assert part.protected(items) == [f"setting {EDITOR}", f"setting {VIEWER}"]
@@ -333,12 +333,12 @@ def test_an_app_whose_config_file_is_listed_is_no_gap(file: str, is_the_apps: bo
 
 
 def test_an_app_that_the_folder_has_settings_of_is_no_gap(mac: Mac, folder: Path) -> None:
-    """They are listed already, as waiting for an apply or as gone."""
+    """They are listed already, as waiting for a restore or as gone."""
     mac.install("Viewer", VIEWER, {"theme": "dark"})
     save(mac, folder)
     mac.set(VIEWER, {})
-    for never_applied in (True, False):
-        found = look(mac, folder, None if never_applied else {})
+    for never_restored in (True, False):
+        found = look(mac, folder, None if never_restored else {})
         assert [change.name for change in found.differences] == [f"setting {VIEWER} theme"] and found.part.gaps() == {}
     save(mac, folder)
     found = look(mac, folder, {})
@@ -359,7 +359,7 @@ def test_without_homebrews_data_the_gaps_have_no_places(error: Exception, mac: M
 def test_homebrews_data_isnt_read_if_no_app_needs_it(mac: Mac) -> None:
     mac.install("Viewer", VIEWER, {"theme": "dark"})
     mac.install("Editor", EDITOR)
-    part = AppSettings(mac.home, mac, MachineFile(apps={EDITOR: App(save="x", apply="x")}), lambda: pytest.fail())
+    part = AppSettings(mac.home, mac, MachineFile(apps={EDITOR: App(save="x", restore="x")}), lambda: pytest.fail())
     part.read()
     assert part.gaps() == {}
 
@@ -392,7 +392,7 @@ def test_a_path_in_the_home_folder_works_for_an_account_with_another_name(
     assert saved == settings(Path("~")) | as_it_is
     monkeypatch.setattr(preferences, "HOME", noa)
     other = Mac(tmp_path / "other", mac.applications)
-    apply(other, folder)
+    restore(other, folder)
     assert other.here(VIEWER) == settings(noa) | as_it_is
     assert look(other, folder).differences == ()
 
@@ -402,10 +402,10 @@ def test_the_option_key_in_a_shortcut_isnt_the_home_folder(mac: Mac, folder: Pat
     mac.install("Viewer", VIEWER, shortcuts)
     save(mac, folder)
     mac.set(VIEWER, {})
-    assert apply(mac, folder) == ([], {}) and mac.here(VIEWER) == shortcuts
+    assert restore(mac, folder) == ([], {}) and mac.here(VIEWER) == shortcuts
 
 
-# Apply
+# Restore
 
 
 @pytest.fixture
@@ -423,8 +423,8 @@ def lost(mac: Mac, folder: Path) -> Mac:
 DONE = {"theme": "dark", "tabs": True, "launchCount": 7}
 
 
-def test_an_apply_sets_what_differs(lost: Mac, folder: Path) -> None:
-    assert apply(lost, folder) == ([], {})
+def test_a_restore_sets_what_differs(lost: Mac, folder: Path) -> None:
+    assert restore(lost, folder) == ([], {})
     assert lost.here(VIEWER) == lost.here(EDITOR) == DONE
     assert sorted(lost.written) == [EDITOR, VIEWER]  # all of an app in one go
     assert look(lost, folder).differences == ()
@@ -434,21 +434,21 @@ def test_an_app_that_runs_is_named_and_its_settings_wait(lost: Mac, folder: Path
     """It would write what it has in its memory over them. The other one, which doesn't run, gets its own."""
     viewer = lost.applications / "Viewer.app"
     lost.desktop.running += [viewer, viewer]
-    said, failed = apply(lost, folder)
+    said, failed = restore(lost, folder)
     assert said == ["Viewer is running"]
-    why = "Viewer is running: close it, and apply again"
+    why = "Viewer is running: close it, and restore again"
     assert failed == {f"setting {VIEWER} tabs": why, f"setting {VIEWER} theme": why}
     assert lost.written == [EDITOR] and lost.here(EDITOR) == DONE
 
 
 def test_an_app_that_is_closed_after_it_was_named_gets_its_settings(lost: Mac, folder: Path) -> None:
     lost.desktop.running.append(lost.applications / "Viewer.app")
-    assert apply(lost, folder, lost.desktop.running.clear) == (["Viewer is running"], {})
+    assert restore(lost, folder, lost.desktop.running.clear) == (["Viewer is running"], {})
     assert lost.here(VIEWER) == lost.here(EDITOR) == DONE
 
 
 def test_an_app_that_was_started_since_waits(lost: Mac, folder: Path) -> None:
-    said, failed = apply(lost, folder, lambda: lost.desktop.running.append(lost.applications / "Viewer.app"))
+    said, failed = restore(lost, folder, lambda: lost.desktop.running.append(lost.applications / "Viewer.app"))
     assert said == [] and failed.keys() == {f"setting {VIEWER} tabs", f"setting {VIEWER} theme"}
     assert lost.written == [EDITOR]
 
@@ -456,7 +456,7 @@ def test_an_app_that_was_started_since_waits(lost: Mac, folder: Path) -> None:
 def test_an_app_with_nothing_to_set_isnt_named(lost: Mac, folder: Path) -> None:
     lost.set(VIEWER, {"theme": "dark", "tabs": True})
     lost.desktop.running.append(lost.applications / "Viewer.app")
-    assert apply(lost, folder) == ([], {}) and lost.written == [EDITOR]
+    assert restore(lost, folder) == ([], {}) and lost.written == [EDITOR]
 
 
 def test_the_app_that_kitroll_runs_in_needs_another_way(
@@ -464,20 +464,20 @@ def test_the_app_that_kitroll_runs_in_needs_another_way(
 ) -> None:
     monkeypatch.setenv(STARTED_BY, VIEWER)
     lost.desktop.running += [lost.applications / f"{name}.app" for name in ("Viewer", "Editor")]
-    said, failed = apply(lost, folder)
+    said, failed = restore(lost, folder)
     way = "Viewer is running, and kitroll runs in it: close it, and run kitroll in another terminal or over SSH"
     assert said == ["Editor is running", way] and lost.written == []
-    assert failed[f"setting {VIEWER} tabs"] == way and failed[f"setting {EDITOR} tabs"].endswith("apply again")
+    assert failed[f"setting {VIEWER} tabs"] == way and failed[f"setting {EDITOR} tabs"].endswith("restore again")
 
 
 def test_an_app_is_a_step_only_while_it_runs(lost: Mac, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Whatever the reason was when an apply came to it."""
+    """Whatever the reason was when a restore came to it."""
     found = look(lost, folder)
     waits = [(change.saved, "the app isn't on this Mac") for change in found.differences if change.saved]
     settings = [item.name for item, _ in waits if item.group == f"setting {VIEWER}"]
     assert settings and len(settings) < len(waits) and found.part.to_do(waits) == {}
     lost.desktop.running.append(lost.applications / "Viewer.app")
-    close = Step("close Viewer", "with Quit in its menu, so that an apply can set its settings", then_apply=True)
+    close = Step("close Viewer", "with Quit in its menu, so that a restore can set its settings", then_restore=True)
     assert found.part.to_do(waits) == dict.fromkeys(settings, close)
     # Closing the one that kitroll runs in would stop kitroll
     monkeypatch.setenv(STARTED_BY, VIEWER)
@@ -489,14 +489,14 @@ def test_an_app_is_a_step_only_while_it_runs(lost: Mac, folder: Path, monkeypatc
 
 def test_an_app_that_isnt_installed_waits(lost: Mac, folder: Path) -> None:
     (lost.applications / "Viewer.app").rename(lost.applications / "Viewer")
-    _, failed = apply(lost, folder)
+    _, failed = restore(lost, folder)
     assert failed == dict.fromkeys((f"setting {VIEWER} tabs", f"setting {VIEWER} theme"), "the app isn't on this Mac")
     assert VIEWER not in lost.asked and lost.here(EDITOR) == DONE
 
 
 def test_nothing_is_set_if_kitroll_cant_tell_what_runs(lost: Mac, folder: Path) -> None:
     lost.desktop.fails = True
-    said, failed = apply(lost, folder)
+    said, failed = restore(lost, folder)
     assert said == [] and len(failed) == 4 and lost.written == []
     assert set(failed.values()) == {"kitroll can't tell which apps are running: osascript failed (exit 1)"}
 
@@ -507,7 +507,7 @@ def test_what_macos_doesnt_keep_fails_without_its_value_and_the_others_go_on(mac
     save(mac, folder)
     mac.set("com.example.broken", {})
     mac.set(VIEWER, {})
-    _, failed = apply(mac, folder)
+    _, failed = restore(mac, folder)
     assert failed.keys() == {"setting com.example.broken theme"} and mac.here(VIEWER) == {"theme": "made-up-value"}
     assert "macOS didn't keep" in str(failed) and "made-up-value" not in str(failed)
 

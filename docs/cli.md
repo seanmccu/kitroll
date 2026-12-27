@@ -11,13 +11,12 @@ and for the [keys of `kitroll.toml`](settings-repo.md#kitrolltoml).
 
 | Command | What it does | What it changes |
 |---|---|---|
-| [`kitroll add-mac`](#add-mac) | adds this Mac to the settings repo as a new one, and saves what is on it | the settings repo, `~/.kitroll` |
-| [`kitroll restore-mac`](#restore-mac) | makes this Mac one that the settings repo has, and applies what it has. For a Mac that was wiped, or a new one in its place | this Mac, `~/.kitroll` |
+| [`kitroll add`](#add) | adds this Mac to the settings repo as a new one, and saves what is on it | the settings repo, `~/.kitroll` |
 | [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
-| [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
+| [`kitroll restore`](#restore) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac. With a URL, for a Mac that was wiped or a new one in its place: makes it one that the repo has first | this Mac, `~/.kitroll` |
 | [`kitroll compare`](#compare) | shows what differs from another Mac in the settings repo, asks what to take, and gets it | this Mac, and its folder in the settings repo |
 | [`kitroll checklist`](#checklist) | goes through what only you can do on this Mac, and opens the right place for each step | nothing |
-| [`kitroll status`](#status) | shows what differs, what waits for an apply and what isn't saved | nothing |
+| [`kitroll status`](#status) | shows what differs, what waits for a restore and what isn't saved | nothing |
 | [`kitroll config`](#config) | shows the settings and where each came from | nothing |
 
 `kitroll` with no command prints the help.
@@ -78,8 +77,8 @@ A command that needs an answer asks on standard error, and reads the answer from
 are a terminal, and without `--quiet`, so it never waits for an answer in a script. Every question has an option to use
 instead, such as `--no-confirm`: with that one, a command goes ahead with what it lists, without asking. It is no answer
 to anything else, such as what this Mac is called, or [whether somebody is signed in to the App
-Store](apps.md#what-an-apply-does). Only the questions of [`checklist`](#checklist) have no option, since
-they decide nothing. `restore-mac` leaves them out with `--no-confirm`.
+Store](apps.md#what-a-restore-does). Only the questions of [`checklist`](#checklist) have no option, since
+they decide nothing. `restore` leaves them out with `--no-confirm`.
 
 | Question | Answers |
 |---|---|
@@ -88,7 +87,7 @@ they decide nothing. `restore-mac` leaves them out with `--no-confirm`.
 | `<question> [numbers such as 3 5-8, or Return for none]` | any numbers from the list above it, and ranges of them. Only Return picks none |
 | `<question> [Return opens it, n is the next step, q stops]` | only Return, or one of the letters. Ctrl+D stops too |
 
-An answer that doesn't fit is asked again, also if only a part of it is wrong. [`add-mac`](#the-list-in-your-editor)
+An answer that doesn't fit is asked again, also if only a part of it is wrong. [`add`](#the-list-in-your-editor)
 also opens a list in your editor.
 
 Without an answer, the command stops there and exits with 1, and the error names the option to use instead. Only
@@ -105,7 +104,7 @@ In a terminal, work that takes longer than a second shows what is being done and
 `kitroll: pulling the settings repo... 12s`. It is one line on standard error, and it is gone once the work is done.
 `--quiet`, `--verbose` and `--json` turn it off.
 
-An apply shows it without the time, as a line that stays as it is. Installing an app can ask for your password at the
+A restore shows it without the time, as a line that stays as it is. Installing an app can ask for your password at the
 terminal, and a line that moves would go over that question.
 
 ### The log
@@ -162,48 +161,48 @@ rest:
 
 - **It names the app that kitroll runs in,** if macOS says which one that is. Over SSH, it says where the switch for SSH
   is.
-- **What an apply couldn't set is in it too,** if there is something to apply: the settings for accessibility can be read
-  without Full Disk Access.
-- **It is no error by itself,** and it is shown with `--quiet` too. `status --json` has it as the `advice` for each name.
+- **What a restore couldn't set is in it too,** if there is something to restore: the settings for accessibility can be
+  read without Full Disk Access.
+- **It is no error by itself,** and it is shown with `--quiet` too. `status --json` has it as the `advice` for each
+  name.
 - **What apps were allowed is in it as `permission`:** kitroll can read macOS's record of that only with Full Disk
   Access.
 - **What `skip` names isn't in it.** `permission` under `skip` leaves out all that apps were allowed.
-- **[`checklist`](#checklist) has it as a step instead,** if something waits for an apply because of it.
+- **[`checklist`](#checklist) has it as a step instead,** if something waits for a restore because of it.
 
 [full-disk-access.md](full-disk-access.md) says what else the access allows, and what works without it.
 
 ### Commands in `kitroll.toml`
 
 An app that only exports its settings itself has [two commands](app-settings.md#a-pair-of-commands) in this Mac's
-`kitroll.toml`. They run only once you have approved them on this Mac. `save` and `apply` are for that, and
-[`restore-mac`](#restore-mac), since it ends with an apply: they show in full those that are new here or have changed,
-and ask, before they look at the Mac:
+`kitroll.toml`. They run only once you have approved them on this Mac. `save` and `restore` are for that: they show in
+full those that are new here or have changed, and ask, before they look at the Mac:
 
 ```
 ==> New or changed commands in kitroll.toml
     !! export com.example.viewer: save: viewer --export "$KITROLL_FILE"
-    !! export com.example.viewer: apply: viewer --import "$KITROLL_FILE"
+    !! export com.example.viewer: restore: viewer --import "$KITROLL_FILE"
 Run these on this Mac, now and from then on? [y/N]
 ```
 
-- **`--approve-commands` answers it,** in `save` and `apply`. The commands are shown all the same, also with `--quiet`,
-  and then run. It is only about the commands: `save` and `apply` still ask about their list.
+- **`--approve-commands` answers it,** in `save` and `restore`. The commands are shown all the same, also with
+  `--quiet`, and then run. It is only about the commands: `save` and `restore` still ask about their list.
 - **`--no-confirm` doesn't approve them.** It is about the list of changes. With only `--no-confirm` or `--quiet`, or
   without somebody to ask, as in a script, nothing new or changed runs. A line names the apps that this is about.
-- **An approval counts until one of the app's two commands changes.** Until then they run in every `save` and `apply`,
+- **An approval counts until one of the app's two commands changes.** Until then they run in every `save` and `restore`,
   and `status`, `compare` and `checklist` run the one that exports. `~/.kitroll/approved.json` remembers it.
-- **Without an approval, the rest goes on.** Those apps wait, and the next `save` or `apply` asks again. An apply that
-  has something for one of them lists it as failed, with that reason.
+- **Without an approval, the rest goes on.** Those apps wait, and the next `save` or `restore` asks again. A restore
+  that has something for one of them lists it as failed, with that reason.
 - **No other command shows them, asks or approves.** `status` names the apps whose commands weren't approved.
 
 In a command, a character that can't be seen is written out, such as `\x1b`.
 
 ## The commands
 
-### add-mac
+### add
 
 ```
-kitroll add-mac <repo-url> [--name NAME] [--no-confirm]
+kitroll add <repo-url> [--name NAME] [--no-confirm]
 ```
 
 Adds this Mac to the settings repo as a new one, and saves what is on it. The settings repo is a private git repo of
@@ -222,7 +221,7 @@ your own. It can be empty: then this is the first Mac in it.
 6. It writes `repo.url` and `machine.name` to the settings file.
 
 ```
-$ kitroll add-mac https://github.com/you/my-macs.git --name laptop
+$ kitroll add https://github.com/you/my-macs.git --name laptop
 kitroll: waiting until you close the list in your editor
 ==> To save
     2 apps, 1 setting, 14 app settings
@@ -245,7 +244,8 @@ It refuses:
 - a repo that is public, or that it can't tell is private. That is checked again before every push;
 - a URL that isn't an HTTPS or SSH one, or that has a user name, password or token in it. git has to be signed in
   already: kitroll never asks for a password;
-- a name that the repo has. If this Mac is that one, use [`kitroll restore-mac`](#restore-mac);
+- a name that the repo has. If this Mac is that one, use
+  [`kitroll restore`](#a-mac-that-was-wiped-or-replaced);
 - a Mac that is set up already.
 
 #### The list in your editor
@@ -280,62 +280,7 @@ setting com.example.viewer  # 212 app settings
   deletes a line, `:wq` saves the file and closes it. One with a window of its own has to wait until you close the file:
   `git config --global core.editor "code --wait"`.
 - **Only you can read the file,** and it is deleted once you close it. If the scan for secrets then stops the save, the
-  next `kitroll add-mac` starts with the whole list again.
-
-### restore-mac
-
-```
-kitroll restore-mac <repo-url> [--name NAME] [--no-confirm]
-```
-
-Makes this Mac one that the settings repo has, with its name and its folder, and applies what that has. It is for a Mac
-that was wiped, or a new one in its place. It doesn't undo an apply: what one replaced is in `~/.kitroll/backup`, and no
-command puts that back.
-
-1. It clones the repo, as [`add-mac`](#add-mac) does.
-2. `--name` says which Mac of the repo this one is, and so does `machine.name` in the [settings](#settings). Without
-   either, it takes the only Mac in the repo, and says so. If there are several, it stops, and lists them with when each
-   was last saved.
-3. It writes `repo.url` and `machine.name` to the settings file. From here on, this Mac is set up.
-4. It goes on as [`kitroll apply`](#apply) does: it lists what it would change on this Mac, asks, and does it.
-5. It ends with [the checklist](#checklist), for what is left to you.
-
-```
-$ kitroll restore-mac https://github.com/you/my-macs.git --name desktop
-==> This Mac is set up as desktop
-    to do the rest later, run kitroll apply
-==> To apply
-    file .zprofile: new
-    cask viewer: new
-    setting com.apple.dock tilesize: new: 45.0
-Apply this to this Mac? [y/N] y
-==> Applying
-    ok file .zprofile
-    ok cask viewer
-    ok setting com.apple.dock tilesize
-==> Step 1 of 1: Clone your repos
-Go on? [Return or n is the next step, q stops]
-```
-
-- **The checklist comes too if something failed, or if there was nothing to apply.** It doesn't after a no. If you stop
-  it with `q`, `kitroll checklist` shows it again.
-- **With `--no-confirm` or without a terminal,** it ends with one line in place of the checklist, which says how many
-  steps that has. Your own `steps` count here, unlike in the line of [`apply`](#apply): none of them is done on a Mac
-  that was just restored.
-- **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
-- **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with
-  [`add-mac`](#add-mac).
-- **After a no, or if the apply is stopped, this Mac is set up all the same.** What wasn't applied waits for
-  [`kitroll apply`](#apply), and a save before that leaves it in the folder.
-- **With `--no-confirm` it applies what it lists without asking.** Without a terminal it needs that option, and says so
-  before it does anything.
-- **[Commands](#commands-in-kitrolltoml) in the `kitroll.toml` that it gets are new on this Mac,** so it shows them and
-  asks. With `--no-confirm` they don't run, and it names them: `kitroll apply --approve-commands` runs them later.
-- **The exit code is the one of the apply:** 1 if something failed there, although this Mac is set up.
-
-If it stops before it says that this Mac is set up, this Mac is as it was.
-
-It refuses the same repos, URLs and Macs as `add-mac`, and a name that the repo doesn't have.
+  next `kitroll add` starts with the whole list again.
 
 ### save
 
@@ -352,7 +297,7 @@ $ kitroll save
     kitroll.toml: changed
     file .vimrc: new
     file .zprofile: changed
-==> Waiting for an apply
+==> Waiting for a restore
     file .gitconfig: it can't be written: Permission denied
 Save this to the settings repo? [y/N] y
 ==> Saved desktop: 2 config files, kitroll.toml
@@ -365,7 +310,7 @@ Save this to the settings repo? [y/N] y
 | `gone` | takes it out of the folder, because this Mac doesn't have it any more, `kitroll.toml` no longer lists the file or has the commands for it, or its address has [a sign-in](apps.md#what-is-saved) in it |
 | `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it, or because the app has [commands](#commands-in-kitrolltoml) now and it is one of its settings |
 
-- **What waits for an apply stays in the folder.** [design.md](design.md#what-waits) says what waits and why.
+- **What waits for a restore stays in the folder.** [design.md](design.md#what-waits) says what waits and why.
 - **Close your apps before,** since some store a change only as they quit.
   [app-settings.md](app-settings.md#close-your-apps-first) has more about that.
 - **What it adds of an app is listed by name,** each setting on a line, so that you see what gets into the repo. What
@@ -384,24 +329,24 @@ Save this to the settings repo? [y/N] y
   does.
 - **Other Macs' folders are never changed.**
 
-### apply
+### restore
 
 ```
-kitroll apply [--no-confirm] [--approve-commands]
+kitroll restore [<repo-url>] [--name NAME] [--no-confirm] [--approve-commands]
 ```
 
 Makes this Mac match its folder in the settings repo. It gets what the repo has, lists what it would change here, asks,
-and does it.
+and does it. On a Mac that isn't set up, it takes [the URL of the repo](#a-mac-that-was-wiped-or-replaced).
 
 ```
-$ kitroll apply
-==> To apply
+$ kitroll restore
+==> To restore
     file .vimrc: new
     file .zprofile: changed
 ==> Only on this Mac, and not saved
     file .gitconfig
-Apply this to this Mac? [y/N] y
-==> Applying
+Restore this on this Mac? [y/N] y
+==> Changing this Mac
     ok file .vimrc
     ok file .zprofile
 ==> What this replaced is in /Users/you/.kitroll/backup/20260102-090000
@@ -417,39 +362,88 @@ Apply this to this Mac? [y/N] y
 - **`changed` in the list can be about something that a save leaves out too,** or that macOS set by itself. `new` means
   that this Mac has nothing there.
 - **If something fails, the rest goes on.** What failed is listed at the end, with why, and the exit code is 1. It waits
-  for the next apply, and a save leaves it in the folder until then.
+  for the next restore, and a save leaves it in the folder until then.
 - **Apps are installed by Homebrew,** which can take long and may ask for your password. If some are from the App Store,
   kitroll first asks whether somebody is signed in there, and without a yes they wait.
-  [apps.md](apps.md#what-an-apply-does) has the details.
+  [apps.md](apps.md#what-a-restore-does) has the details.
 - **macOS settings** are set together, and then the Dock, Finder and others that need it are restarted, once each. If
-  one takes effect only after you sign out, the apply says so at its end, and names it.
+  one takes effect only after you sign out, the restore says so at its end, and names it.
   [macos-settings.md](macos-settings.md#when-a-setting-takes-effect) has the details.
-- **The settings of an app that runs wait.** The apply names each one before the question, also with `--no-confirm` and
-  `--quiet`. Close them and answer yes, and they get their settings in the same apply. kitroll never quits or starts an
-  app. [app-settings.md](app-settings.md#close-your-apps-first) has the details.
+- **The settings of an app that runs wait.** The restore names each one before the question, also with `--no-confirm`
+  and `--quiet`. Close them and answer yes, and they get their settings in the same restore. kitroll never quits or
+  starts an app. [app-settings.md](app-settings.md#close-your-apps-first) has the details.
 - **The settings of an app are one line,** as in [`compare`](#compare), also when they fail or wait:
 
   ```
-  ==> To apply
+  ==> To restore
       setting com.apple.dock tilesize: 36.0 -> 45.0
       setting com.example.viewer: 212 app settings
   ==> Close these first, or their settings will wait
       !! Viewer is running
-  Apply this to this Mac? [y/N]
+  Restore this on this Mac? [y/N]
   ```
 - **An app with [commands](#commands-in-kitrolltoml) imports what was saved itself.** If that fails, the reason says
   where the file is, so that you can import it by hand.
-- **What kitroll can't do itself is on [the checklist](#checklist),** and the apply ends with how many steps that has.
+- **What kitroll can't do itself is on [the checklist](#checklist),** and the restore ends with how many steps that has.
   It waits until this Mac has it. The checklist and [`status`](#status) have the value to set:
 
   ```
   ==> 2 steps are left to you: run kitroll checklist
   ```
 
-  There is no such line if the only step is to apply again, since the apply has just listed what failed. Your own
-  `steps` don't count either: kitroll can't tell whether they are done, and would name them after every apply.
-- **If it is stopped halfway,** such as when an SSH connection drops, the rest waits for the next apply.
+  There is no such line if the only step is to restore again, since the restore has just listed what failed. Your own
+  `steps` don't count either: kitroll can't tell whether they are done, and would name them after every restore.
+- **If it is stopped halfway,** such as when an SSH connection drops, the rest waits for the next restore.
 - **It changes nothing in the settings repo.**
+- **It isn't an undo.** What one replaced is in `~/.kitroll/backup`, and no command puts that back.
+
+#### A Mac that was wiped or replaced
+
+With the URL of the settings repo, `restore` first makes this Mac one that the repo has, with its name and its folder.
+It is for a Mac that was wiped, or a new one in its place.
+
+1. It clones the repo, as [`add`](#add) does.
+2. `--name` says which Mac of the repo this one is, and so does `machine.name` in the [settings](#settings). Without
+   either, it takes the only Mac in the repo, and says so. If there are several, it stops, and lists them with when each
+   was last saved.
+3. It writes `repo.url` and `machine.name` to the settings file. From here on, this Mac is set up.
+4. It goes on as without a URL: it lists what it would change on this Mac, asks, and does it.
+5. It ends with [the checklist](#checklist), for what is left to you.
+
+```
+$ kitroll restore https://github.com/you/my-macs.git --name desktop
+==> This Mac is set up as desktop
+    to do the rest later, run kitroll restore
+==> To restore
+    file .zprofile: new
+    cask viewer: new
+    setting com.apple.dock tilesize: new: 45.0
+Restore this on this Mac? [y/N] y
+==> Changing this Mac
+    ok file .zprofile
+    ok cask viewer
+    ok setting com.apple.dock tilesize
+==> Step 1 of 1: Clone your repos
+Go on? [Return or n is the next step, q stops]
+```
+
+- **The checklist comes too if something failed, or if there was nothing to restore.** It doesn't after a no. If you
+  stop it with `q`, `kitroll checklist` shows it again.
+- **With `--no-confirm` or without a terminal,** it ends with one line in place of the checklist, which says how many
+  steps that has. Your own `steps` count here, unlike later: none of them is done on a Mac that was just set up.
+- **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
+- **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with [`add`](#add).
+- **After a no, or if it is stopped, this Mac is set up all the same.** What it didn't get waits for `kitroll restore`
+  without the URL, and a save before that leaves it in the folder.
+- **Without a terminal it needs `--no-confirm`,** and says so before it does anything.
+- **[Commands](#commands-in-kitrolltoml) in the `kitroll.toml` that it gets are new on this Mac,** so it shows them and
+  asks. With only `--no-confirm` they don't run, and it names them.
+- **The exit code is 1 if something failed,** although this Mac is set up.
+
+If it stops before it says that this Mac is set up, this Mac is as it was.
+
+It refuses the same repos, URLs and Macs as `add`, and a name that the repo doesn't have. `--name` without a URL is
+wrong usage.
 
 ### compare
 
@@ -467,8 +461,8 @@ $ kitroll compare
     laptop (this Mac), last saved 3 hours ago
 ```
 
-What you choose is written to this Mac's folder, committed and pushed, and then applied to this Mac. Your answer is the
-go-ahead: there is no second question. Nothing is chosen at first: just press Return to take nothing.
+What you choose is written to this Mac's folder, committed and pushed, and then set or installed on this Mac. Your
+answer is the go-ahead: there is no second question. Nothing is chosen at first: just press Return to take nothing.
 
 ```
 $ kitroll compare desktop
@@ -489,7 +483,7 @@ $ kitroll compare desktop
     cask editor
 Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 1 3
 ==> Saved laptop: taken from desktop, 1 config file, 2 settings
-==> Applying
+==> Changing this Mac
     ok file .zprofile
     ok setting com.apple.dock autohide
     ok setting com.apple.dock tilesize
@@ -511,20 +505,20 @@ and not on desktop".
   [`settings.toml` or `data/`](settings-repo.md#the-files-kitroll-writes).
 - **Without a terminal and without `--take`** it shows what differs, changes nothing and exits with 0.
 - **It only adds and changes.** What only this Mac has is listed without a number, and stays.
-- **Nothing else is saved or applied.** What you changed on this Mac and didn't save is still not saved, and what waits
-  still waits.
+- **Nothing else is saved or changed here.** What you changed on this Mac and didn't save is still not saved, and what
+  waits still waits.
 - **A config file has to be under `files` in this Mac's `kitroll.toml` first,** because kitroll never writes that file.
   Add what the list says, in the file it names, and run `compare` again. The edit doesn't have to be saved before: it
   goes into the same commit.
-- **What another Mac's app exported needs that app's `save` and `apply` in this Mac's `kitroll.toml` first,** in the
+- **What another Mac's app exported needs that app's `save` and `restore` in this Mac's `kitroll.toml` first,** in the
   same way. The other Mac's `kitroll.toml` has them.
 - **What `skip` names on this Mac isn't listed,** and neither is what has [a sign-in](apps.md#what-is-saved) in its
   address.
-- **What it replaces is kept, and what fails or is left to you waits,** as in [`apply`](#apply).
-- **The settings of an app that runs wait, as in `apply`.** Before the question, it names each app in the list that has
-  to be closed, and with `--take` only those that you take from.
+- **What it replaces is kept, and what fails or is left to you waits,** as in [`restore`](#restore).
+- **The settings of an app that runs wait, as in `restore`.** Before the question, it names each app in the list that
+  has to be closed, and with `--take` only those that you take from.
 - **If it stops before the commit,** such as at a secret, this Mac and the repo are as they were. If it stops after
-  that, such as when the push fails, what you took waits for [`kitroll apply`](#apply). The next save pushes it.
+  that, such as when the push fails, what you took waits for [`kitroll restore`](#restore). The next save pushes it.
 - **Harmless text that gitleaks takes for a secret** needs a line of its own in `.gitleaksignore`, also if there is one
   for the other Mac already: a line there counts for one Mac's folder.
   [settings-repo.md](settings-repo.md#when-gitleaks-takes-something-harmless-for-a-secret) has more about that file.
@@ -538,10 +532,10 @@ kitroll checklist
 ```
 
 Goes through what only you can do on this Mac, one step at a time: apps to download, what to allow an app, settings that
-need an administrator, what an apply waits for, such as an app to close, and your own `steps` from
+need an administrator, what a restore waits for, such as an app to close, and your own `steps` from
 [`kitroll.toml`](settings-repo.md#kitrolltoml). [checklist.md](checklist.md) says what is on it, and why.
-[`restore-mac`](#restore-mac) ends with it. It changes nothing and doesn't use the network: like [`status`](#status), it
-goes by what the last save or apply got from the settings repo.
+[`restore`](#a-mac-that-was-wiped-or-replaced) with a URL ends with it. It changes nothing and doesn't use the network:
+like [`status`](#status), it goes by what the last save or restore got from the settings repo.
 
 ```
 $ kitroll checklist
@@ -568,8 +562,8 @@ Go on? [Return or n is the next step, q stops]
 kitroll status [--json]
 ```
 
-Shows what a save would change, what waits for an apply, and what kitroll sees on this Mac and doesn't save. It changes
-nothing and doesn't use the network, so it can't know what was pushed since the last save or apply. For an app with
+Shows what a save would change, what waits for a restore, and what kitroll sees on this Mac and doesn't save. It changes
+nothing and doesn't use the network, so it can't know what was pushed since the last save or restore. For an app with
 [commands](#commands-in-kitrolltoml) that were approved on this Mac, it runs the one that exports its settings.
 
 ```
@@ -577,7 +571,7 @@ $ kitroll status
 ==> desktop, last saved 2 days ago
 ==> To save
     file .zprofile: changed
-==> Waiting for an apply
+==> Waiting for a restore
     file .vimrc
 ==> Seen, not saved
     !! file .gitconfig: to keep it, add it to files in kitroll.toml
@@ -585,7 +579,7 @@ $ kitroll status
 ```
 
 What is only different is under "To save", because kitroll can't tell which side is newer:
-[an apply](design.md#which-side-wins) would put back what the folder has. The settings of an app that leave the folder
+[a restore](design.md#which-side-wins) would put back what the folder has. The settings of an app that leave the folder
 or wait are one line, as in [`save`](#save).
 
 "Seen, not saved" also names each app that kitroll found no settings of, with
@@ -664,7 +658,7 @@ The settings file is this Mac's own. It is never synced.
 | `KITROLL_CONFIG` | names another settings file, as `--config` does |
 | `KITROLL_HOME` | names another home folder than `~/.kitroll` |
 | `KITROLL_DEBUG` | any value but `0` does what `--verbose` does |
-| `KITROLL_FILE` | names the file for an app's [`save` and `apply` commands](app-settings.md#a-pair-of-commands). Only kitroll sets it, for the command. If it is set before kitroll starts, such as in a shell where you tried a command, kitroll stops with an error |
+| `KITROLL_FILE` | names the file for an app's [`save` and `restore` commands](app-settings.md#a-pair-of-commands). Only kitroll sets it, for the command. If it is set before kitroll starts, such as in a shell where you tried a command, kitroll stops with an error |
 
 ## The home folder
 
@@ -674,8 +668,8 @@ The settings file is this Mac's own. It is never synced.
 |---|---|
 | `config.toml` | the [settings](#settings) |
 | `repo/` | the clone of the [settings repo](settings-repo.md) |
-| `repo.new/` | the clone while `add-mac` or `restore-mac` is working on it |
-| `backup/` | what each [apply](#apply) and [compare](#compare) replaced, in a folder for each. It can hold private values |
+| `repo.new/` | the clone while `add` or `restore` is working on it |
+| `backup/` | what each [restore](#restore) and [compare](#compare) replaced, in a folder for each. It can hold private values |
 | `approved.json` | which [commands in `kitroll.toml`](#commands-in-kitrolltoml) may run on this Mac: a hash of them for each app, and not their text |
 | `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |
 | `logs/` | the [logs](#the-log) |

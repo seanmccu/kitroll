@@ -10,7 +10,7 @@ from kitroll import waiting as waiting_list
 from kitroll.errors import KitrollError
 from kitroll.parts import Item, Part, Result, Step
 
-INTERRUPTED = "the last apply stopped before it"
+INTERRUPTED = "the last restore stopped before it"
 
 
 @dataclass(frozen=True)
@@ -20,7 +20,7 @@ class Difference:
     name: str
     here: Item | None  # as this Mac has it
     saved: Item | None  # as the folder has it
-    waiting: bool = False  # for an apply: this Mac never got what the folder has
+    waiting: bool = False  # for a restore: this Mac never got what the folder has
     skipped: bool = False
 
     @property
@@ -36,7 +36,7 @@ class Difference:
         return self.skipped or not self.waiting
 
     @property
-    def for_apply(self) -> bool:
+    def for_restore(self) -> bool:
         """Whether this Mac should get what the folder has, from kitroll or from a person."""
         return self.saved is not None and not self.skipped
 
@@ -53,9 +53,9 @@ class Comparison:
     part: Part
     saved: tuple[Item, ...]  # everything the folder has of this part
     differences: tuple[Difference, ...] = ()  # by name
-    waiting: Mapping[str, str] = field(default_factory=dict)  # what still waits for an apply, and why
+    waiting: Mapping[str, str] = field(default_factory=dict)  # what still waits for a restore, and why
     unsure: Collection[str] = ()  # what of it waits only because the part can't tell now whether this Mac has it
-    problem: KitrollError | None = None  # why this Mac can't be read. A save and an apply leave the part alone then
+    problem: KitrollError | None = None  # why this Mac can't be read. A save and a restore leave the part alone then
     skip: Collection[str] = ()  # what is left out on purpose, by the names of items and groups
 
 
@@ -146,7 +146,7 @@ def gaps(comparisons: Sequence[Comparison], skip: Collection[str]) -> dict[str, 
 
 
 def protected(comparisons: Sequence[Comparison], wanted: Collection[str]) -> list[str]:
-    """What needs Full Disk Access, by the names of items or groups: what can't be read without it, and what an apply
+    """What needs Full Disk Access, by the names of items or groups: what can't be read without it, and what a restore
     couldn't set of what is wanted, by name, or waits for one. Not what is under skip."""
     return [
         name
@@ -172,7 +172,7 @@ def store(comparisons: Sequence[Comparison], folder: Path) -> None:
 
 
 def still_waiting(comparisons: Sequence[Comparison]) -> dict[str, str]:
-    """What waits for an apply, and why."""
+    """What waits for a restore, and why."""
     return {name: why for comparison in comparisons for name, why in comparison.waiting.items()}
 
 
@@ -183,7 +183,7 @@ def never_got(comparisons: Sequence[Comparison]) -> dict[str, str]:
     return {name: why for name, why in still_waiting(comparisons).items() if name not in unsure}
 
 
-def apply(
+def restore(
     comparisons: Sequence[Comparison],
     waiting: Path,
     keep: Callable[[Part, Sequence[Item]], None],
@@ -203,7 +203,7 @@ def apply(
     left = never_got(comparisons)
     todo: list[tuple[Part, list[Item]]] = []
     for comparison in comparisons:
-        items = [d.saved for d in comparison.differences if d.for_apply and d.saved is not None and wanted(d.name)]
+        items = [d.saved for d in comparison.differences if d.for_restore and d.saved is not None and wanted(d.name)]
         left |= {item.name: item.step.text if item.step else held.get(item.name, INTERRUPTED) for item in items}
         todo.append((comparison.part, [item for item in items if not item.step and item.name not in held]))
     # Before anything changes: if this is stopped halfway, a save must not take the rest for something that is gone
@@ -222,12 +222,12 @@ def apply(
 
 
 def _after(found: Comparison, left: Mapping[str, str], wanted: Callable[[str], bool]) -> Comparison:
-    """A comparison after an apply of the wanted items, with what waits then. The others differ as before."""
+    """A comparison after a restore of the wanted items, with what waits then. The others differ as before."""
     waits = {item.name: left[item.name] for item in found.saved if item.name in left}
     differences = tuple(
         replace(d, waiting=d.name in waits)
         for d in found.differences
-        if d.name in waits or not (d.for_apply and wanted(d.name))
+        if d.name in waits or not (d.for_restore and wanted(d.name))
     )
     return replace(found, differences=differences, waiting=waits, unsure=())
 
@@ -240,7 +240,7 @@ def _results(part: Part, items: Sequence[Item], keep: Callable[[Part, Sequence[I
     problem = KitrollError("kitroll can't tell whether this was done")
     try:
         keep(part, items)
-        for result in part.apply(items):
+        for result in part.restore(items):
             open_.remove(result.name)
             yield result
     except (KitrollError, OSError) as e:

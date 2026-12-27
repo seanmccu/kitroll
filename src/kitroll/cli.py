@@ -42,28 +42,30 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="kitroll", description=DESCRIPTION, allow_abbrev=False)
     _add_common_options(p)
     names = p.add_subparsers(title="commands", dest="command", metavar="<command>")
-    add_mac = _add_command(names, "add-mac", "add this Mac to the settings repo as a new one, and save what is on it")
-    restore_mac = _add_command(
-        names,
-        "restore-mac",
-        "make this Mac one that the settings repo has, and apply what it has. For a Mac that was wiped, or a new one "
-        "in its place",
-    )
-    for p_url in (add_mac, restore_mac):
-        p_url.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
-    add_mac.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
-    restore_mac.add_argument(
-        "--name",
-        help="which Mac in the repo this one is. Not needed if there is only one. Nothing in the repo changes",
-    )
+    add = _add_command(names, "add", "add this Mac to the settings repo as a new one, and save what is on it")
+    add.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
+    add.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
-    apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    add_mac.add_argument(
+    restore = _add_command(
+        names,
+        "restore",
+        "show what the settings repo has and this Mac doesn't, ask, and change this Mac. With a URL, for a Mac that "
+        "was wiped or a new one in its place, make it one that the repo has first",
+    )
+    restore.add_argument(
+        "url", metavar="<repo-url>", nargs="?", help="the settings repo, on a Mac that isn't set up. Later without it"
+    )
+    restore.add_argument(
+        "--name",
+        help="with a URL: which Mac in the repo this one is. Not needed if there is only one. Nothing in the repo "
+        "changes",
+    )
+    add.add_argument(
         "--no-confirm", action="store_true", help="save all of what it lists, without an editor to take something out"
     )
-    for p_no_confirm, what in ((restore_mac, "apply"), (save, "save"), (apply, "apply")):
+    for p_no_confirm, what in ((save, "save"), (restore, "restore")):
         p_no_confirm.add_argument("--no-confirm", action="store_true", help=f"{what} what it lists without asking")
-    for p_runs in (save, apply):
+    for p_runs in (save, restore):
         p_runs.add_argument(
             approved.OPTION,
             action="store_true",
@@ -138,6 +140,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "compare" and args.take and args.mac is None:
         p.error("--take needs the Mac to take from: kitroll compare <mac> --take ITEM")
+    if args.command == "restore" and args.name is not None and args.url is None:
+        p.error("--name needs the settings repo: kitroll restore <repo-url> --name NAME")
     home = find(os.environ)
     args.verbose = args.verbose or debug_wanted(os.environ)
     progress = _progress(args)
@@ -245,14 +249,16 @@ def run(
         note=lambda text: None if args.quiet else _message(progress, text),
         on_terminal=_is_terminal(sys.stdout),
     )
-    if args.command == "add-mac":
-        commands.add_mac(kitroll, args.url, args.name, no_confirm=args.no_confirm)
-    elif args.command == "restore-mac":
-        commands.restore_mac(kitroll, args.url, args.name, no_confirm=args.no_confirm)
+    if args.command == "add":
+        commands.add(kitroll, args.url, args.name, no_confirm=args.no_confirm)
     elif args.command == "save":
         commands.save(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
-    elif args.command == "apply":
-        commands.apply(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
+    elif args.command == "restore":
+        approve = args.approve_commands
+        if args.url is None:
+            commands.restore(kitroll, no_confirm=args.no_confirm, approve=approve)
+        else:
+            commands.restore_from(kitroll, args.url, args.name, no_confirm=args.no_confirm, approve=approve)
     elif args.command == "compare":
         commands.compare_with(kitroll, args.mac, args.take)
     elif args.command == "checklist":
@@ -294,8 +300,8 @@ def _question(text: str) -> None:
 
 
 def _print(text: str, stream: TextIO, end: str = "\n") -> None:
-    """Print. A program that has stopped reading, as in kitroll apply | head -1, is no reason to stop halfway. Nor is a
-    terminal that is gone, and what cleans up after that prints too."""
+    """Print. A program that has stopped reading, as in kitroll restore | head -1, is no reason to stop halfway. Nor is
+    a terminal that is gone, and what cleans up after that prints too."""
     try:
         print(text, end=end, file=stream, flush=True)
     except OSError as e:

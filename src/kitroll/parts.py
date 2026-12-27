@@ -41,7 +41,7 @@ class Step:
     todo: str  # such as "download Viewer"
     about: str = ""  # the rest of the sentence, such as "from https://example.com/download"
     opens: Place | None = None  # where to do it. None if there is nothing to open, such as for a command to run
-    then_apply: bool = False  # whether an apply can get the item after it. Without that, the person does all of it
+    then_restore: bool = False  # whether a restore can get the item after it. Without that, the person does all of it
 
     @property
     def text(self) -> str:
@@ -56,7 +56,7 @@ NOT_KNOWN = Step("update kitroll", "since this version doesn't know the setting"
 
 @dataclass(frozen=True)
 class Need:
-    """What an apply needs from a person before it can get an item, if kitroll can't tell whether it is so. An apply
+    """What a restore needs from a person before it can get an item, if kitroll can't tell whether it is so. A restore
     asks, and without a yes the item waits. It is logged, so it never has a value in it."""
 
     question: str
@@ -78,10 +78,10 @@ class Item:
     # Whether a list to choose from has only one line for the group, and none for each item in it. For a group that can
     # have hundreds, which nobody goes through one by one. It is the same for all items of a group
     whole: bool = False
-    # Whether a save takes it out of the folder, also if it waits for an apply, and another Mac can't get it from there.
-    # For what may never be in the settings repo, such as an address with a password in it
+    # Whether a save takes it out of the folder, also if it waits for a restore, and another Mac can't get it from
+    # there. For what may never be in the settings repo, such as an address with a password in it
     to_remove: bool = False
-    need: Need | None = None  # what an apply asks before it gets this. All items with the same one share the question
+    need: Need | None = None  # what a restore asks before it gets this. All items with the same one share the question
 
     @property
     def to_set(self) -> str:
@@ -92,7 +92,7 @@ class Item:
 
 @dataclass(frozen=True)
 class Result:
-    """What came of one item in an apply. Without a problem, this Mac has it now."""
+    """What came of one item in a restore. Without a problem, this Mac has it now."""
 
     name: str
     problem: KitrollError | None = None
@@ -127,28 +127,28 @@ class Part(Protocol):
         ...
 
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
-        """The apps that run now, and have to be closed before an apply can get these items: a line for each, for the
-        user to see before the question. It is logged, so it never has a value in it. An apply looks again, and what
+        """The apps that run now, and have to be closed before a restore can get these items: a line for each, for the
+        user to see before the question. It is logged, so it never has a value in it. A restore looks again, and what
         needs an app that still runs then has that as its problem."""
         ...
 
-    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+    def restore(self, items: Sequence[Item]) -> Iterator[Result]:
         """Get these items on this Mac, and say what came of each as soon as it's known. They come from load, all in one
         call, since some programs do them all at once. One that fails doesn't stop the others. Items with a step aren't
         among them."""
         ...
 
     def replaced(self, items: Sequence[Item]) -> Sequence[Item]:
-        """What this Mac has now that an apply of these items would replace, by the same names: read again, and as it
+        """What this Mac has now that a restore of these items would replace, by the same names: read again, and as it
         is. So it can be private, or what read doesn't understand. It is only for a backup on this Mac, which store
         writes. It never gets in a Difference, where a save would take it, and it has no value to show. If something is
-        there and can't be read, an apply must not replace it: raise a KitrollError, or have the apply fail for it."""
+        there and can't be read, a restore must not replace it: raise a KitrollError, or have that fail for it."""
         ...
 
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
-        """What a person has to do for items that an apply couldn't get, by the names of those, such as closing an app.
+        """What a person has to do for items that a restore couldn't get, by the names of those, such as closing an app.
         They are items without a step of their own that wait, each with why, as the waiting list has it. One that only
-        needs another apply has no step here. Called only after a read that worked."""
+        needs another restore has no step here. Called only after a read that worked."""
         ...
 
     def load(self, folder: Path) -> Sequence[Item]:
@@ -165,7 +165,7 @@ class Part(Protocol):
         ...
 
     def protected(self, items: Sequence[Item]) -> Sequence[str]:
-        """What needs Full Disk Access: what the last read couldn't read without it, and what of these items an apply
+        """What needs Full Disk Access: what the last read couldn't read without it, and what of these items a restore
         couldn't set. By the names of items or groups."""
         ...
 

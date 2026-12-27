@@ -18,7 +18,7 @@ class Shelf:
         self.steps = steps or {}
         self.unreadable: Exception | None = None
         self.failing: dict[str, str] = {}  # what can't be put on the shelf, and why
-        self.stops_at = ""  # where an apply is cut off
+        self.stops_at = ""  # where a restore is cut off
         self.stops_with: BaseException | None = None  # by what. Without it, the rest is just never mentioned
         self.asked: list[list[str]] = []
         self.unsaved: dict[str, str] = {}
@@ -27,7 +27,7 @@ class Shelf:
         self.cant_change: list[str] = []  # and to be set
         self.first: dict[str, str] = {}  # what needs an edit of kitroll.toml first, and which
         self.whole = False  # whether its groups are only taken as a whole
-        self.wanted: list[str] = []  # the items that it was asked what to close for, before the last apply
+        self.wanted: list[str] = []  # the items that it was asked what to close for, before the last restore
         self.by_hand: dict[str, Step] = {}  # what a person has to do for an item that waits
         self.told: list[tuple[str, str]] = []  # what waits, and why, as it was told for the last checklist
         self.runs: Mapping[str, Commands] = {}  # what it runs from kitroll.toml, by the name of the item it is for
@@ -50,7 +50,7 @@ class Shelf:
         self.wanted = [item.name for item in items]
         return [f"{item.name}: its box is open" for item in items if "vase" in item.name]
 
-    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+    def restore(self, items: Sequence[Item]) -> Iterator[Result]:
         self.asked.append([item.name for item in items])
         for item in items:
             if item.name == self.stops_at:
@@ -93,4 +93,4 @@ class Shelf:
 
 
 def keep_nothing(part: Part, items: Sequence[Item]) -> None:
-    """For an apply in a test that isn't about the backup."""
+    """For a restore in a test that isn't about the backup."""

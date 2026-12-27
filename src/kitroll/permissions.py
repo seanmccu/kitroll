@@ -141,7 +141,7 @@ class Permissions:
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
-    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+    def restore(self, items: Sequence[Item]) -> Iterator[Result]:
         """Nothing: every item has a step, so the core gives this none."""
         return iter(())
 

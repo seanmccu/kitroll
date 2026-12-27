@@ -1,6 +1,6 @@
 """kitroll save puts what somebody chose in the settings that hold several things in the settings repo: the Dock's apps
 and folders, keyboard shortcuts, input sources, modifier keys, languages and formats, how Finder shows files, and
-Terminal's profiles. kitroll apply adds that to what the Mac has, and leaves the rest.
+Terminal's profiles. kitroll restore adds that to what the Mac has, and leaves the rest.
 
 This changes settings with defaults, as anybody can, and puts them all back. That an untouched Mac has none of them to
 save is in the scenario macos-settings."""
@@ -102,7 +102,7 @@ def run(world: World, results: Results) -> None:
 
 
 def check(world: World, results: Results, before: dict[tuple[str, str], Any]) -> None:
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     tiles, profiles = before[DOCK, "persistent-apps"], before[TERMINAL, "Window Settings"]
 
     # The first Mac: somebody took out the third app, and added a space and two apps
@@ -182,7 +182,7 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     subprocess.run(["open", "-a", "Terminal"], check=True)
     results.check("Terminal is open", until(lambda: bool(ids("Terminal"))))
     terminal, dock = ids("Terminal"), ids("Dock")
-    world.kitroll("apply", "--no-confirm", fails=True)  # for the app that isn't there
+    world.kitroll("restore", "--no-confirm", fails=True)  # for the app that isn't there
     results.check("the Dock was restarted", restarted("Dock", dock))
     now = settled_dock()
     results.check("the Dock has the apps that are there", now == [app for app in in_dock if app != APP.stem], str(now))
@@ -231,17 +231,17 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     # Once the app is there, it goes in its place, and then nothing is left to do
     APP.mkdir()
     dock = ids("Dock")
-    world.kitroll("apply", "--no-confirm")
+    world.kitroll("restore", "--no-confirm")
     results.check("the Dock was restarted for the last app", restarted("Dock", dock))
     now = settled_dock()
     results.check("the Dock has all apps in their order", now == in_dock, str(now))
     world.kitroll("save", "--no-confirm")  # what this Mac has of its own
     commits, dock = world.commits(), ids("Dock")
     world.kitroll("save", "--no-confirm")
-    world.kitroll("apply", "--no-confirm")
+    world.kitroll("restore", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits and ids("Dock") == dock
-    results.check("a second save and apply find nothing to do", nothing, str(status))
+    results.check("a second save and restore find nothing to do", nothing, str(status))
     found = data(world, TERMINAL, "Window Settings")
     results.check("the last save added this Mac's own profile", found.keys() == {PROFILE, "Clear Dark", OWN_PROFILE})
     views = tomllib.loads(world.saved("settings.toml")).get(FINDER)

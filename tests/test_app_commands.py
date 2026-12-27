@@ -22,7 +22,7 @@ from kitroll.runner import SubprocessRunner
 VIEWER, EDITOR = "com.example.viewer", "com.example.editor"
 EXPORT = f"export {VIEWER}"
 # An app that keeps its settings in a file of its own, and copies that
-PAIR = App(save='cp made-up.db "$KITROLL_FILE"', apply='cp "$KITROLL_FILE" made-up.db')
+PAIR = App(save='cp made-up.db "$KITROLL_FILE"', restore='cp "$KITROLL_FILE" made-up.db')
 UNSURE = "kitroll can't tell whether it worked:"
 SETTINGS = b"made-up-value\x00\xff"  # what an app writes needs to be no text
 
@@ -54,12 +54,12 @@ class Mac:
         store(found, self.folder)
         return still_waiting(found)
 
-    def apply(self) -> dict[str, KitrollError | None]:
-        """Apply the folder, and return what came of each item."""
+    def restore(self) -> dict[str, KitrollError | None]:
+        """Restore the folder, and return what came of each item."""
         found = self.look()
         items = [change.saved for change in found.differences if change.saved and not change.step]
         assert found.part.to_close(items) == ()
-        return {result.name: result.problem for result in found.part.apply(items)}
+        return {result.name: result.problem for result in found.part.restore(items)}
 
 
 @pytest.fixture
@@ -88,29 +88,29 @@ def test_what_an_app_exports_is_saved_as_it_is_and_a_second_save_finds_nothing(
     assert "made-up" not in log and "KITROLL_FILE" not in log
 
 
-def test_an_apply_gives_the_app_what_was_saved_and_a_second_one_finds_nothing(mac: Mac) -> None:
+def test_a_restore_gives_the_app_what_was_saved_and_a_second_one_finds_nothing(mac: Mac) -> None:
     mac.save()
     (mac.home / "made-up.db").write_bytes(b"other")
-    assert mac.apply() == {EXPORT: None}
+    assert mac.restore() == {EXPORT: None}
     assert (mac.home / "made-up.db").read_bytes() == SETTINGS
     assert mac.look().differences == ()
 
 
-@pytest.mark.parametrize("what", ["save", "apply"])
+@pytest.mark.parametrize("what", ["save", "restore"])
 def test_a_command_gets_a_file_in_a_folder_that_only_the_user_can_read_and_that_goes(what: str, mac: Mac) -> None:
     mac.save()
     note = 'echo "$KITROLL_FILE" > where; stat -f %Lp "$(dirname "$KITROLL_FILE")" > mode 2>/dev/null || '
     note += 'stat -c %a "$(dirname "$KITROLL_FILE")" > mode; pwd > here; '
     # It leaves something next to the file too, and breaks its copy
     note += 'touch "$KITROLL_FILE.json"; '
-    save, apply = f'{note}cp made-up.db "$KITROLL_FILE"', f'{note}{PAIR.apply}; echo broken > "$KITROLL_FILE"'
-    mac.apps = {VIEWER: App(save=save if what == "save" else PAIR.save, apply=apply)}
+    save, restore = f'{note}cp made-up.db "$KITROLL_FILE"', f'{note}{PAIR.restore}; echo broken > "$KITROLL_FILE"'
+    mac.apps = {VIEWER: App(save=save if what == "save" else PAIR.save, restore=restore)}
     mac.approve()
     (mac.home / "made-up.db").write_bytes(b"other")
     if what == "save":
         mac.save()
     else:
-        assert mac.apply() == {EXPORT: None}
+        assert mac.restore() == {EXPORT: None}
     file = Path((mac.home / "where").read_text().strip())
     assert file.is_absolute() and not file.is_relative_to(mac.folder) and not file.parent.exists()
     assert (mac.home / "mode").read_text() == "700\n"
@@ -134,7 +134,10 @@ def test_an_export_that_fails_leaves_what_was_saved_and_the_other_apps_go_on(
     assert mac.save() == {}
     install(mac.applications, "Editor", EDITOR)
     (mac.home / "editor.db").write_text("made-up-text")
-    mac.apps = {VIEWER: App(save=save, apply="true"), EDITOR: App(save='cp editor.db "$KITROLL_FILE"', apply="true")}
+    mac.apps = {
+        VIEWER: App(save=save, restore="true"),
+        EDITOR: App(save='cp editor.db "$KITROLL_FILE"', restore="true"),
+    }
     mac.approve()
     assert mac.save() == {EXPORT: why}
     assert mac.saved.read_bytes() == SETTINGS and (mac.folder / f"data/{EDITOR}/export").read_text() == "made-up-text"
@@ -149,13 +152,13 @@ def test_a_command_that_takes_too_long_is_stopped_and_the_reason_says_where_to_l
 ) -> None:
     mac.save()
     monkeypatch.setattr(app_commands, "SECONDS", 0.2)
-    mac.apps = {VIEWER: App(save="sleep 60; echo made-up", apply="sleep 60; echo made-up")}
+    mac.apps = {VIEWER: App(save="sleep 60; echo made-up", restore="sleep 60; echo made-up")}
     mac.approve()
     (why,) = mac.save().values()
     assert why.startswith("its save command took longer than 0.2 s. macOS can be asking on this Mac's screen")
     assert "System Settings > Privacy & Security > Automation" in why
-    (problem,) = mac.apply().values()
-    assert str(problem).startswith("its apply command took longer than 0.2 s. macOS can be asking")
+    (problem,) = mac.restore().values()
+    assert str(problem).startswith("its restore command took longer than 0.2 s. macOS can be asking")
     assert str(problem).endswith(f". To import it by hand, the file is {mac.saved}")
     assert "made-up" not in logged() and mac.saved.read_bytes() == SETTINGS
 
@@ -163,49 +166,49 @@ def test_a_command_that_takes_too_long_is_stopped_and_the_reason_says_where_to_l
 def test_an_import_that_fails_says_where_the_file_is_and_shows_only_errors(mac: Mac, logged: Callable[[], str]) -> None:
     mac.save()
     mac.apps = {
-        VIEWER: App(save="echo x > $KITROLL_FILE", apply='cat "$KITROLL_FILE"; echo made-up-problem >&2; exit 1')
+        VIEWER: App(save="echo x > $KITROLL_FILE", restore='cat "$KITROLL_FILE"; echo made-up-problem >&2; exit 1')
     }
     mac.approve()
-    (problem,) = mac.apply().values()
-    assert str(problem) == f"its apply command failed (exit 1). To import it by hand, the file is {mac.saved}"
+    (problem,) = mac.restore().values()
+    assert str(problem) == f"its restore command failed (exit 1). To import it by hand, the file is {mac.saved}"
     assert problem and problem.unlogged == ":\nmade-up-problem"
-    mac.apps = {VIEWER: App(save="echo x > $KITROLL_FILE", apply='cat "$KITROLL_FILE"; exit 1')}
+    mac.apps = {VIEWER: App(save="echo x > $KITROLL_FILE", restore='cat "$KITROLL_FILE"; exit 1')}
     mac.approve()
-    (problem,) = mac.apply().values()
+    (problem,) = mac.restore().values()
     assert problem and problem.unlogged == ""  # what it printed can be a part of the file
     assert "made-up" not in logged()
 
 
 @pytest.mark.parametrize(
-    ("save", "apply", "why"),
+    ("save", "restore", "why"),
     [
         (PAIR.save, "true", "the app still exports what it did before"),
         # While a question of the app's is on the screen, its export can be empty too
         (f"test ! -e asked && {PAIR.save}", "touch asked", f"{UNSURE} its save command failed (exit 1)"),
         (f"test -e asked || {PAIR.save}", "touch asked", f"{UNSURE} its save command left nothing in $KITROLL_FILE"),
-        ("echo made-up-problem >&2; false", PAIR.apply, f"{UNSURE} its save command failed (exit 1)"),
+        ("echo made-up-problem >&2; false", PAIR.restore, f"{UNSURE} its save command failed (exit 1)"),
     ],
 )
 def test_an_import_that_reports_no_error_counts_only_if_the_app_exports_something_else_after_it(
-    save: str, apply: str, why: str, mac: Mac, logged: Callable[[], str]
+    save: str, restore: str, why: str, mac: Mac, logged: Callable[[], str]
 ) -> None:
     mac.save()
-    mac.apps = {VIEWER: App(save=save, apply=apply)}
+    mac.apps = {VIEWER: App(save=save, restore=restore)}
     mac.approve()
     (mac.home / "made-up.db").write_bytes(b"other")
-    (problem,) = mac.apply().values()
-    says = f"its apply command reported no error, but {why}. To import it by hand, the file is {mac.saved}"
+    (problem,) = mac.restore().values()
+    says = f"its restore command reported no error, but {why}. To import it by hand, the file is {mac.saved}"
     assert str(problem) == says and "made-up" not in logged()
     assert problem and problem.unlogged == (":\nmade-up-problem" if "problem" in save else "")
 
 
-@pytest.mark.parametrize("apply", ["false", "true"])  # the second one reports no error, and imports nothing
-def test_an_import_that_failed_is_left_to_a_person_as_long_as_it_would_fail_again(apply: str, mac: Mac) -> None:
-    mac.apps = {VIEWER: App(save=PAIR.save, apply=apply)}
+@pytest.mark.parametrize("restore", ["false", "true"])  # the second one reports no error, and imports nothing
+def test_an_import_that_failed_is_left_to_a_person_as_long_as_it_would_fail_again(restore: str, mac: Mac) -> None:
+    mac.apps = {VIEWER: App(save=PAIR.save, restore=restore)}
     mac.approve()
     mac.save()
     (mac.home / "made-up.db").write_bytes(b"other")
-    (problem,) = mac.apply().values()
+    (problem,) = mac.restore().values()
     (item,) = mac.look().saved
 
     def to_do(why: str) -> Step | None:
@@ -221,7 +224,7 @@ def test_an_import_that_failed_is_left_to_a_person_as_long_as_it_would_fail_agai
     # With another command it may work, once somebody has approved that
     mac.apps = {VIEWER: PAIR}
     assert to_do(str(problem)) is None
-    mac.apps = {VIEWER: App(save=PAIR.save, apply=apply)}
+    mac.apps = {VIEWER: App(save=PAIR.save, restore=restore)}
     shutil.rmtree(mac.applications / "Viewer.app")
     assert to_do(str(problem)) is None
 
@@ -231,18 +234,20 @@ def test_an_import_runs_also_if_the_app_has_nothing_to_export_yet(mac: Mac) -> N
     mac.save()
     (mac.home / "made-up.db").unlink()
     assert mac.look().waiting == {EXPORT: "its save command failed (exit 1)"}
-    assert mac.apply() == {EXPORT: None}
+    assert mac.restore() == {EXPORT: None}
     assert (mac.home / "made-up.db").read_bytes() == SETTINGS
 
 
-@pytest.mark.parametrize("changed", [App(save="touch ran", apply=PAIR.apply), App(save=PAIR.save, apply="touch ran")])
+@pytest.mark.parametrize(
+    "changed", [App(save="touch ran", restore=PAIR.restore), App(save=PAIR.save, restore="touch ran")]
+)
 def test_a_command_that_wasnt_approved_never_runs(changed: App, mac: Mac) -> None:
     mac.save()
     (mac.home / "made-up.db").write_bytes(b"other")
     mac.apps = {VIEWER: changed}
     why = app_commands.NOT_APPROVED
     assert mac.look().waiting == {EXPORT: why}
-    assert {name: str(problem) for name, problem in mac.apply().items()} == {EXPORT: why}
+    assert {name: str(problem) for name, problem in mac.restore().items()} == {EXPORT: why}
     assert mac.save() == {EXPORT: why} and mac.saved.read_bytes() == SETTINGS
     mac.saved.unlink()
     assert gaps([mac.look()], ()) == {EXPORT: why}
@@ -252,22 +257,22 @@ def test_a_command_that_wasnt_approved_never_runs(changed: App, mac: Mac) -> Non
 def test_nothing_runs_for_an_app_that_isnt_here(mac: Mac) -> None:
     mac.save()
     (mac.applications / "Viewer.app").rename(mac.home / "Viewer.app")
-    mac.apps = {VIEWER: App(save="touch ran", apply="touch ran")}
+    mac.apps = {VIEWER: App(save="touch ran", restore="touch ran")}
     mac.approve()
-    assert {name: str(problem) for name, problem in mac.apply().items()} == {EXPORT: "the app isn't in /Applications"}
+    assert {name: str(problem) for name, problem in mac.restore().items()} == {EXPORT: "the app isn't in /Applications"}
     # As for every app that was removed, what was saved of it goes with the next save
     assert mac.save() == {} and not mac.saved.exists()
     assert gaps([mac.look()], ()) == {EXPORT: "it has commands in kitroll.toml, and the app isn't in /Applications"}
     assert not (mac.home / "ran").exists()
 
 
-def test_an_app_that_the_same_apply_installs_gets_its_settings(mac: Mac) -> None:
+def test_an_app_that_the_same_restore_installs_gets_its_settings(mac: Mac) -> None:
     mac.save()
     (mac.home / "made-up.db").unlink()
     (mac.applications / "Viewer.app").rename(mac.home / "Viewer.app")
     found = mac.look()
     (mac.home / "Viewer.app").rename(mac.applications / "Viewer.app")  # as Homebrew does, before this part's turn
-    assert [result.problem for result in found.part.apply(found.saved)] == [None]
+    assert [result.problem for result in found.part.restore(found.saved)] == [None]
     assert (mac.home / "made-up.db").read_bytes() == SETTINGS
 
 
@@ -276,7 +281,7 @@ def test_an_export_without_commands_is_left_to_a_person(mac: Mac) -> None:
     mac.apps = {VIEWER: App(download="https://example.com")}
     found = mac.look()
     (change,) = found.differences
-    first = f'add save and apply under [app."{VIEWER}"]'
+    first = f'add save and restore under [app."{VIEWER}"]'
     assert change.step and change.step.text == f"{first} in kitroll.toml"
     assert change.saved and found.part.needs_first(change.saved) == first
     assert mac.save() == {} and not mac.saved.exists()  # and a save takes it for something that is gone
@@ -289,7 +294,7 @@ def test_an_export_without_commands_is_left_to_a_person(mac: Mac) -> None:
 def test_skip_leaves_the_commands_out(mac: Mac) -> None:
     mac.save()
     mac.skip = (EXPORT,)
-    mac.apps = {VIEWER: App(save="touch ran", apply="touch ran")}
+    mac.apps = {VIEWER: App(save="touch ran", restore="touch ran")}
     mac.approve()
     assert mac.part().commands() == {}
     assert mac.save() == {} and not mac.saved.exists() and not (mac.home / "ran").exists()
@@ -329,7 +334,7 @@ def test_a_date_in_an_export_can_be_taken_out_by_the_command(mac: Mac) -> None:
     docs = (Path(__file__).resolve().parents[1] / "docs/app-settings.md").read_text(encoding="utf-8")
     (example,) = (line for line in docs.splitlines() if "exportedAt" in line and line.startswith("save = "))
     save = example.removeprefix("save = '''").removesuffix("'''").replace("viewer --export", f"{viewer} --export")
-    mac.apps = {VIEWER: App(save=save, apply="true")}
+    mac.apps = {VIEWER: App(save=save, restore="true")}
     mac.approve()
     mac.save()
     assert json.loads(mac.saved.read_text()) == {"theme": "dark", "zoom": 1.5}
@@ -374,9 +379,11 @@ def test_the_pair_for_bettertouchtool_in_the_docs(mac: Mac, answer: str, works: 
     (table,) = (part for part in docs.split("```") if part.startswith('toml\n[app."com.hegenberg.BetterTouchTool"]'))
     (pair,) = tomllib.loads(table.removeprefix("toml\n"))["app"].values()
     real = "/Applications/BetterTouchTool.app/Contents/SharedSupport/bin:"
-    save, apply = (pair[what].replace(real, f"{program.parent}:") for what in ("save", "apply"))
-    assert all(command.count(f"{program.parent}:") == 1 and "/Applications" not in command for command in (save, apply))
-    mac.apps = {VIEWER: App(save=save, apply=apply)}
+    save, restore = (pair[what].replace(real, f"{program.parent}:") for what in ("save", "restore"))
+    assert all(
+        command.count(f"{program.parent}:") == 1 and "/Applications" not in command for command in (save, restore)
+    )
+    mac.apps = {VIEWER: App(save=save, restore=restore)}
     mac.approve()
 
     triggers = mac.home / "triggers"
@@ -387,5 +394,5 @@ def test_the_pair_for_bettertouchtool_in_the_docs(mac: Mac, answer: str, works: 
     assert mac.look().differences == ()
     triggers.write_text(other := chosen.replace("made-up", "another"))
     (mac.home / "answer").write_text(answer)
-    (problem,) = mac.apply().values()
+    (problem,) = mac.restore().values()
     assert (problem is None) == works and triggers.read_text() == (chosen if works else other)

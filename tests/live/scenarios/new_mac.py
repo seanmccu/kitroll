@@ -40,7 +40,7 @@ LISTED = (f"brew {FORMULA}", CASK_ITEM, SIZE_ITEM, PATH_BAR_ITEM)
 def run(world: World, results: Results) -> None:
     give(world, CHANGED)
     save_only_what_this_gives_it(world)
-    world.kitroll("add-mac", world.url, "--name", MAC, typed="y\n")
+    world.kitroll("add", world.url, "--name", MAC, typed="y\n")
     world.keep(PROFILE)
     world.kitroll("save", "--no-confirm")
     results.check("the settings repo has a Mac to restore", saved(world) == CHANGED, str(saved(world)))
@@ -56,7 +56,7 @@ def run(world: World, results: Results) -> None:
     set_up(mac, until=(HOMEBREW / "bin/brew").exists)
     results.check("the window was closed while Homebrew was being installed", not clone.exists())
     set_up(mac, until=clone.exists)
-    results.check("and again before the apply was done", clone.exists() and has(mac) != CHANGED)
+    results.check("and again before the restore was done", clone.exists() and has(mac) != CHANGED)
     set_up(mac)
     results.check("the next run gives this Mac all of it", has(mac) == CHANGED, str(has(mac)))
     results.check("its folder is as it was", mac.tree() == tree and mac.commits() == commits)
@@ -74,7 +74,7 @@ def run(world: World, results: Results) -> None:
 
 
 def save_only_what_this_gives_it(mac: World) -> None:
-    """Give this Mac's user an editor in which they delete all else from the list that add-mac opens. CI's Macs come
+    """Give this Mac's user an editor in which they delete all else from the list that add opens. CI's Macs come
     with many apps, and Homebrew can't always install all of them again, such as two versions of node."""
     editor = f"sed -i '' -E '/^({'|'.join(LISTED)})/!d'"
     subprocess.run(["git", "config", "--global", "core.editor", editor], env=mac.env, check=True)
@@ -94,7 +94,7 @@ def take_homebrew_away() -> None:
 
 def set_up(mac: World, until: Callable[[], bool] | None = None) -> str:
     """Run the one command of the README in a new window, with a yes to each question: whether to go on without Full
-    Disk Access, and whether to apply. With until, the window is closed once that is so. Without, it has to work.
+    Disk Access, and whether to restore. With until, the window is closed once that is so. Without, it has to work.
     Returns what it printed."""
     command = ["/bin/bash", "-c", script(mac.source), "setup", mac.url, "--name", mac.name]
     done = at_a_terminal(command, "y\ny\n", env=new_window(mac), cwd=mac.home, seconds=RUN_SECONDS, until=until)

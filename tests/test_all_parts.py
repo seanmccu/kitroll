@@ -26,7 +26,7 @@ def test_each_part_gets_what_it_works_with(tmp_path: Path, applications: Path, m
     privacy = Privacy(tmp_path)
     privacy.allow("kTCCServiceAccessibility", "com.example.viewer")
     monkeypatch.setattr(permissions, "RECORD", privacy.record)
-    editor = App(save='echo x > "$KITROLL_FILE"', apply="true")
+    editor = App(save='echo x > "$KITROLL_FILE"', restore="true")
     choices = MachineFile(files=(".zprofile",), apps={"com.example.editor": editor})
     parts = parts_of(Mac(tmp_path, Programs(), choices, tmp_path / "approved.json"))
     for part in parts:

@@ -64,7 +64,7 @@ def run(world: World, results: Results) -> None:
 def check(world: World, results: Results, page: Page) -> None:
     make_up()
     set_all(WANTED)
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     decide(world, page.address)
     world.values |= set(OWN)  # they may be in no log
     world.kitroll("save", "--no-confirm")
@@ -73,7 +73,7 @@ def check(world: World, results: Results, page: Page) -> None:
 
     shutil.rmtree(MADE_UP)
     set_all(OTHER)
-    world.kitroll("apply", "--no-confirm")
+    world.kitroll("restore", "--no-confirm")
     before = state(world)
     listed = world.kitroll("checklist")
     parts = [

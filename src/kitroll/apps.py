@@ -25,7 +25,7 @@ CHECKLIST, DOWNLOAD = "checklist.toml", "download"  # the file, and the table in
 APPLICATIONS = Path("/Applications")
 # Where tools with an installer of their own go, and where those are that uv put there
 TOOLS, UVS_OWN = Path(".local/bin"), Path(".local/share/uv")
-# kitroll is a tool of uv itself. setup.sh installs it, and an apply that runs must not put an older one in its place
+# kitroll is a tool of uv itself. setup.sh installs it, and a restore that runs must not put an older one in its place
 ITSELF = "uv kitroll"
 REFUSED = "Brewfile line"  # how the name of a line that kitroll doesn't take starts
 WEB_PAGE = re.compile(r"https?://[^/\s]\S*", re.IGNORECASE)
@@ -35,7 +35,8 @@ APP_STORE = Place("the App Store", "macappstore://showUpdatesPage")
 # Neither mas nor macOS says whether somebody is signed in
 SIGNED_IN = Need(
     "Is somebody signed in to the App Store on this Mac? If not, its apps wait, and the rest goes on.",
-    "somebody has to sign in to the App Store first. Then run kitroll apply at a terminal, and say yes to its question",
+    "somebody has to sign in to the App Store first. Then run kitroll restore at a terminal, and say yes to its "
+    "question",
 )
 
 # The programs that Homebrew asks for what it doesn't install itself, by the kind of line. One of them is enough.
@@ -221,7 +222,7 @@ class Apps:
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
-    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+    def restore(self, items: Sequence[Item]) -> Iterator[Result]:
         """The apps from the App Store come last, and by themselves: if mas waits for something there, the others are
         done, and not lost to a Ctrl+C."""
         for from_store in (False, True):
@@ -262,7 +263,7 @@ class Apps:
         """Nothing says whether somebody is signed in to the App Store. So it is a step for as long as an app from there
         waits, whatever the reason."""
         return {
-            item.name: Step("sign in to the App Store", f"to get {_name(item)}", APP_STORE, then_apply=True)
+            item.name: Step("sign in to the App Store", f"to get {_name(item)}", APP_STORE, then_restore=True)
             for item, _ in waits
             if _kind(item) == "mas"
         }

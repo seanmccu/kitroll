@@ -11,7 +11,7 @@ from pathlib import Path
 from kitroll import files
 from kitroll.parts import Commands
 
-OPTION = "--approve-commands"  # of save and apply, the only two that can approve one
+OPTION = "--approve-commands"  # of save and restore, the only two that can approve one
 
 
 def new(path: Path, commands: Mapping[str, Commands]) -> dict[str, Commands]:

@@ -20,7 +20,7 @@ clean Mac in 20 minutes, not counting large downloads.
 **Every Mac is separate.** Each has its own complete folder in the repo, and takes something from another Mac only when
 you choose it.
 
-**Nothing runs by itself.** You start each save and each apply, and both show what would change and ask first.
+**Nothing runs by itself.** You start each save and each restore, and both show what would change and ask first.
 
 **What it needs:** a Mac with Apple silicon, and macOS 26 or newer.
 
@@ -48,7 +48,7 @@ where your repos are, and [gitleaks](https://github.com/gitleaks/gitleaks), whic
 **Add this Mac to the settings repo as a new one:**
 
 ```
-kitroll add-mac https://github.com/you/my-macs.git
+kitroll add https://github.com/you/my-macs.git
 ```
 
 It asks what this Mac is called, and opens a list of what is on it in your editor. Delete the lines of what it shouldn't
@@ -58,7 +58,7 @@ save. After a yes, the rest goes to a folder for this Mac in the repo. List the 
 **Restore a Mac from the repo,** after it was wiped, or on a new one in its place:
 
 ```
-kitroll restore-mac https://github.com/you/my-macs.git --name desktop
+kitroll restore https://github.com/you/my-macs.git --name desktop
 ```
 
 It takes over that Mac's name and folder, lists what that has, and brings it to this Mac after a yes. Then it goes
@@ -69,20 +69,20 @@ From then on:
 
 | Command | What it does |
 |---|---|
-| `kitroll status` | shows what differs, what waits for an apply and what isn't saved |
+| `kitroll status` | shows what differs, what waits for a restore and what isn't saved |
 | `kitroll save` | saves what changed on this Mac to the repo |
-| `kitroll apply` | changes this Mac to what the repo has |
+| `kitroll restore` | changes this Mac to what the repo has for it |
 | `kitroll compare` | shows what differs from another Mac in the repo, and takes over what you choose |
 | `kitroll checklist` | goes through what only you can do, such as apps to download, to close or to allow something, and opens the right place for each step |
 
-`save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
+`save` and `restore` list what they would change, and ask first. What a restore replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
 
-**Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
+**Apps aren't pinned.** A restore installs the newest version of what is missing. It uninstalls nothing, and leaves the
 apps that are there as they are.
 
-**Close your apps before a save or an apply.** Some store a change only as they quit. And kitroll never quits an app: it
-names the ones that run, and their settings wait until you have closed them.
+**Close your apps before a save or a restore.** Some store a change only as they quit. And kitroll never quits an app:
+it names the ones that run, and their settings wait until you have closed them.
 
 ## What it doesn't save
 

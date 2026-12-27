@@ -1,4 +1,4 @@
-"""kitroll save puts what Homebrew installed in the settings repo, and kitroll apply installs what this Mac lacks,
+"""kitroll save puts what Homebrew installed in the settings repo, and kitroll restore installs what this Mac lacks,
 without uninstalling anything.
 
 Homebrew is set to uninstall what a Brewfile doesn't name, since kitroll gives it one with only what is missing. An app
@@ -26,28 +26,28 @@ def run(world: World, results: Results) -> None:
     world.brew("install", "--quiet", "--cask", CASK)
     before = world.installed()
 
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     results.check("a save puts a formula and an app in the Brewfile", saved(world) >= LINES)
 
     world.brew("uninstall", "--quiet", FORMULA)
     world.brew("uninstall", "--quiet", "--cask", CASK)
     gone = {change["name"] for change in world.status()["to_save"]}
     results.check("status sees that both are gone", gone == {f"brew {FORMULA}", f"cask {CASK}"}, str(gone))
-    world.kitroll("apply", "--no-confirm")
-    results.check("an apply installs both again", {FORMULA, CASK} <= world.installed() and APP.is_dir())
+    world.kitroll("restore", "--no-confirm")
+    results.check("a restore installs both again", {FORMULA, CASK} <= world.installed() and APP.is_dir())
     lost = before - world.installed()
-    results.check("an apply uninstalls nothing", not lost, ", ".join(sorted(lost)))
+    results.check("a restore uninstalls nothing", not lost, ", ".join(sorted(lost)))
 
     commits = world.commits()
     world.kitroll("save", "--no-confirm")
-    world.kitroll("apply", "--no-confirm")
+    world.kitroll("restore", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
-    results.check("a second save and apply find nothing to do", nothing, str(status))
+    results.check("a second save and restore find nothing to do", nothing, str(status))
 
     world.brew("uninstall", "--quiet", FORMULA)
     add_to_the_repo(world, f'cask "{MADE_UP}"')
-    world.kitroll("apply", "--no-confirm", fails=True)
+    world.kitroll("restore", "--no-confirm", fails=True)
     results.check("one that Homebrew doesn't have doesn't stop the others", FORMULA in world.installed())
     waits = [item["name"] for item in world.status()["waiting"]]
     results.check("the one that failed waits", waits == [f"cask {MADE_UP}"], str(waits))
@@ -56,7 +56,7 @@ def run(world: World, results: Results) -> None:
     code = f'brew "{FORMULA}", args: [system("touch {ran}").to_s]'
     add_to_the_repo(world, code)
     world.brew("uninstall", "--quiet", FORMULA)
-    world.kitroll("apply", "--no-confirm", fails=True)
+    world.kitroll("restore", "--no-confirm", fails=True)
     results.check("a line with a command doesn't run it", not ran.exists())
     results.check("the line stays in the repo, and waits", code in saved(world) and refused(world))
     results.check("the others are installed without it", FORMULA in world.installed())
@@ -89,7 +89,7 @@ def taps(world: World, results: Results) -> None:
     reference = f'#{{ENV.fetch("{VARIABLE}")}}'
     add_to_the_repo(world, f'tap "{PRIVATE}", "https://you:{reference}@example.invalid/private.git"')
     world.brew("uninstall", "--quiet", FORMULA)
-    world.kitroll("apply", "--no-confirm", fails=True)
+    world.kitroll("restore", "--no-confirm", fails=True)
     results.check("a tap without its token doesn't stop the others", FORMULA in world.installed())
     why = {item["name"]: item["why"] for item in world.status()["waiting"]}.get(f"tap {PRIVATE}", "")
     results.check("it waits, and the reason names the variable", VARIABLE in why, why)

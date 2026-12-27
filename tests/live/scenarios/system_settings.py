@@ -1,5 +1,5 @@
 """kitroll save puts the settings that need an administrator in the checklist, but for those that macOS set by itself.
-kitroll apply leaves them to a person where this Mac differs, without setting them.
+kitroll restore leaves them to a person where this Mac differs, without setting them.
 
 This is also that person, with sudo. Remote Login is only read, and compared with whether this Mac answers. What it
 changes, it puts back."""
@@ -43,7 +43,7 @@ DEFAULT = Settings(10, firewall=False, screen_sharing=False)
 
 def run(world: World, results: Results) -> None:
     before = look()
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     by_itself = checklist(world).keys() - IMAGE
     # If this fails after an update, macOS has another default: it goes in the table in system_settings.py
     results.check("a save has nothing that macOS set by itself", not by_itself, str(sorted(by_itself)))
@@ -64,8 +64,8 @@ def check(world: World, results: Results) -> None:
     names = {f"system {name}" for name in WANTED.saved}
     changed = {change["name"] for change in world.status()["to_save"]}
     results.check("status sees what changed", changed == names, str(changed))
-    world.kitroll("apply", "--no-confirm")
-    results.check("an apply sets none of them", look() == OTHER, str(look()))
+    world.kitroll("restore", "--no-confirm")
+    results.check("a restore sets none of them", look() == OTHER, str(look()))
     status = world.status()
     waits = {item["name"] for item in status["waiting"] if item["why"]}
     results.check("they wait for a person, each with a step", waits == names, str(status))
@@ -78,10 +78,10 @@ def check(world: World, results: Results) -> None:
     commits = world.commits()
     set_all(WANTED)
     world.kitroll("save", "--no-confirm")
-    world.kitroll("apply", "--no-confirm")
+    world.kitroll("restore", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
-    results.check("once a person has set them, a save and an apply find nothing to do", nothing, str(status))
+    results.check("once a person has set them, a save and a restore find nothing to do", nothing, str(status))
 
     sudo(FIREWALL, "--setblockall", "on")
     changed = {change["name"] for change in world.status()["to_save"]}

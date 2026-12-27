@@ -2,7 +2,7 @@
 kitroll knows no app by name: what isn't a setting that somebody chose is left out by rules that are the same for all
 (app_rules.py). In a Mac's folder they are next to those of macOS (saved_settings.py).
 
-An app that runs would write its own settings over those that an apply sets, so those of one that runs wait."""
+An app that runs would write its own settings over those that a restore sets, so those of one that runs wait."""
 
 import logging
 import os
@@ -86,11 +86,11 @@ class AppSettings:
         wanted = {_split(item)[0] for item in items if item.group not in self._unsure}
         try:
             here = running(self._runner)
-        except KitrollError:  # the apply says so, for each app
+        except KitrollError:  # the restore says so, for each app
             return {}
         return {identifier: name for identifier, name in here.items() if identifier in wanted}
 
-    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+    def restore(self, items: Sequence[Item]) -> Iterator[Result]:
         by_app: dict[str, list[Item]] = {}
         for item in items:
             by_app.setdefault(_split(item)[0], []).append(item)
@@ -104,7 +104,7 @@ class AppSettings:
                     raise KitrollError(why)
                 # Only now: it can have been closed since the question, or started by its installer
                 if name := running(self._runner).get(identifier):
-                    raise KitrollError(_in_use(identifier, name, ": close it, and apply again"))
+                    raise KitrollError(_in_use(identifier, name, ": close it, and restore again"))
                 preferences.write(self._runner, identifier, dict(_setting(item) for item in wanted))
             except KitrollError as e:
                 problem = e
@@ -115,7 +115,7 @@ class AppSettings:
         for identifier in {_split(item)[0] for item in items}:
             try:
                 here[identifier] = preferences.read(self._runner, identifier)
-            except KitrollError as e:  # an apply then leaves the app alone
+            except KitrollError as e:  # a restore then leaves the app alone
                 self._unsure[_group(identifier)] = str(e)
         replaced = []
         for item in items:
@@ -126,7 +126,7 @@ class AppSettings:
         return replaced
 
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
-        """Only for an app that runs now, and not for one that did when an apply came to it."""
+        """Only for an app that runs now, and not for one that did when a restore came to it."""
         items = [item for item, _ in waits]
         here = self._running(items)
         return {item.name: _close(app, here[app]) for item in items if (app := _split(item)[0]) in here}
@@ -210,8 +210,8 @@ def _close(identifier: str, name: str) -> Step:
     if identifier == os.environ.get(STARTED_BY):
         about = "and run kitroll in another terminal or over SSH, since kitroll runs in it"
     else:
-        about = "with Quit in its menu, so that an apply can set its settings"
-    return Step(f"close {name}", about, then_apply=True)
+        about = "with Quit in its menu, so that a restore can set its settings"
+    return Step(f"close {name}", about, then_restore=True)
 
 
 def _group(identifier: str) -> str:

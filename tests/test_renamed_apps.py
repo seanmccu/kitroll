@@ -1,4 +1,4 @@
-"""Apps that aren't on a Mac as its folder has them, from the save to the apply on a new Mac: what has another name by
+"""Apps that aren't on a Mac as its folder has them, from the save to the restore on a new Mac: what has another name by
 now, kitroll itself, and what mas doesn't list."""
 
 import os
@@ -14,7 +14,7 @@ from kitroll import waiting
 Capture = pytest.CaptureFixture[str]
 KITROLL = 'uv "kitroll", source: "git+https://github.com/seanmccu/kitroll@{}"'
 NOTES = 'mas "Notes", id: 123'
-YES = "y\ny\n"  # to the apply, and to whether somebody is signed in to the App Store
+YES = "y\ny\n"  # to the restore, and to whether somebody is signed in to the App Store
 # As docker, which is docker-desktop now, and annie, which is lux
 RENAMED = [
     ('cask "viewer"', 'cask "viewer-desktop"'),
@@ -32,7 +32,7 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 def desktop(github: GitHub, capsys: Capture) -> Machine:
     """A Mac that is set up, with nothing of its own."""
     mac = Machine(github, "desktop")
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     capsys.readouterr()
     return mac
 
@@ -49,7 +49,7 @@ def programs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def wipe(github: GitHub, desktop: Machine, capsys: Capture) -> Callable[..., Machine]:
-    """Saves these lines on the desktop, and gives it back as it is after it was wiped, before its first apply."""
+    """Saves these lines on the desktop, and gives it back as it is after it was wiped, before its first restore."""
 
     def wipe(*lines: str) -> Machine:
         desktop.brew.here = lines
@@ -65,20 +65,20 @@ def wipe(github: GitHub, desktop: Machine, capsys: Capture) -> Callable[..., Mac
 
 def nothing_left(mac: Machine, capsys: Capture) -> None:
     capsys.readouterr()
-    assert mac.run("save", "--no-confirm") == mac.run("apply", "--no-confirm") == mac.run("checklist") == 0
+    assert mac.run("save", "--no-confirm") == mac.run("restore", "--no-confirm") == mac.run("checklist") == 0
     shown = capsys.readouterr().out
-    assert shown.startswith("==> Nothing to save\n==> Nothing to apply\n") and "Step" not in shown, shown
+    assert shown.startswith("==> Nothing to save\n==> Nothing to restore\n") and "Step" not in shown, shown
     assert waiting.read(mac.home.waiting) == {}
 
 
 @pytest.mark.parametrize(("old", "new"), RENAMED, ids=["cask", "brew", "mas"])
-def test_what_has_another_name_by_now_is_done_after_one_apply(
+def test_what_has_another_name_by_now_is_done_after_one_restore(
     old: str, new: str, wipe: Callable[..., Machine], github: GitHub, capsys: Capture
 ) -> None:
     """Homebrew installs it by its old name, and lists it by its new one."""
     mac = wipe(old)
     mac.brew.renames(old, new)
-    assert mac.run("apply", typed=YES) == 0, capsys.readouterr().out
+    assert mac.run("restore", typed=YES) == 0, capsys.readouterr().out
     assert mac.brew.here == [new]
     nothing_left(mac, capsys)
     assert github.files("desktop")["Brewfile"] == f"{old}\n"
@@ -94,17 +94,17 @@ def test_a_folder_with_both_names_is_done_too(
     """One can come from another Mac, with kitroll compare."""
     mac = wipe(*sorted([old, new]))
     mac.brew.renames(old, new)
-    assert mac.run("apply", typed=YES) == 0, capsys.readouterr().out
+    assert mac.run("restore", typed=YES) == 0, capsys.readouterr().out
     nothing_left(mac, capsys)
 
 
 def test_what_waits_by_its_old_name_stays_in_the_repo(
     wipe: Callable[..., Machine], github: GitHub, capsys: Capture
 ) -> None:
-    """Homebrew's file has the new name only after the apply that couldn't install it."""
+    """Homebrew's file has the new name only after the restore that couldn't install it."""
     mac = wipe('cask "broken"')
     mac.brew.renames('cask "broken"', 'cask "broken-desktop"')
-    assert mac.run("apply", "--no-confirm") == 1
+    assert mac.run("restore", "--no-confirm") == 1
     assert mac.run("save", "--no-confirm") == 0
     assert github.files("desktop")["Brewfile"] == 'cask "broken"\n'
     assert (waiting.read(mac.home.waiting) or {}).keys() == {"cask broken"}
@@ -115,7 +115,7 @@ def test_a_change_to_what_has_another_name_is_saved_by_the_old_one(
 ) -> None:
     mac = wipe('cask "viewer"')
     mac.brew.renames('cask "viewer"', 'cask "viewer-desktop"')
-    assert mac.run("apply", "--no-confirm") == 0
+    assert mac.run("restore", "--no-confirm") == 0
     mac.brew.here = ['cask "viewer-desktop", pin: true']
     assert mac.run("save", "--no-confirm") == 0
     assert github.files("desktop")["Brewfile"] == 'cask "viewer", pin: true\n'
@@ -126,11 +126,11 @@ def test_compare_finds_what_another_mac_has_by_its_old_name(
 ) -> None:
     mac = wipe('cask "viewer"')
     mac.brew.renames('cask "viewer"', 'cask "viewer-desktop"')
-    assert mac.run("apply", "--no-confirm") == 0
+    assert mac.run("restore", "--no-confirm") == 0
     laptop = Machine(github, "laptop")
     laptop.brew.renames('cask "viewer"', 'cask "viewer-desktop"')
     laptop.brew.run([*"brew bundle check --install --no-upgrade --file=-".split()], input=b'cask "viewer"\n')
-    assert laptop.run("add-mac", URL, "--name", "laptop", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     assert github.files("laptop")["Brewfile"] == 'cask "viewer-desktop"\n'
     capsys.readouterr()
     assert laptop.run("compare", "desktop") == 0
@@ -140,13 +140,13 @@ def test_compare_finds_what_another_mac_has_by_its_old_name(
 def test_kitroll_itself_is_neither_saved_nor_installed(
     wipe: Callable[..., Machine], github: GitHub, capsys: Capture
 ) -> None:
-    """setup.sh has just installed the newest one, and that runs the apply."""
+    """setup.sh has just installed the newest one, and that runs the restore."""
     mac = wipe('uv "ruff"', KITROLL.format("a" * 40))
     assert github.files("desktop")["Brewfile"] == 'uv "ruff"\n'
     # As from a kitroll that still saved it
     github.edit("machines/desktop/Brewfile", f'uv "ruff"\n{KITROLL.format("a" * 40)}\n')
     mac.brew.here = [KITROLL.format("b" * 40)]
-    assert mac.run("apply", "--no-confirm") == 0
+    assert mac.run("restore", "--no-confirm") == 0
     assert mac.brew.asked == ['uv "ruff"'], capsys.readouterr().out
     nothing_left(mac, capsys)
 

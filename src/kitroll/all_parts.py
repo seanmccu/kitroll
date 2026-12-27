@@ -33,7 +33,7 @@ class Mac:
         return read_casks(self.runner)
 
 
-# In the order in which they are saved and applied: the apps before their settings
+# In the order in which they are saved and restored: the apps before their settings
 PARTS: tuple[Callable[[Mac], Part], ...] = (
     lambda mac: ConfigFiles(mac.home, mac.choices.files),
     lambda mac: Apps(mac.home, mac.runner, mac.choices, lambda: mac.casks),

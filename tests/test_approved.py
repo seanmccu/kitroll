@@ -6,7 +6,7 @@ import pytest
 
 from kitroll import approved
 
-PAIR = [("save", "viewer --export made-up-path"), ("apply", "viewer --import made-up-path")]
+PAIR = [("save", "viewer --export made-up-path"), ("restore", "viewer --import made-up-path")]
 VIEWER, EDITOR = {"export viewer": PAIR}, {"export editor": PAIR}
 
 
@@ -28,7 +28,7 @@ def test_what_was_approved_isnt_new_and_the_file_never_has_its_text(path: Path) 
 
 @pytest.mark.parametrize(
     "changed",
-    [[("save", "other"), PAIR[1]], [PAIR[0], ("apply", "other")], [("save", PAIR[1][1]), ("apply", PAIR[0][1])]],
+    [[("save", "other"), PAIR[1]], [PAIR[0], ("restore", "other")], [("save", PAIR[1][1]), ("restore", PAIR[0][1])]],
 )
 def test_a_change_to_one_command_makes_it_new_and_so_does_changing_it_back(
     path: Path, changed: list[tuple[str, str]]

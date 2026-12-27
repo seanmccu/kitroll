@@ -29,12 +29,12 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 
 | In a Mac's folder | What it is | Written by |
 |---|---|---|
-| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. `kitroll add-mac` makes it, with every key explained, and what you left out under `skip` |
+| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. `kitroll add` makes it, with every key explained, and what you left out under `skip` |
 | `files/` | the config files under `files` in `kitroll.toml` | kitroll |
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll |
-| `settings.toml` | the settings that an apply sets | kitroll |
+| `settings.toml` | the settings that a restore sets | kitroll |
 | `data/` | property lists, as XML, with the settings that don't fit on a line in `settings.toml`, and what apps export | kitroll |
-| `checklist.toml` | what an apply can't do and a person has to: the steps of [`kitroll checklist`](checklist.md) | kitroll |
+| `checklist.toml` | what a restore can't do and a person has to: the steps of [`kitroll checklist`](checklist.md) | kitroll |
 
 ## Working in the repo by hand
 
@@ -45,7 +45,7 @@ Mac's folder in it, and only uses the branch `main`.
 |---|---|
 | this Mac's `kitroll.toml`, here or on GitHub | keeps it, and the next save commits it if you didn't |
 | it both here and on GitHub | stops. Put what you want to keep in the one here, and undo the change on GitHub |
-| another file in this Mac's folder | puts it back at the next save, apply or compare, unless you commit it, here or on GitHub. Then an apply brings it to this Mac, and a save writes over it |
+| another file in this Mac's folder | puts it back at the next save, restore or compare, unless you commit it, here or on GitHub. Then a restore brings it to this Mac, and a save writes over it |
 | anything else, such as a README, `.gitleaksignore` or another Mac's folder | stops until you commit and push it, or undo it |
 | a folder in this Mac's folder into a link, such as `files/` | stops until you remove the link and commit and push that. A save would write where it leads, such as to another Mac's folder |
 
@@ -57,7 +57,7 @@ Mac's folder in it, and only uses the branch `main`.
 
 ## `kitroll.toml`
 
-It can stay as `kitroll add-mac` made it, with what you [deleted from its list](cli.md#the-list-in-your-editor) under
+It can stay as `kitroll add` made it, with what you [deleted from its list](cli.md#the-list-in-your-editor) under
 `skip`: every key is optional. Edit it in `~/.kitroll/repo/machines/<name>/`, and the next
 save commits it with the rest.
 
@@ -65,7 +65,7 @@ save commits it with the rest.
 # Config files to keep, as paths in the home folder
 files = [".zprofile", ".gitconfig", "Library/Application Support/Code/User/settings.json"]
 
-# Never saved or applied
+# Never saved or restored
 skip = ["setting com.apple.dock tilesize", "cask docker-desktop"]
 
 # Your own steps, at the end of the checklist
@@ -77,24 +77,24 @@ download = "https://example.com/download"
 
 [app."com.example.editor"]
 save = '''editor --export "$KITROLL_FILE"'''
-apply = '''editor --import "$KITROLL_FILE"'''
+restore = '''editor --import "$KITROLL_FILE"'''
 ```
 
 | Key | What it is |
 |---|---|
 | `files` | config files to keep, as paths in the home folder |
-| `skip` | what is never saved or applied, by the names that `kitroll status` shows. What is saved already is taken out at the next save |
+| `skip` | what is never saved or restored, by the names that `kitroll status` shows. What is saved already is taken out at the next save |
 | `steps` | your own steps, at the end of [the checklist](checklist.md#your-own-steps) |
 | `download` | for an app that Homebrew doesn't have: the page to get it from. [The checklist](checklist.md#what-it-opens) opens it, if it is a web page |
-| `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it. [app-settings.md](app-settings.md#a-pair-of-commands) has an example, and says how they run |
+| `save`, `restore` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `restore` reads it. [app-settings.md](app-settings.md#a-pair-of-commands) has an example, and says how they run |
 
 - **A command runs only after you have seen it on the Mac it runs on, and approved it.** A change to it needs a new
   approval: [app-settings.md](app-settings.md#before-a-command-runs-for-the-first-time).
 - **A name under `files` that kitroll doesn't take is an error:** see [config files](#config-files).
 - **The first three are lists of texts,** and have to be above the first app. In TOML, what comes after a line such as
   `[app."com.example.viewer"]` belongs to that app.
-- **`download`, `save` and `apply` go under `[app."<identifier>"]`,** with the quotes. This prints an app's identifier:
-  `osascript -e 'id of app "Viewer"'`.
+- **`download`, `save` and `restore` go under `[app."<identifier>"]`,** with the quotes. This prints an app's
+  identifier: `osascript -e 'id of app "Viewer"'`.
 - **A command goes between `'''`,** where quotes and backslashes stay as they are.
 - **Never write a secret in it,** such as a license or a password. It is committed like the other files.
 
@@ -102,13 +102,13 @@ These are errors, and all of them are shown at once, by the name of the key and 
 
 - a key that kitroll doesn't know;
 - a value of the wrong type;
-- `save` without `apply`, or the other way round. Empty text counts as not there;
-- `save` and `apply` for one of Apple's apps, or for a name that no identifier has, such as one with a `/` in it.
+- `save` without `restore`, or the other way round. Empty text counts as not there;
+- `save` and `restore` for one of Apple's apps, or for a name that no identifier has, such as one with a `/` in it.
 
 ## Config files
 
 The files under `files` in `kitroll.toml` are copied as they are, to `files/` and back. So is whether a file can be run.
-A file that is a link is saved as what it links to, and an apply changes that and leaves the link.
+A file that is a link is saved as what it links to, and a restore changes that and leaves the link.
 
 **A file in `files/` that isn't under `files` any more is never written to the Mac.** The next save takes it out of the
 folder. Until then, it is a step of [the checklist](checklist.md), in case you want to list it again.
@@ -124,7 +124,7 @@ kitroll doesn't take these. They are errors that say why:
 | `CLAUDE.md`, rules, skills and project memories in `.claude` | [memloft](https://github.com/seanmccu/memloft) syncs them, and two tools can't both write one file. Claude Code's `settings.json` can be listed |
 | anything in `.kitroll` | each Mac has its own |
 | a folder | list the files in it that you want to keep |
-| a link to any of these, or into the clone of the settings repo | what holds for where it leads. A save or an apply puts back what is in the clone, and would undo what you changed through the link. Put a copy of the file there in its place |
+| a link to any of these, or into the clone of the settings repo | what holds for where it leads. A save or a restore puts back what is in the clone, and would undo what you changed through the link. Put a copy of the file there in its place |
 
 A name can't tell what is in a file, so gitleaks scans what is in it too. Neither finds everything, and
 [gitleaks skips some files and lines](#what-gitleaks-skips): read a file before you list it.
@@ -206,9 +206,9 @@ remote_login = true
 ### Settings that need an administrator
 
 `[system]` in `checklist.toml` has the macOS settings that only an administrator can change. kitroll reads them, which
-needs no password, and never sets them. Where a Mac differs, each is a step of [`kitroll checklist`](checklist.md), which
-says what to set and opens the right place for it. In `skip`, its name has `system` in front, such as
-`system remote_login`.
+needs no password, and never sets them. Where a Mac differs, each is a step of [`kitroll checklist`](checklist.md),
+which says what to set and opens the right place for it. In `skip`, its name has `system` in front, such as `system
+remote_login`.
 
 Only what somebody chose is saved, [as for the other macOS settings](macos-settings.md#what-is-saved): a setting that is
 at its default isn't in the file. The default of those that are on or off is off.

@@ -42,7 +42,7 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 def desktop(github: GitHub, capsys: Capture) -> Machine:
     """A Mac that saved a config file."""
     mac = Machine(github, "desktop")
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     mac.write(".zprofile", "export A=1\n")
     mac.keep(".zprofile")
     assert mac.run("save", "--no-confirm") == 0
@@ -68,22 +68,22 @@ def send(*signals: signal.Signals) -> None:
 
 
 @pytest.mark.parametrize("sent", [signal.SIGHUP, signal.SIGTERM])
-def test_what_an_apply_did_before_it_was_stopped_doesnt_wait_any_more(
+def test_what_a_restore_did_before_it_was_stopped_doesnt_wait_any_more(
     sent: signal.Signals, github: GitHub, desktop: Machine, monkeypatch: pytest.MonkeyPatch, capsys: Capture
 ) -> None:
     desktop.brew.here = ['brew "gh"']
     assert desktop.run("save", "--no-confirm") == 0
     new = Machine(github, "new")
-    assert new.run("restore-mac", URL, "--name", "desktop", typed="n\n") == 0
+    assert new.run("restore", URL, "--name", "desktop", typed="n\n") == 0
     capsys.readouterr()
     with monkeypatch.context() as patch:
         # The long part. The config files are done
         before(patch, Brew, lambda args: send(sent) if args[1:] == INSTALL else None)
-        assert new.run("apply", "--no-confirm") == 130
+        assert new.run("restore", "--no-confirm") == 130
     assert capsys.readouterr().err == "kitroll: stopped\n" and " INFO exit 130\n" in new.log()
     assert (new.user / ".zprofile").read_text() == "export A=1\n" and new.brew.here == []
     assert (waiting.read(new.home.waiting) or {}).keys() == {"brew gh"}
-    # The user connects again, changes the file that the apply wrote, and saves
+    # The user connects again, changes the file that the restore wrote, and saves
     new.write(".zprofile", "export A=2\n")
     assert new.run("save", "--no-confirm") == 0
     assert github.files("desktop")["files/.zprofile"] == "export A=2\n"
@@ -169,8 +169,8 @@ def test_a_closed_terminal_leaves_no_export_and_no_command_behind(desktop: Machi
     hold = f"import fcntl, time; f = open('{held}'); fcntl.flock(f, 2); open('{started}', 'w'); time.sleep(30)"
     save = f'echo made-up-license > "$KITROLL_FILE"; exec "{sys.executable}" -c "{hold}"'
     with (desktop.folder / "kitroll.toml").open("a") as file:
-        file.write(f"[app.\"{VIEWER}\"]\nsave = '''{save}'''\napply = 'true'\n")
-    approved.add(desktop.home.approved, {f"export {VIEWER}": [("save", save), ("apply", "true")]})
+        file.write(f"[app.\"{VIEWER}\"]\nsave = '''{save}'''\nrestore = 'true'\n")
+    approved.add(desktop.home.approved, {f"export {VIEWER}": [("save", save), ("restore", "true")]})
 
     ours, theirs = pty.openpty()
     with subprocess.Popen(

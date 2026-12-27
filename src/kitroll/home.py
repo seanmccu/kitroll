@@ -30,12 +30,12 @@ class Home:
 
     @property
     def draft(self) -> Path:
-        """The clone while add-mac or restore-mac works on it. It becomes repo as the last step."""
+        """The clone while add or restore works on it. It becomes repo as the last step."""
         return self.root / "repo.new"
 
     @property
     def waiting(self) -> Path:
-        """What still waits for an apply (waiting.py)."""
+        """What still waits for a restore (waiting.py)."""
         return self.root / "waiting.json"
 
     @property
@@ -45,7 +45,7 @@ class Home:
 
     @property
     def backup(self) -> Path:
-        """What each apply replaced on this Mac, in a folder for each."""
+        """What each restore replaced on this Mac, in a folder for each."""
         return self.root / "backup"
 
     @property

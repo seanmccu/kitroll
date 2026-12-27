@@ -153,7 +153,7 @@ class MacosSettings:
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
-    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+    def restore(self, items: Sequence[Item]) -> Iterator[Result]:
         restart = set()
         for domain, wanted in _by_domain(items).items():
             one_mac = domain.startswith(ONE_MAC)
@@ -182,7 +182,7 @@ class MacosSettings:
             try:
                 here = preferences.read(self._runner, _bare(domain), this_mac_only=domain.startswith(ONE_MAC))
             except KitrollError:
-                continue  # an apply reads it first too, so it replaces nothing
+                continue  # a restore reads it first too, so it replaces nothing
             settings = self._settings(domain, wanted)
             new, _ = _with_items(settings, here, wanted)
             for item in wanted:
@@ -330,7 +330,7 @@ def _with_items(
             if missing:
                 problems[item.name] = KitrollError(
                     f"some of the {kind} aren't on this Mac, so the Dock has only the others. {DOCK[kind]} them, and "
-                    "run kitroll apply again",
+                    "run kitroll restore again",
                     unlogged=f": {', '.join(Path(app).stem for app in missing)}",
                 )
         if kind in nested.LISTED:

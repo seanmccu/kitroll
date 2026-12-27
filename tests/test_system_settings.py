@@ -11,7 +11,7 @@ from shelf import keep_nothing
 from system import System, services
 
 from kitroll import waiting
-from kitroll.compare import apply, compare, still_waiting, store
+from kitroll.compare import compare, restore, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.parts import NOT_KNOWN, Item, Result
 from kitroll.system_settings import POWER, SETTINGS, SOURCES, SystemSettings
@@ -198,8 +198,8 @@ def test_on_a_mac_that_differs_it_waits_for_a_person(mac: System, tmp_path: Path
     part.store(folder, part.read())
     mac.set(system.SERVICES, services())
     mac.set(system.POWER, "AC Power:\n displaysleep 10\n sleep 1\n")
-    apply(compare([part], folder, [], None), left, keep_nothing, results.append)
-    assert results == [] and list(part.apply([])) == []  # kitroll doesn't do these
+    restore(compare([part], folder, [], None), left, keep_nothing, results.append)
+    assert results == [] and list(part.restore([])) == []  # kitroll doesn't do these
     steps = {
         "system power_ac_sleep": "run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never)",
         "system remote_login": "set Remote Login in System Settings > General > Sharing",

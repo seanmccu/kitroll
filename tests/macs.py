@@ -175,9 +175,9 @@ class Machine:
             return cli.main(argv)
 
     def take_over(self) -> None:
-        """Set this Mac up as the one that the repo has by its name, with a no to the apply. So all of it waits."""
+        """Set this Mac up as the one that the repo has by its name, with a no to the restore. So all of it waits."""
         with redirect_stdout(io.StringIO()):
-            self.run("restore-mac", URL, "--name", self.name, typed="n\nn\n")
+            self.run("restore", URL, "--name", self.name, typed="n\nn\n")
         assert self.home.repo.exists() and waiting.read(self.home.waiting) is None
 
     def log(self) -> str:

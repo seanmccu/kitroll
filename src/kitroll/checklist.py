@@ -1,5 +1,5 @@
 """The checklist: what is left to a person on this Mac, as one list. The parts say what that is, with their items and
-for those that wait for an apply, and this module knows none of them by name. It prints nothing and opens nothing."""
+for those that wait for a restore, and this module knows none of them by name. It prints nothing and opens nothing."""
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from kitroll.compare import Comparison, counted, is_named
 from kitroll.parts import Item, Place, Step
 
-APPLY = "run kitroll apply"
+RESTORE = "run kitroll restore"
 
 
 @dataclass(frozen=True)
@@ -24,12 +24,12 @@ def entries(found: Sequence[Comparison], own: Sequence[str], access: Sequence[St
     """What is left to a person, in the order of the parts, and then the user's own steps in theirs. access is what to
     do for what needs_access has. It goes with the first part that needs it.
 
-    In a part, what an apply needs first comes before what it never does, such as the App Store before the downloads.
-    The next apply is a step too, unless it would only fail again. It comes after the steps of the last part of which
+    In a part, what a restore needs first comes before what it never does, such as the App Store before the downloads.
+    The next restore is a step too, unless it would only fail again. It comes after the steps of the last part of which
     something waits for it, since those of the parts after that can need what it gets."""
     left: list[tuple[Step, str]] = []
     counts: list[str] = []
-    before = 0  # how many steps come before the next apply
+    before = 0  # how many steps come before the next restore
     for comparison in found:
         if access and needs_access([comparison]):
             left += ((step, "") for step in access)
@@ -38,18 +38,18 @@ def entries(found: Sequence[Comparison], own: Sequence[str], access: Sequence[St
         steps = {} if comparison.problem else comparison.part.to_do(waits)
         left += ((step, "") for step in steps.values())
         left += _left(comparison)
-        for_apply = [item for item, _ in waits if item.name not in steps or steps[item.name].then_apply]
+        for_restore = [item for item, _ in waits if item.name not in steps or steps[item.name].then_restore]
         if waits:
             before = len(left)
-        if for_apply:
-            counts.append(counted(len(for_apply), comparison.part.noun))
+        if for_restore:
+            counts.append(counted(len(for_restore), comparison.part.noun))
     if counts:
-        left.insert(before, (Step(APPLY, f"to get what waits for it: {', '.join(counts)}"), ""))
+        left.insert(before, (Step(RESTORE, f"to get what waits for it: {', '.join(counts)}"), ""))
     return [*_together(left), *(Entry(own=text.strip()) for text in own if text.strip())]
 
 
 def needs_access(found: Sequence[Comparison]) -> list[str]:
-    """What waits for an apply that can't get it without Full Disk Access, by the names of items or groups."""
+    """What waits for a restore that can't get it without Full Disk Access, by the names of items or groups."""
     names = []
     for comparison in found:
         items = [item for item, _ in _waits(comparison)]
@@ -60,8 +60,8 @@ def needs_access(found: Sequence[Comparison]) -> list[str]:
 
 
 def _waits(found: Comparison) -> list[tuple[Item, str]]:
-    """What of a part waits for an apply, each with why, but for what a person does. Not what the part only can't tell:
-    this Mac had that, and an apply would put back what is older."""
+    """What of a part waits for a restore, each with why, but for what a person does. Not what the part only can't tell:
+    this Mac had that, and a restore would put back what is older."""
     return [
         (item, found.waiting[item.name])
         for item in found.saved
@@ -70,12 +70,12 @@ def _waits(found: Comparison) -> list[tuple[Item, str]]:
 
 
 def _left(found: Comparison) -> list[tuple[Step, str]]:
-    """The steps of one part for what an apply never does, each with the value to set. Only what this Mac has for sure
+    """The steps of one part for what a restore never does, each with the value to set. Only what this Mac has for sure
     is left out, so if the part can't read this Mac, all are in it."""
     if found.problem:
         items = [item for item in found.saved if not is_named(item, found.skip)]
     else:
-        items = [change.saved for change in found.differences if change.for_apply and change.saved]
+        items = [change.saved for change in found.differences if change.for_restore and change.saved]
     return [(item.step, item.to_set) for item in items if item.step]
 
 

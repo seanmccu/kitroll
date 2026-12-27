@@ -1,4 +1,4 @@
-"""What an apply keeps of what it replaces, and what is on the waiting list after a save."""
+"""What a restore keeps of what it replaces, and what is on the waiting list after a save."""
 
 import json
 import re
@@ -19,7 +19,7 @@ from kitroll.runner import Completed
 
 DOCK, TERMINAL, VIEWER = "com.apple.dock", "com.apple.Terminal", "com.example.viewer"
 Capture = pytest.CaptureFixture[str]
-# A domain, what the folder has of it, what this Mac has now, the item that differs, and what an apply replaces of it
+# A domain, what the folder has of it, what this Mac has now, the item that differs, and what a restore replaces of it
 Case = tuple[str, Mapping[str, object], Mapping[str, object], str, str]
 
 
@@ -50,13 +50,13 @@ def saved(mac: Machine, capsys: Capture) -> Machine:
 
 
 def add(mac: Machine) -> None:
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
 
 
 def replacement(github: GitHub) -> Machine:
-    """Another Mac that is the desktop from now on, after a no to the apply. So it has no waiting list yet."""
+    """Another Mac that is the desktop from now on, after a no to the restore. So it has no waiting list yet."""
     new = Machine(github, "new")
-    assert new.run("restore-mac", URL, "--name", "desktop", typed="n\n") == 0
+    assert new.run("restore", URL, "--name", "desktop", typed="n\n") == 0
     new.folder = new.home.repo / "machines/desktop"
     return new
 
@@ -73,7 +73,7 @@ def _text(path: Path) -> str:
     return json.dumps(from_xml(path.read_bytes()), sort_keys=True, default=str)
 
 
-# What kitroll doesn't save of this Mac, and an apply replaces
+# What kitroll doesn't save of this Mac, and a restore replaces
 
 
 def web_link(mac: Machine) -> Case:
@@ -116,9 +116,9 @@ def test_what_kitroll_doesnt_save_is_in_the_backup_and_nowhere_else(
     add(mac)
     mac.defaults.set(domain, here)
     capsys.readouterr()
-    assert mac.run("apply", "--no-confirm") == 0
+    assert mac.run("restore", "--no-confirm") == 0
     out = capsys.readouterr().out
-    assert lost not in str(mac.defaults.here(domain)), "the apply replaced it"
+    assert lost not in str(mac.defaults.here(domain)), "the restore replaced it"
     assert lost in "".join(in_backups(mac).values())
     assert f"    setting {domain} {name}: changed" in out and f"{name}: new" not in out
     (backup,) = mac.home.backup.iterdir()
@@ -136,7 +136,7 @@ def test_a_setting_that_isnt_here_is_new_and_makes_no_backup(mac: Machine, capsy
     mac.defaults.set(DOCK, {})
     mac.defaults.set(VIEWER, {})
     capsys.readouterr()
-    assert mac.run("apply", "--no-confirm") == 0
+    assert mac.run("restore", "--no-confirm") == 0
     out = capsys.readouterr().out
     assert f"    setting {DOCK} autohide: new: on\n    setting {VIEWER} theme: new: dark\n" in out
     assert "What this replace" not in out and not mac.home.backup.exists()
@@ -183,7 +183,7 @@ def test_a_backup_has_what_was_in_the_place_of_each_setting(
     add(mac)
     mac.defaults.set(domain, here)
     capsys.readouterr()
-    assert mac.run("apply", "--no-confirm") == 0
+    assert mac.run("restore", "--no-confirm") == 0
     lines = capsys.readouterr().out.splitlines()
     assert ("changed" if kept else "new") in next(line for line in lines if line.startswith(f"    setting {domain}"))
     assert {name: text.partition("  #")[0] for name, text in in_backups(mac).items()} == {
@@ -199,7 +199,7 @@ def test_a_part_that_cant_back_up_replaces_nothing_and_the_next_one_goes_on(save
     saved.defaults.set(DOCK, {})
     saved.home.backup.touch()  # so no folder can be made there
     capsys.readouterr()
-    assert saved.run("apply", "--no-confirm") == 1
+    assert saved.run("restore", "--no-confirm") == 1
     out = capsys.readouterr().out
     assert "    FAIL file .zprofile: " in out and f"    ok setting {DOCK} autohide\n" in out
     assert (saved.user / ".zprofile").read_text() == "mine\n"
@@ -219,7 +219,7 @@ def test_a_file_that_is_edited_while_the_question_is_open_is_in_the_backup(
         return True
 
     monkeypatch.setattr(Asker, "yes", edit_first)
-    assert saved.run("apply") == 0
+    assert saved.run("restore") == 0
     assert (saved.user / ".zprofile").read_text() == "from GitHub\n"
     assert in_backups(saved) == {"files/.zprofile": "an hour of work\n"}
 
@@ -253,7 +253,7 @@ def test_what_an_app_stores_as_it_quits_is_in_the_backup(
 
     monkeypatch.setattr(Asker, "yes", yes)
     monkeypatch.setattr(Brew, "run", install_slowly)
-    assert saved.run("apply") == 0
+    assert saved.run("restore") == 0
     assert saved.defaults.here(VIEWER) == {"zoom": 1.5}
     assert "3.5" in "".join(in_backups(saved).values()) and "2.5" not in "".join(in_backups(saved).values())
 
@@ -264,7 +264,7 @@ def test_an_app_exports_its_settings_again_before_an_import(
 ) -> None:
     """If it can't by then, what it exported before the question is kept."""
     stored = saved.write("made-up.db", "saved")
-    commands = """save = 'cp made-up.db "$KITROLL_FILE"'\napply = 'cp "$KITROLL_FILE" made-up.db'\n"""
+    commands = """save = 'cp made-up.db "$KITROLL_FILE"'\nrestore = 'cp "$KITROLL_FILE" made-up.db'\n"""
     with (saved.folder / "kitroll.toml").open("a", encoding="utf-8") as file:
         file.write(f'[app."{VIEWER}"]\n{commands}')
     assert saved.run("save", "--no-confirm", "--approve-commands") == 0
@@ -275,7 +275,7 @@ def test_an_app_exports_its_settings_again_before_an_import(
         return True
 
     monkeypatch.setattr(Asker, "yes", change_first)
-    assert saved.run("apply") == 0
+    assert saved.run("restore") == 0
     assert stored.read_text() == "saved"
     now = "before the question" if fails else "while it was open"
     assert in_backups(saved) == {f"data/{VIEWER}/export": now}
@@ -294,7 +294,7 @@ def test_an_app_whose_settings_cant_be_read_for_the_backup_is_left_alone(
 
     monkeypatch.setattr(Asker, "yes", protect_first)
     capsys.readouterr()
-    assert saved.run("apply") == 1
+    assert saved.run("restore") == 1
     assert f"    FAIL setting {VIEWER} theme: kitroll needs Full Disk Access" in capsys.readouterr().out
     assert saved.defaults.here(VIEWER) == {"theme": "light"} and not saved.home.backup.exists()
 

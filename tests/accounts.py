@@ -44,7 +44,7 @@ def to_do(mac: Account, folder: Path) -> list[Item]:
     return [change.saved for change in comparison.differences if change.saved]
 
 
-def apply(mac: Account, folder: Path) -> dict[str, Result]:
-    results = list(MacosSettings(mac).apply(to_do(mac, folder)))
+def restore(mac: Account, folder: Path) -> dict[str, Result]:
+    results = list(MacosSettings(mac).restore(to_do(mac, folder)))
     assert len({result.name for result in results}) == len(results)
     return {result.name: result for result in results}

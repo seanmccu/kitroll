@@ -1,4 +1,4 @@
-"""kitroll save saves the config files listed in kitroll.toml, and kitroll apply brings them back.
+"""kitroll save saves the config files listed in kitroll.toml, and kitroll restore brings them back.
 
 One is changed after the save, one deleted, and one can't be run any more. In between, a secret in a listed file has to
 stop a save, with the real gitleaks, also if the user has a config of their own for it. At the end, one is taken off the
@@ -21,7 +21,7 @@ def run(world: World, results: Results) -> None:
     script = world.home / SCRIPT
     script.chmod(0o755)
 
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     world.keep(*SAVED)
     world.kitroll("save", "--no-confirm")
     saved = {name: world.saved(f"files/{name}") for name in SAVED}
@@ -40,20 +40,20 @@ def run(world: World, results: Results) -> None:
     world.write(PROFILE, CHANGED)
     (world.home / SETTINGS).unlink()
     script.chmod(0o644)
-    world.kitroll("apply", "--no-confirm")
+    world.kitroll("restore", "--no-confirm")
     texts = {name: path.read_text() for name in SAVED if (path := world.home / name).exists()}
-    results.check("an apply brings back a changed and a deleted file", texts == SAVED)
-    results.check("an apply makes a script one that can be run again", script.stat().st_mode & 0o777 == 0o755)
+    results.check("a restore brings back a changed and a deleted file", texts == SAVED)
+    results.check("a restore makes a script one that can be run again", script.stat().st_mode & 0o777 == 0o755)
     backups = sorted((world.home / ".kitroll/backup").glob("*/files/*"))
     kept = [path.read_text() for path in backups if path.name == PROFILE]
-    results.check("an apply keeps what it replaced", kept == [CHANGED])
+    results.check("a restore keeps what it replaced", kept == [CHANGED])
 
     world.kitroll("save", "--no-confirm")
-    world.kitroll("apply", "--no-confirm")
+    world.kitroll("restore", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     nothing = nothing and sorted((world.home / ".kitroll/backup").glob("*/files/*")) == backups
-    results.check("a second save and apply find nothing to do", nothing)
+    results.check("a second save and restore find nothing to do", nothing)
 
     unlisted(world, results)
     links(world, results)
@@ -62,9 +62,9 @@ def run(world: World, results: Results) -> None:
 def unlisted(world: World, results: Results) -> None:
     world.keep(SETTINGS, SCRIPT)
     world.write(PROFILE, CHANGED)
-    world.kitroll("apply", "--no-confirm")
+    world.kitroll("restore", "--no-confirm")
     text = (world.home / PROFILE).read_text()
-    results.check("an apply leaves a file that was taken off the list", text == CHANGED, text)
+    results.check("a restore leaves a file that was taken off the list", text == CHANGED, text)
     world.kitroll("save", "--no-confirm")
     results.check("and the next save takes it out of the settings repo", not world.saved(f"files/{PROFILE}"))
 

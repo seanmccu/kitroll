@@ -85,9 +85,9 @@ def test_version_prints_the_name_and_version(argv: list[str], capsys: Capture) -
     [
         (["--help"], "usage: kitroll [", "how a Mac is set up"),
         (["config", "--help"], "usage: kitroll config", "Changes nothing."),
-        (["add-mac", "--help"], "usage: kitroll add-mac", "Add this Mac to the settings repo as a new one"),
-        (["restore-mac", "--help"], "usage: kitroll restore-mac", "Make this Mac one that the settings repo has"),
-        (["restore-mac", "--help"], "usage: kitroll restore-mac", "Nothing in the repo changes"),
+        (["add", "--help"], "usage: kitroll add", "Add this Mac to the settings repo as a new one"),
+        (["restore", "--help"], "usage: kitroll restore", "With a URL, for a Mac that was wiped"),
+        (["restore", "--help"], "usage: kitroll restore", "Nothing in the repo changes"),
     ],
 )
 def test_help_says_what_it_is_for(argv: list[str], start: str, says: str, capsys: Capture) -> None:
@@ -114,16 +114,16 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
         ["capture"],
         ["--no"],
         ["compare", "--take", "cask viewer"],  # from which Mac?
-        # Only save and apply can approve commands
-        ["add-mac", "https://example.com/m.git", "--approve-commands"],
-        ["restore-mac", "https://example.com/m.git", "--approve-commands"],
+        ["restore", "--name", "desktop"],  # in which repo?
+        # Only save and restore can approve commands
+        ["add", "https://example.com/m.git", "--approve-commands"],
         ["compare", "desktop", "--approve-commands"],
         ["status", "--approve-commands"],
         # It doesn't say what somebody agrees to: the option is --no-confirm
-        ["add-mac", "https://example.com/m.git", "--yes"],
-        ["restore-mac", "https://example.com/m.git", "--yes"],
+        ["add", "https://example.com/m.git", "--yes"],
+        ["restore", "https://example.com/m.git", "--yes"],
         ["save", "--yes"],
-        ["apply", "--yes"],
+        ["restore", "--yes"],
     ],
 )
 def test_what_kitroll_doesnt_know_is_wrong_usage(argv: list[str], capsys: Capture) -> None:
@@ -487,7 +487,7 @@ def test_a_question_without_an_answer_fails(
 def test_output_that_nobody_reads_any_more_is_no_error(
     home: Home, monkeypatch: pytest.MonkeyPatch, capfd: Capture
 ) -> None:
-    """As in kitroll apply | head -1. A disk that is full is one: somebody wants to read that file."""
+    """As in kitroll restore | head -1. A disk that is full is one: somebody wants to read that file."""
     reading, writing = os.pipe()
     os.close(reading)
     doing(monkeypatch, everything)
