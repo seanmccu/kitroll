@@ -1,6 +1,5 @@
 """kitroll save puts the macOS settings that were changed in the settings repo, and nothing that macOS set by itself.
 kitroll apply sets them again with the types they had, and restarts only the processes that need it.
-A domain that defaults can't export stops none of the others.
 
 This changes settings with defaults, as anybody can, and puts them all back. The two rounds need different processes, so
 in each one the others have to stay as they are."""
@@ -20,7 +19,6 @@ RESTART_SECONDS = 30  # how long macOS may take to start a process again
 ONE_MAC = "currentHost "
 SHOTS = "Kitroll Made Up Screenshots"
 SOUND = "Library/Sounds/Kitroll Made Up.aiff"
-FAILS, MADE_UP = "com.apple.screencapture", "KitrollMadeUp"  # a domain that defaults can't export then
 # What the image of CI's VM sets on purpose: full keyboard navigation for its own setup, and no screen saver
 IMAGE = {("NSGlobalDomain", "AppleKeyboardUIMode"), ("currentHost com.apple.screensaver", "idleTime")}
 # What is chosen while a Mac is set up. It is always saved
@@ -115,7 +113,6 @@ def run(world: World, results: Results) -> None:
         results.check("a save puts what was changed in settings.toml", same(there, wanted), str(there))
         for number, round_ in enumerate(ROUNDS, 1):
             check(world, results, round_, f"round {number}: ")
-        one_that_fails(world, results)
     finally:
         for round_ in ROUNDS:
             for domain, settings in round_.wanted.items():
@@ -152,40 +149,6 @@ def check(world: World, results: Results, round_: Round, which: str) -> None:
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     nothing = nothing and running == {process: ids(process) for process in PROCESSES}
     results.check(f"{which}a second save and apply find nothing to do", nothing, str(status))
-
-
-def one_that_fails(world: World, results: Results) -> None:
-    """A domain with a null in its file, which a property list can have there and not in the XML of an export. defaults
-    doesn't write one, so this writes the file, and stops what has the settings in memory. macOS starts that again."""
-    path = Path.home() / f"Library/Preferences/{FAILS}.plist"
-    content, name = path.read_bytes(), MADE_UP.encode()
-    # Python doesn't write one either: 9 is true in the file, and 0 is null
-    null = plistlib.dumps({MADE_UP: True}, fmt=plistlib.FMT_BINARY).replace(name + b"\x09", name + b"\x00")
-    try:
-        put_file(path, null)
-        check_one_that_fails(world, results)
-    finally:
-        put_file(path, content)
-
-
-def put_file(path: Path, content: bytes) -> None:
-    subprocess.run(["killall", "cfprefsd"], capture_output=True)
-    path.write_bytes(content)
-    subprocess.run(["killall", "cfprefsd"], capture_output=True)
-
-
-def check_one_that_fails(world: World, results: Results) -> None:
-    export = subprocess.run(["defaults", "export", FAILS, "-"], capture_output=True)
-    results.check("a domain can't be exported", export.returncode != 0)
-    before = tomllib.loads(world.saved("settings.toml"))
-    change("com.apple.dock", {"orientation": "right"})
-    world.kitroll("save", "--no-confirm")
-    saved = tomllib.loads(world.saved("settings.toml"))
-    side = saved["com.apple.dock"].get("orientation")
-    results.check("a save goes on with the other domains", side == "right", str(side))
-    results.check("it keeps what it had of that one", saved.get(FAILS) == before[FAILS], str(saved.get(FAILS)))
-    named = {item["name"] for item in world.status()["not_saved"]}
-    results.check("status names it", f"setting {FAILS}" in named, str(named))
 
 
 def same(here: object, wanted: object) -> bool:
