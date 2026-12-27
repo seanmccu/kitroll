@@ -520,7 +520,9 @@ def _choose(
 ) -> Collection[str]:
     """Show what differs from another Mac, and return the names of the items to take from it."""
     report = kitroll.report
-    wanted = [(c.part, d.saved) for c in found for d in c.differences if d.for_apply and d.saved]
+    wanted = [
+        (c.part, d.saved) for c in found for d in c.differences if d.for_apply and d.saved and not d.saved.to_remove
+    ]
     first = {item.name: advice for part, item in wanted if (advice := part.needs_first(item))}
     offered = {item.name for _, item in wanted} - first.keys()
     choices = Choices(compare.only(found, offered.__contains__), lambda change: _line(change, to_mac=True))
@@ -555,6 +557,11 @@ def _named(
     names = {item.name for c in found for item in c.saved if compare.is_named(item, [name])}
     if not names:
         raise KitrollError(f"nothing was taken: {other} has nothing called {name} in its folder")
+    names -= {item.name for c in found for item in c.saved if item.to_remove}
+    if not names:
+        raise KitrollError(
+            f"nothing was taken: {name} may have a secret in it, and the next save of {other} removes it"
+        )
     names -= {difference.name for c in found for difference in c.differences if difference.skipped}
     if not names:
         raise KitrollError(f"nothing was taken: {name} is under skip in {mac_file}, or the app has commands there")

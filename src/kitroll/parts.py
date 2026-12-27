@@ -69,6 +69,9 @@ class Item:
     # Whether a list to choose from has only one line for the group, and none for each item in it. For a group that can
     # have hundreds, which nobody goes through one by one. It is the same for all items of a group
     whole: bool = False
+    # Whether a save takes it out of the folder, also if it waits for an apply, and another Mac can't get it from there.
+    # For what may never be in the settings repo, such as an address with a password in it
+    to_remove: bool = False
 
     @property
     def to_set(self) -> str:

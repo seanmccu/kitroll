@@ -32,9 +32,25 @@ A save writes down what Homebrew says is on this Mac (`brew bundle dump`):
 - **kitroll itself isn't saved,** though it is a tool of uv. [`setup.sh`](new-mac.md) installs it on a new Mac, and an
   apply there would put back the one that this Mac had. A line with it in a `Brewfile` doesn't count.
 
+- **A tap with a sign-in in its address isn't saved.** Whatever is before the `@` of a web address can be a password or a
+  token, also a name alone. `kitroll status` names the tap. Let git sign in by itself, such as with a credential helper
+  or `gh auth setup-git`, and set the address without the sign-in:
+
+  ```
+  git -C "$(brew --repository you/tap)" remote set-url origin https://example.com/you/tap.git
+  ```
+
+  If the repo has the tap already, by an address without a sign-in, it stays there. An address for SSH is fine, such as
+  `git@example.com:you/tap.git`.
+- **A sign-in that the repo has from before leaves the `Brewfile` with the next save,** but git's history keeps it. So
+  change that password, or revoke the token. An apply doesn't use it either: to add the tap is a step of
+  [the checklist](checklist.md) until that save.
+- **The token in `HOMEBREW_GITHUB_API_TOKEN` isn't saved either.** Homebrew writes the name of the variable in its place.
+  On a Mac where Homebrew doesn't have that variable, the tap waits and the others are installed.
+
 In lists, what Homebrew is told about an item comes after its name, such as `trusted: true` or where a tap or a tool of
 uv is from: `tap you/tap: new: "https://example.com/you/tap.git", trusted: true`. A tap without an address is
-`https://github.com/you/homebrew-tap`.
+`https://github.com/you/homebrew-tap`, and a sign-in is shown as `***`.
 
 To leave one out, add its name to `skip` in [`kitroll.toml`](settings-repo.md#kitrolltoml).
 

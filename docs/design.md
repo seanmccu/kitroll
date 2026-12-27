@@ -199,6 +199,8 @@ An item waits if the folder has something this Mac never got: a new Mac before i
 be installed because nobody was signed in to the App Store. Without the waiting list, `waiting.json` in kitroll's home
 folder, such an item looks like one that was removed from the Mac, and the next save would take it out of the folder.
 
+- **What may never be in the repo goes with the next save,** also if it waits: for now, only a tap with
+  [a sign-in in its address](apps.md#what-is-saved). An apply leaves it to a person, and another Mac can't take it.
 - **An apply puts everything it is about to do on the list before it starts,** and takes off what is done. So one that
   is stopped halfway leaves the rest on it. [`compare`](#taking-something-from-another-mac) does the same with what was
   chosen.

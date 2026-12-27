@@ -2,12 +2,14 @@
 has the list, so that it stays from one command to the next."""
 
 import json
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from kitroll.runner import CommandFailed, Completed, NotInstalled
 
 DUMP = ["bundle", "dump", "--no-describe", "--file=-"]
+TOKEN = "HOMEBREW_GITHUB_API_TOKEN"
 INSTALL = ["bundle", "check", "--install", "--no-upgrade", "--file=-"]
 
 
@@ -89,6 +91,8 @@ class Brew:
         assert args[1:] == INSTALL, f"kitroll may not run {args}"
         lines = input.decode().splitlines()
         self._installs.write_text("".join(f"{line}\n" for line in [*self.asked, *lines]), encoding="utf-8")
+        if "ENV.fetch" in input.decode() and TOKEN not in os.environ:  # then it reads none of the lines
+            return Completed(1, b"", f'Error: Invalid Brewfile: key not found: "{TOKEN}"\n')
         # What has "broken" in its name can't be installed
         broken = [line for line in lines if "broken" in line]
         new = json.loads(self._new_names.read_text(encoding="utf-8")) if self._new_names.exists() else {}

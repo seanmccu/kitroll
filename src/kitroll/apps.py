@@ -16,7 +16,8 @@ from kitroll.casks import Cask, app_store_apps_in, apps_in, find_cask, read_rena
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
 from kitroll.parts import Commands, Item, Place, Result, Step, printable
-from kitroll.runner import Runner
+from kitroll.runner import Completed, Runner
+from kitroll.settings import has_credentials
 
 FILE = "Brewfile"
 CHECKLIST, DOWNLOAD = "checklist.toml", "download"  # the file, and the table in it
@@ -50,7 +51,13 @@ IN_TEXT = r'[^"\\#]|\\.|#(?![{$@])'
 TEXT = f'"(?:{IN_TEXT})*"'
 TEXTS = rf"\[{TEXT}(?:, {TEXT})*\]"
 # Homebrew writes this in the place of the token itself, if a tap's address has it
-TOKEN = r'#\{ENV\.fetch\("HOMEBREW_GITHUB_API_TOKEN"\)\}'
+VARIABLE = "HOMEBREW_GITHUB_API_TOKEN"
+TOKEN = rf'#\{{ENV\.fetch\("{VARIABLE}"\)\}}'
+# What Homebrew says if it doesn't have the variable. It has read none of the lines then
+NO_TOKEN = f'key not found: "{VARIABLE}"'
+# The sign-in in a web address that is only that, perhaps with a user, and with what GitHub takes for a password
+ONLY_TOKEN = re.compile(rf"(?<=://)(?:[^:/@]*:)?{TOKEN}(?::x-oauth-basic)?@")
+SIGN_IN = re.compile(rf"(\w+://)(?:{TOKEN}|[^/?#])*@")
 
 
 def _options(*options: str) -> str:
@@ -72,7 +79,7 @@ AFTER = {
     "krew": "",
     "mas": ", id: [1-9][0-9]*",  # without it, Homebrew takes none of the lines
     "npm": "",
-    "tap": f'(?:, "(?:{IN_TEXT}|{TOKEN})*")?'
+    "tap": f'(?:, "((?:{IN_TEXT}|{TOKEN})*)")?'
     + _options("trusted: true", f"trusted: {_table(f'(?:formulae|casks|commands): {TEXTS}')}"),
     "uv": _options(f"with: {TEXTS}", f"source: {TEXT}"),
     "vscode": "",
@@ -108,8 +115,16 @@ class Apps:
             item = _item(line)
             if item is None:  # to leave it out would look like it is gone
                 where = "what brew bundle dump printed"
-                raise KitrollError(f"{where}: kitroll doesn't understand line {number}", unlogged=f": {line}")
-            if item.name != ITSELF:
+                raise KitrollError(f"{where}: kitroll doesn't understand line {number}", unlogged=f": {_shown(line)}")
+            if item.to_remove:
+                self._gaps[item.name] = (
+                    "its address has a sign-in in it, which can be a secret, so that isn't saved. Let git sign in by "
+                    "itself, and set the address without it: git -C "
+                    f'"$(brew --repository {_name(item)})" remote set-url origin <address>'
+                )
+                # If the folder has it by another address, that is no reason to take it out
+                listed += [saved for saved in self._saved if saved.name == item.name and not saved.to_remove]
+            elif item.name != ITSELF:
                 listed.append(item)
         by_hand = list(self._by_hand([_name(item) for item in listed if _kind(item) == "cask"]))
         self._find_tools()
@@ -200,16 +215,27 @@ class Apps:
 
         So never with brew bundle install. That one can be set to uninstall what isn't on its list, with a variable or
         in one of Homebrew's own files. An install before a check never does."""
-        install = ["brew", "bundle", "check", "--install", "--no-upgrade", "--file=-"]
-        done = self._runner.run(install, input=_text(items).encode(), check=False)
+        done, without = self._install(items), list[Item]()
+        if NO_TOKEN in done.stderr:  # only Homebrew can tell, since the variable can be in a file of its own too
+            without = [item for item in items if re.search(TOKEN, str(item.value))]
+            done = self._install([item for item in items if item not in without])
         here = {item.name: item.value for item in self.read()}
         for item in items:
-            if item.name not in here:
+            if item.name not in here and item in without:
+                problem = (
+                    f"its address has {VARIABLE} in it, and that isn't set here. Homebrew needs it to get this tap"
+                )
+                yield Result(item.name, KitrollError(problem))
+            elif item.name not in here:
                 yield Result(item.name, _not_installed(item, done.stderr))
             elif here[item.name] != item.value:
                 yield Result(item.name, KitrollError("it is on this Mac, but not in the way that was saved"))
             else:
                 yield Result(item.name)
+
+    def _install(self, items: Sequence[Item]) -> Completed:
+        install = ["brew", "bundle", "check", "--install", "--no-upgrade", "--file=-"]
+        return self._runner.run(install, input=_text(items).encode(), check=False)
 
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         """Nothing says whether somebody is signed in to the App Store. So it is a step for as long as an app from there
@@ -278,8 +304,26 @@ def _item(line: str) -> Item | None:
     found = LINES[kind].fullmatch(line) if kind in LINES else None
     if found is None:
         return None
-    name = re.sub(r"\\(.)", r"\1", found[1])
-    return Item(f"{kind} {name}", line, printable(found[2].removeprefix(", ")))
+    name, shown = _plain(found[1]), _shown(found[2].removeprefix(", "))
+    if kind == "tap" and _has_sign_in(_plain(found[3] or "")):
+        about = "since its address in the settings repo has a sign-in in it. Let git sign in, and leave that out"
+        return Item(f"{kind} {name}", line, shown, step=Step(f"tap {name} yourself", about), to_remove=True)
+    return Item(f"{kind} {name}", line, shown)
+
+
+def _plain(text: str) -> str:
+    """A text in a Brewfile without its escapes."""
+    return re.sub(r"\\(.)", r"\1", text)
+
+
+def _has_sign_in(address: str) -> bool:
+    """Whether a tap's address has something in it that could be a secret. A reference to a token is none."""
+    return has_credentials(re.sub(TOKEN, "token", ONLY_TOKEN.sub("", address)))
+
+
+def _shown(text: str) -> str:
+    """What a line or a part of it is on the screen: without a sign-in that could be a secret."""
+    return SIGN_IN.sub(lambda found: f"{found[1]}***@" if _has_sign_in(found[0]) else found[0], printable(text))
 
 
 def _start(item: Item) -> str:
@@ -292,7 +336,7 @@ def _refused(number: int, line: str) -> Item:
     the rest goes on without it."""
     why = f"since a Brewfile can run commands, and line {number} isn't one that brew bundle dump writes"
     step = Step("fix the Brewfile in the settings repo", why)
-    return Item(f"{REFUSED} {number}", line, printable(line), step=step)
+    return Item(f"{REFUSED} {number}", line, _shown(line), step=step)
 
 
 def _text(items: Sequence[Item]) -> str:
@@ -316,4 +360,6 @@ def _not_installed(item: Item, printed: str) -> KitrollError:
     about = [line for line in lines if name.search(line) and re.search("error|fail|unavailable", line, re.IGNORECASE)]
     why = (about or [line for line in lines if line.startswith("Error")])[-REASONS:]
     hint = " (is somebody signed in to the App Store?)" if _kind(item) == "mas" else ""
-    return KitrollError(f"Homebrew didn't install it{hint}", unlogged=":\n" + "\n".join(why) if why else "")
+    return KitrollError(
+        f"Homebrew didn't install it{hint}", unlogged=":\n" + "\n".join(map(_shown, why)) if why else ""
+    )

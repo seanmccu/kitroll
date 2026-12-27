@@ -69,7 +69,7 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
     saved = {item.name: item for item in part.load(folder)}
     skipped = {name for name, item in saved.items() if is_named(item, skip)}
     why = {name: (waiting or {}).get(name, "") for name in saved if waiting is None or name in waiting}
-    may_wait = {name: reason for name, reason in why.items() if name not in skipped}
+    may_wait = {name: reason for name, reason in why.items() if name not in skipped and not saved[name].to_remove}
     try:
         here = {item.name: item for item in part.read() if not is_named(item, skip)}
     except (KitrollError, OSError) as e:
@@ -97,7 +97,7 @@ def compare_folders(parts: Sequence[Part], other: Path, folder: Path, skip: Coll
 
 def _compare_folders(part: Part, other: Path, folder: Path, skip: Collection[str]) -> Comparison:
     saved = {item.name: item for item in part.load(folder)}
-    there = {item.name: item for item in part.load(other) if not is_named(item, skip)}
+    there = {item.name: item for item in part.load(other) if not is_named(item, skip) and not item.to_remove}
     differences = tuple(
         Difference(name, there[name], saved.get(name))
         for name in sorted(there)
