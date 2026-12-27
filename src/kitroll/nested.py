@@ -232,6 +232,15 @@ def _modifier(pair: Any) -> str:
     return str(pair[MODIFIER])
 
 
+def one(kind: str, here: list[Any], wanted: str) -> Any:
+    """What a list has by this name. None if there is nothing."""
+    for each in here:
+        with contextlib.suppress(LookupError, TypeError, ValueError, AttributeError):
+            if LISTED[kind](each) == wanted:
+                return each
+    return None
+
+
 def with_one(kind: str, here: Any, wanted: object) -> list[Any]:
     """The list that this Mac has, with this in it, in place of the one with the same name."""
     name, new = LISTED[kind], []

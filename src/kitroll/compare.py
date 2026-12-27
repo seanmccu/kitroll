@@ -69,7 +69,13 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
     saved = {item.name: item for item in part.load(folder)}
     skipped = {name for name, item in saved.items() if is_named(item, skip)}
     why = {name: (waiting or {}).get(name, "") for name in saved if waiting is None or name in waiting}
-    may_wait = {name: reason for name, reason in why.items() if name not in skipped and not saved[name].to_remove}
+    # What may never be in the folder isn't waited for, and what kitroll.toml doesn't ask for is no more waited for than
+    # what is under skip: a save takes it out of the folder
+    may_wait = {
+        name: reason
+        for name, reason in why.items()
+        if name not in skipped and not saved[name].to_remove and not part.needs_first(saved[name])
+    }
     try:
         here = {item.name: item for item in part.read() if not is_named(item, skip)}
     except (KitrollError, OSError) as e:
@@ -179,12 +185,16 @@ def never_got(comparisons: Sequence[Comparison]) -> dict[str, str]:
 def apply(
     comparisons: Sequence[Comparison],
     waiting: Path,
+    keep: Callable[[Part, Sequence[Item]], None],
     on_result: Callable[[Result], None],
     wanted: Callable[[str], bool] = lambda _: True,
 ) -> list[Comparison]:
-    """Make this Mac match its folder, but for what only this Mac has. on_result gets what came of each item that
-    kitroll can do. waiting is the file of the waiting list, which has what is left after it. With wanted, only those
-    items are done, by name. The others stay as they are, and what of them waits still does, for the same reason.
+    """Make this Mac match its folder, but for what only this Mac has. waiting is the file of the waiting list, which
+    has what is left after it. With wanted, only those items are done, by name. The others stay as they are, and what
+    of them waits still does, for the same reason.
+
+    keep gets the items that a part is about to do, to back up what they replace. If it raises an error, the part does
+    none of them. on_result gets what came of each item that kitroll can do.
 
     Returns the comparisons as they are after it. That is without another look at this Mac, which takes long and runs
     the user's commands again."""
@@ -198,7 +208,7 @@ def apply(
     waiting_list.write(waiting, left)
     try:
         for part, items in todo:
-            for result in _results(part, items):
+            for result in _results(part, items, keep):
                 if result.problem is None:
                     del left[result.name]
                 else:
@@ -220,13 +230,14 @@ def _after(found: Comparison, left: Mapping[str, str], wanted: Callable[[str], b
     return replace(found, differences=differences, waiting=waits, unsure=())
 
 
-def _results(part: Part, items: Sequence[Item]) -> Iterator[Result]:
+def _results(part: Part, items: Sequence[Item], keep: Callable[[Part, Sequence[Item]], None]) -> Iterator[Result]:
     """What came of each item, exactly once, also if the part stops before it said so for all of them."""
     if not items:
         return
     open_ = {item.name for item in items}
     problem = KitrollError("kitroll can't tell whether this was done")
     try:
+        keep(part, items)
         for result in part.apply(items):
             open_.remove(result.name)
             yield result

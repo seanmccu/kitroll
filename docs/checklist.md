@@ -41,9 +41,10 @@ In this order. Only the step to run `kitroll apply` again can come earlier:
 
 Four more are rare. If the settings repo has something that this kitroll doesn't know, the step is to update kitroll. If
 its `Brewfile` has [a line that could run a command](apps.md#what-an-apply-does), the step is to correct that. If it has
-[a tap or a tool with a sign-in in its address](apps.md#what-is-saved), the step is to add that yourself. And if it has
-[what an app exported](app-settings.md#a-pair-of-commands), and `kitroll.toml` no longer has the commands for it, the
-step says what to add there.
+[a tap or a tool with a sign-in in its address](apps.md#what-is-saved), the step is to add that yourself. And if the
+repo has something that `kitroll.toml` no longer asks for, the step says what to add there, in case you want it back.
+That is a [config file](settings-repo.md#config-files) that isn't under `files` any more, or
+[what an app exported](app-settings.md#a-pair-of-commands) without the commands for it. The next save takes either out.
 
 - **What this Mac has already isn't on the list,** and neither is what `skip` names. Your own steps always are: kitroll
   can't see whether they are done.
