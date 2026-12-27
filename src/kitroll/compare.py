@@ -69,7 +69,10 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
     saved = {item.name: item for item in part.load(folder)}
     skipped = {name for name, item in saved.items() if is_named(item, skip)}
     why = {name: (waiting or {}).get(name, "") for name in saved if waiting is None or name in waiting}
-    may_wait = {name: reason for name, reason in why.items() if name not in skipped}
+    # What kitroll.toml doesn't ask for is no more waited for than what is under skip: a save takes it out of the folder
+    may_wait = {
+        name: reason for name, reason in why.items() if name not in skipped and not part.needs_first(saved[name])
+    }
     try:
         here = {item.name: item for item in part.read() if not is_named(item, skip)}
     except (KitrollError, OSError) as e:
