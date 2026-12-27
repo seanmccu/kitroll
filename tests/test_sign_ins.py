@@ -8,6 +8,7 @@ from brew import TOKEN, Brew
 from macs import URL, GitHub, Machine
 
 from kitroll.apps import Apps
+from kitroll.compare import apply, compare
 from kitroll.machine_file import MachineFile
 
 Capture = pytest.CaptureFixture[str]
@@ -170,6 +171,25 @@ def test_a_password_that_was_saved_before_isnt_applied_and_leaves_with_the_next_
     assert desktop.run("save", "--no-confirm") == 0
     assert "    tap you/tap: gone\n" in output(desktop, capsys)
     assert github.files("desktop")["Brewfile"] == 'cask "viewer"\n'
+
+
+def test_what_a_person_has_to_add_replaces_nothing_so_a_backup_isnt_asked_for_it(tmp_path: Path) -> None:
+    """The tap is on this Mac by another address. An apply leaves that, so it isn't something to back up."""
+    folder, brew = tmp_path / "folder", Brew(tmp_path)
+    folder.mkdir()
+    (folder / "Brewfile").write_text(f'cask "viewer"\n{SECRET}\n')
+    brew.here = [CLEAN]
+    found = compare([Apps(tmp_path, brew, MachineFile(), list)], folder, [], None)
+    kept: list[str] = []
+    done: list[str] = []
+    apply(
+        found,
+        tmp_path / "waiting.json",
+        lambda _, items: kept.extend(item.name for item in items),
+        lambda result: done.append(result.name),
+    )
+    assert kept == done == ["cask viewer"]
+    assert sorted(brew.here) == ['cask "viewer"', CLEAN]
 
 
 def test_another_mac_doesnt_get_a_password_with_compare(github: GitHub, desktop: Machine, capsys: Capture) -> None:
