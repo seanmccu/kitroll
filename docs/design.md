@@ -270,8 +270,9 @@ macOS keeps the settings of some apps from other programs, unless the app that k
 
 - **It is one message in each run,** and not one for each app: the reason and what to do are the same for all of them.
   An item that waits or fails because of it has only a short reason.
-- **It comes after the look at this Mac and before any question,** so that somebody can stop there, turn it on and start
-  again. `add-mac` has it before it opens the list in the editor, since what is missing there isn't seen.
+- **It comes after the look at this Mac and before the question about the changes,** so that somebody can stop there,
+  turn it on and start again. `add-mac` has it before it opens the list in the editor, since what is missing there isn't
+  seen.
 - **In `kitroll checklist` it is a step instead,** if something waits for an apply because of it. It opens the right
   pane, and says what else the access allows. The message comes there only if nothing waits for it, such as for settings
   that a save can't read.

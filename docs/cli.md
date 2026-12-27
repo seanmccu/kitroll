@@ -3,6 +3,10 @@
 This is kitroll's interface: its commands, options, output, exit codes and settings. A change to it changes this file in
 the same pull request. Why kitroll works the way it does is in [design.md](design.md).
 
+From 0.1.0 on, renaming or removing anything here, or changing what it means, is a breaking change. Adding a command,
+an option, a setting or a JSON field isn't. The same goes for the [layout of the settings repo](settings-repo.md#layout)
+and for the [keys of `kitroll.toml`](settings-repo.md#kitrolltoml).
+
 ## Commands
 
 | Command | What it does | What it changes |
@@ -145,7 +149,8 @@ what it is:
 ### Full Disk Access
 
 macOS lets kitroll read or change some settings only if the app that kitroll runs in has Full Disk Access. If something
-needs it, every command that looks at this Mac says so once, before it asks anything, and goes on with the rest:
+needs it, every command that looks at this Mac says so once, before it asks about what it found, and goes on with the
+rest:
 
 ```
 ==> Full Disk Access
@@ -267,8 +272,9 @@ setting com.example.viewer  # 212 app settings
 - **The line of an app that isn't Apple's stands for all of its settings,** also those that it gets later. Their names
   are under it, so that you see whether something in there is private.
 - **Lines that start with `#` don't count.** If you leave no other line, nothing is saved and this Mac isn't set up.
-- **A line that isn't in the list is an error,** such as one with a typo or another value: the values are only there to
-  read. It names the line, and opens the file again as you left it.
+- **A line that isn't in the list doesn't count,** such as one with a typo or another value: the values are only there
+  to read. kitroll names the line, and asks whether to stop there. After a yes nothing is saved and this Mac isn't set
+  up. After a no the file opens again as you left it.
 - **It is the editor that git opens.** `git var GIT_EDITOR` shows which one, and without a choice it is `vi`: `dd`
   deletes a line, `:wq` saves the file and closes it. One with a window of its own has to wait until you close the file:
   `git config --global core.editor "code --wait"`.
@@ -355,7 +361,7 @@ Save this to the settings repo? [y/N] y
 |---|---|
 | `new` | adds it to the folder |
 | `changed`, or the old and the new value | records what this Mac has |
-| `gone` | takes it out of the folder, because this Mac doesn't have it any more, or `kitroll.toml` no longer lists the file or has the commands for it |
+| `gone` | takes it out of the folder, because this Mac doesn't have it any more, `kitroll.toml` no longer lists the file or has the commands for it, or its address has [a sign-in](apps.md#what-is-saved) in it |
 | `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it, or because the app has [commands](#commands-in-kitrolltoml) now and it is one of its settings |
 
 - **What waits for an apply stays in the folder.** [design.md](design.md#what-waits) says what waits and why.
@@ -497,9 +503,10 @@ and not on desktop".
 - **`--take ITEM` answers the question,** with [the name](#the-names-of-items) of an item or of a group, as `skip` takes
   it. Repeat it for several: `kitroll compare desktop --take "cask viewer" --take "setting com.apple.dock"`. It is an
   error, before anything changes, if the other folder doesn't have one of them, if this Mac's `skip` names it, if it
-  needs a line in `kitroll.toml` first, or if this Mac can't be read there. What this Mac has already is no error, and
-  there is nothing to do for it. It also takes a single setting of an app that is one line in the list. Its name is in
-  the other Mac's [`settings.toml` or `data/`](settings-repo.md#the-files-kitroll-writes).
+  needs a line in `kitroll.toml` first, if its address has a sign-in in it, or if this Mac can't be read there. What
+  this Mac has already is no error, and there is nothing to do for it. It also takes a single setting of an app that is
+  one line in the list. Its name is in the other Mac's
+  [`settings.toml` or `data/`](settings-repo.md#the-files-kitroll-writes).
 - **Without a terminal and without `--take`** it shows what differs, changes nothing and exits with 0.
 - **It only adds and changes.** What only this Mac has is listed without a number, and stays.
 - **Nothing else is saved or applied.** What you changed on this Mac and didn't save is still not saved, and what waits
@@ -509,7 +516,8 @@ and not on desktop".
   goes into the same commit.
 - **What another Mac's app exported needs that app's `save` and `apply` in this Mac's `kitroll.toml` first,** in the
   same way. The other Mac's `kitroll.toml` has them.
-- **What `skip` names on this Mac isn't listed.**
+- **What `skip` names on this Mac isn't listed,** and neither is what has [a sign-in](apps.md#what-is-saved) in its
+  address.
 - **What it replaces is kept, and what fails or is left to you waits,** as in [`apply`](#apply).
 - **The settings of an app that runs wait, as in `apply`.** Before the question, it names each app in the list that has
   to be closed, and with `--take` only those that you take from.
@@ -589,7 +597,7 @@ prints an error instead.
 | Field | What it has |
 |---|---|
 | `machine` | this Mac's name |
-| `last_saved` | when it was last saved, in UTC, such as `2026-01-02T17:00:00Z`, or `null` |
+| `last_saved` | when the last save that was pushed was made, in UTC, such as `2026-01-02T17:00:00Z`, or `null` if there is none |
 | `pushed` | `false` if the last save couldn't be pushed yet |
 | `to_save` | a list of `name` and `change`, which is `new`, `changed`, `gone` or `under skip` |
 | `waiting` | a list of `name` and `why`, which is empty if it was never tried. For what is left to a person, it is what they have to do, without the value |
@@ -654,6 +662,7 @@ The settings file is this Mac's own. It is never synced.
 | `KITROLL_CONFIG` | names another settings file, as `--config` does |
 | `KITROLL_HOME` | names another home folder than `~/.kitroll` |
 | `KITROLL_DEBUG` | any value but `0` does what `--verbose` does |
+| `KITROLL_FILE` | names the file for an app's [`save` and `apply` commands](app-settings.md#a-pair-of-commands). Only kitroll sets it, for the command. If it is set before kitroll starts, such as in a shell where you tried a command, kitroll stops with an error |
 
 ## The home folder
 

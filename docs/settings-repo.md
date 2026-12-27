@@ -1,7 +1,8 @@
 # The settings repo
 
 The private git repo of your own that kitroll saves your Macs to. This page says what each file in it is, and what you
-can write in `kitroll.toml`. A change to either changes this file in the same pull request.
+can write in `kitroll.toml`. A change to either changes this file in the same pull request, and [cli.md](cli.md) says
+which changes are breaking ones.
 
 ## Layout
 
@@ -26,14 +27,14 @@ and how to remove one.
 **You edit `kitroll.toml` and, if you need it, `.gitleaksignore`. kitroll writes everything else.** To change one of
 those files, change the Mac and save it: a save makes the folder match the Mac.
 
-| In a Mac's folder | What it is | Written by | Comes with |
-|---|---|---|---|
-| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. `kitroll add-mac` makes it, with every key explained, and what you left out under `skip` | [#13](https://github.com/seanmccu/kitroll/issues/13) |
-| `files/` | the config files under `files` in `kitroll.toml` | kitroll | [#13](https://github.com/seanmccu/kitroll/issues/13) |
-| `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14) |
-| `settings.toml` | the settings that an apply sets | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
-| `data/` | property lists, as XML, with the settings that don't fit on a line in `settings.toml`, and what apps export | kitroll | [#6](https://github.com/seanmccu/kitroll/issues/6), [#15](https://github.com/seanmccu/kitroll/issues/15) |
-| `checklist.toml` | what an apply can't do and a person has to: the steps of [`kitroll checklist`](checklist.md) | kitroll | [#14](https://github.com/seanmccu/kitroll/issues/14), [#6](https://github.com/seanmccu/kitroll/issues/6), [#17](https://github.com/seanmccu/kitroll/issues/17) |
+| In a Mac's folder | What it is | Written by |
+|---|---|---|
+| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. `kitroll add-mac` makes it, with every key explained, and what you left out under `skip` |
+| `files/` | the config files under `files` in `kitroll.toml` | kitroll |
+| `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll |
+| `settings.toml` | the settings that an apply sets | kitroll |
+| `data/` | property lists, as XML, with the settings that don't fit on a line in `settings.toml`, and what apps export | kitroll |
+| `checklist.toml` | what an apply can't do and a person has to: the steps of [`kitroll checklist`](checklist.md) | kitroll |
 
 ## Working in the repo by hand
 
@@ -44,7 +45,7 @@ Mac's folder in it, and only uses the branch `main`.
 |---|---|
 | this Mac's `kitroll.toml`, here or on GitHub | keeps it, and the next save commits it if you didn't |
 | it both here and on GitHub | stops. Put what you want to keep in the one here, and undo the change on GitHub |
-| another file in this Mac's folder | puts it back at the next save, apply or compare |
+| another file in this Mac's folder | puts it back at the next save, apply or compare, unless you commit it, here or on GitHub. Then an apply brings it to this Mac, and a save writes over it |
 | anything else, such as a README, `.gitleaksignore` or another Mac's folder | stops until you commit and push it, or undo it |
 | a folder in this Mac's folder into a link, such as `files/` | stops until you remove the link and commit and push that. A save would write where it leads, such as to another Mac's folder |
 
@@ -79,13 +80,13 @@ save = '''editor --export "$KITROLL_FILE"'''
 apply = '''editor --import "$KITROLL_FILE"'''
 ```
 
-| Key | What it is | Comes with |
-|---|---|---|
-| `files` | config files to keep, as paths in the home folder | [#13](https://github.com/seanmccu/kitroll/issues/13) |
-| `skip` | what is never saved or applied, by the names that `kitroll status` shows. What is saved already is taken out at the next save | [#13](https://github.com/seanmccu/kitroll/issues/13) |
-| `steps` | your own steps, at the end of [the checklist](checklist.md#your-own-steps) | [#17](https://github.com/seanmccu/kitroll/issues/17) |
-| `download` | for an app that Homebrew doesn't have: the page to get it from. [The checklist](checklist.md#what-it-opens) opens it, if it is a web page | [#14](https://github.com/seanmccu/kitroll/issues/14) |
-| `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it. [app-settings.md](app-settings.md#a-pair-of-commands) has an example, and says how they run | [#15](https://github.com/seanmccu/kitroll/issues/15) |
+| Key | What it is |
+|---|---|
+| `files` | config files to keep, as paths in the home folder |
+| `skip` | what is never saved or applied, by the names that `kitroll status` shows. What is saved already is taken out at the next save |
+| `steps` | your own steps, at the end of [the checklist](checklist.md#your-own-steps) |
+| `download` | for an app that Homebrew doesn't have: the page to get it from. [The checklist](checklist.md#what-it-opens) opens it, if it is a web page |
+| `save`, `apply` | for an app that exports and imports its settings itself: the two commands that do it. `save` writes the file that `$KITROLL_FILE` names, and `apply` reads it. [app-settings.md](app-settings.md#a-pair-of-commands) has an example, and says how they run |
 
 - **A command runs only after you have seen it on the Mac it runs on, and approved it.** A change to it needs a new
   approval: [app-settings.md](app-settings.md#before-a-command-runs-for-the-first-time).
@@ -117,7 +118,7 @@ kitroll doesn't take these. They are errors that say why:
 | Name | Why |
 |---|---|
 | anything in `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.config/1Password`, `.config/op`, `.config/gcloud`, `Library/Keychains` or `Library/Cookies` | it may hold a secret |
-| `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `.curlrc`, `.wgetrc`, `.terraformrc`, `.git-credentials`, `.docker/config.json`, `.config/gh/hosts.yml`, glab's `config.yml`, `rclone.conf`, `.m2/settings.xml`, `.gradle/gradle.properties`, `.claude.json`, `.parsec/user.bin` | it may hold a secret |
+| `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf` and `.my-*.cnf`, `.curlrc`, `.wgetrc`, `.terraformrc`, `.git-credentials`, `.docker/config.json`, `.config/gh/hosts.yml`, glab's `config.yml`, `rclone.conf`, `.m2/settings.xml` and `settings-security.xml`, `.gradle/gradle.properties`, `.claude.json` and its copies, `.parsec/user.bin` | it may hold a secret |
 | the history of a shell, such as `.zsh_history` | it may hold a secret |
 | a key or certificate, such as `*.pem`, `*.key` or `*id_ed25519*`, an `.env` or `.envrc` file, and a name with `secret`, `token`, `credential` or `password` in it | it may hold a secret |
 | `CLAUDE.md`, rules, skills and project memories in `.claude` | [memloft](https://github.com/seanmccu/memloft) syncs them, and two tools can't both write one file. Claude Code's `settings.json` can be listed |
@@ -223,7 +224,7 @@ at its default isn't in the file. The default of those that are on or off is off
 **FileVault and the Mac's name aren't saved.** macOS can turn FileVault on by itself while a Mac is set up, and it makes
 a name from yours and the model. Nothing shows whether you chose either, so set them by hand on a new Mac. With
 FileVault on, a Mac waits for a password after a power failure. Without a screen, enter it with SSH, which needs Remote
-Login and macOS 26 or newer: `man apple_ssh_and_filevault` explains it.
+Login: `man apple_ssh_and_filevault` explains it.
 
 The power settings have the names and values of `pmset`: `man pmset` explains them. Most of them are also in System
 Settings, under Energy or Battery and under Lock Screen, but not always with the same choices.
@@ -237,13 +238,12 @@ Settings, under Energy or Battery and under Lock Screen, but not always with the
 | `lessbright` | dim the display a little: 1 is on | `0` | `1` | `1` |
 | `lowpowermode` | Low Power Mode: 1 is on | `0` | `0` | `0` |
 | `powermode` | energy mode: 0 is automatic, 1 low power, 2 high power | `0` | `0` | `0` |
-| `powernap` | Power Nap: 1 is on | `1` | `1` or `0` | `0` or `1` |
-| `sleep` | minutes until the Mac sleeps: 0 is never | `1` or `10` or `2147483647` | `1` or `10` or `2147483647` | `1` or `10` or `2147483647` |
+| `powernap` | Power Nap: 1 is on | `1` | `1` | `0` or `1` |
+| `sleep` | minutes until the Mac sleeps: 0 is never | `1` or `2147483647` | `1` or `2147483647` | `1` or `2147483647` |
 | `womp` | wake for network access: 1 is on | `1` | `0` | `0` |
 
-- **Where there is more than one default,** none of them is saved. `sleep` is `1` with Apple silicon, `10` with Intel
-  and the long number in a virtual Mac. `powernap` on a battery is `0` with Intel, and for a UPS macOS can take what it
-  has for a battery.
+- **Where there is more than one default,** none of them is saved. The long number for `sleep` is the one of a virtual
+  Mac. For a UPS, macOS can take the `powernap` that it has for a battery.
 - **A Mac has only the energy mode that its model knows:** `lowpowermode`, or `powermode` in its place.
 - **`pmset` has more,** such as `hibernatemode` and `standby`. They aren't saved: System Settings doesn't show them, and
   what is right depends on the model of the Mac.
