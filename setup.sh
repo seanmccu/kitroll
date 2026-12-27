@@ -12,7 +12,7 @@
 set -euo pipefail
 
 # The kitroll that it installs: a commit on main, until there is a release. The tests put their own in this line
-KITROLL="git+https://github.com/seanmccu/kitroll@84f1b2ebcc103d7a2955cb59b4061e4dcdf2f3c8"
+KITROLL="git+https://github.com/seanmccu/kitroll@0c0cf08dc7522da7eef7cf0c81e5611375750bed"
 PYTHON=3.14 # as in .python-version
 HOMEBREW=/opt/homebrew
 # Every user may read this file, but macOS lets only an app with Full Disk Access do it
