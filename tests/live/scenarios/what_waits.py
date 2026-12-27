@@ -3,7 +3,7 @@ hand what an app's own command couldn't, sign in to the App Store, and then appl
 itself, and Return opens the one that a step is about. A step is gone once it is done.
 
 The apps are made here, and the one from the App Store is only a line in the Brewfile. Nothing is ever installed from
-there: a VM has nobody signed in, so the Mac that waits for it answers no to the apply."""
+there: a VM has nobody signed in, so the answer to that question is no."""
 
 import json
 import re
@@ -106,6 +106,12 @@ def wait_for_the_store(world: World, spare: World, results: Results) -> None:
     # A yes to the commands, and a no to the apply
     shown = spare.kitroll("restore-mac", spare.url, "--name", MAC, typed="y\nn\n", all_on_screen=True)
     results.check("after a no, there is no checklist", not steps(shown), shown)
+    # mas would wait for a sign-in, so without one kitroll doesn't start it. A yes to the apply, and a no to that
+    shown = spare.kitroll("apply", typed="y\nn\n", all_on_screen=True)
+    asked = "signed in to the App Store" in shown and "FAIL" not in shown
+    results.check("an apply asks about the App Store, and goes on without it", asked, shown)
+    waits = {item["name"] for item in spare.status()["waiting"]}
+    results.check("its app waits, and nothing else", waits == {f"mas {FROM_THE_STORE}"}, str(waits))
     left = spare.kitroll("checklist")
     first = left[left.find("==> Step 1 ") : left.find("==> Step 2 ")]
     named = steps(left) == 3 and are_in_order(first, "App Store", FROM_THE_STORE)

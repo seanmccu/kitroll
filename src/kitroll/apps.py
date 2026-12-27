@@ -15,7 +15,7 @@ from kitroll import files, toml_file
 from kitroll.casks import Cask, app_store_apps_in, apps_in, find_cask, read_renames, read_tap_casks
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
-from kitroll.parts import Commands, Item, Place, Result, Step, printable
+from kitroll.parts import Commands, Item, Need, Place, Result, Step, printable
 from kitroll.runner import Completed, Runner
 from kitroll.settings import has_credentials
 
@@ -31,6 +31,12 @@ REFUSED = "Brewfile line"  # how the name of a line that kitroll doesn't take st
 WEB_PAGE = re.compile(r"https?://[^/\s]\S*", re.IGNORECASE)
 # As macOS's own notification about updates has it, in macOS 27.2.1. The window has the sign-in too
 APP_STORE = Place("the App Store", "macappstore://showUpdatesPage")
+# Without a sign-in, mas opens a window for it and waits, also after a Cancel there, and so does everything after it.
+# Neither mas nor macOS says whether somebody is signed in
+SIGNED_IN = Need(
+    "Is somebody signed in to the App Store on this Mac? If not, its apps wait, and the rest goes on.",
+    "somebody has to sign in to the App Store first. Then run kitroll apply at a terminal, and say yes to its question",
+)
 
 # The programs that Homebrew asks for what it doesn't install itself, by the kind of line. One of them is enough.
 # Without any, it leaves the kind out and says nothing
@@ -216,6 +222,13 @@ class Apps:
         return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
+        """The apps from the App Store come last, and by themselves: if mas waits for something there, the others are
+        done, and not lost to a Ctrl+C."""
+        for from_store in (False, True):
+            if some := [item for item in items if (_kind(item) == "mas") == from_store]:
+                yield from self._get(some)
+
+    def _get(self, items: Sequence[Item]) -> Iterator[Result]:
         """Homebrew gets a list of only these: what else is here isn't its business now.
 
         So never with brew bundle install. That one can be set to uninstall what isn't on its list, with a variable or
@@ -315,7 +328,7 @@ def _item(line: str) -> Item | None:
         return None
     name, shown = re.sub(r"\\(.)", r"\1", found[1]), _shown(found[2].removeprefix(", "))
     if _without_sign_ins(line) == line:
-        return Item(f"{kind} {name}", line, shown)
+        return Item(f"{kind} {name}", line, shown, need=SIGNED_IN if kind == "mas" else None)
     name = _without_sign_ins(name)
     about = "since its address in the settings repo has a sign-in in it. Let git sign in, and leave that out"
     step = Step(f"{'tap' if kind == 'tap' else 'install'} {name} yourself", about)

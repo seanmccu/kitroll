@@ -14,6 +14,7 @@ from kitroll import waiting
 Capture = pytest.CaptureFixture[str]
 KITROLL = 'uv "kitroll", source: "git+https://github.com/seanmccu/kitroll@{}"'
 NOTES = 'mas "Notes", id: 123'
+YES = "y\ny\n"  # to the apply, and to whether somebody is signed in to the App Store
 # As docker, which is docker-desktop now, and annie, which is lux
 RENAMED = [
     ('cask "viewer"', 'cask "viewer-desktop"'),
@@ -77,7 +78,7 @@ def test_what_has_another_name_by_now_is_done_after_one_apply(
     """Homebrew installs it by its old name, and lists it by its new one."""
     mac = wipe(old)
     mac.brew.renames(old, new)
-    assert mac.run("apply", "--no-confirm") == 0, capsys.readouterr().out
+    assert mac.run("apply", typed=YES) == 0, capsys.readouterr().out
     assert mac.brew.here == [new]
     nothing_left(mac, capsys)
     assert github.files("desktop")["Brewfile"] == f"{old}\n"
@@ -93,7 +94,7 @@ def test_a_folder_with_both_names_is_done_too(
     """One can come from another Mac, with kitroll compare."""
     mac = wipe(*sorted([old, new]))
     mac.brew.renames(old, new)
-    assert mac.run("apply", "--no-confirm") == 0, capsys.readouterr().out
+    assert mac.run("apply", typed=YES) == 0, capsys.readouterr().out
     nothing_left(mac, capsys)
 
 

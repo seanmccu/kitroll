@@ -23,7 +23,7 @@ from kitroll.editing import SaveList, edit
 from kitroll.errors import KitrollError, SettingsError
 from kitroll.home import Home
 from kitroll.lock import hold
-from kitroll.parts import Item, Part, Place, Result
+from kitroll.parts import Item, Need, Part, Place, Result
 from kitroll.progress import Progress
 from kitroll.report import Report
 from kitroll.runner import TerminalRunner
@@ -443,14 +443,34 @@ def _apply_folder(kitroll: Kitroll, folder: Path, *, no_confirm: bool, approve: 
     if not (no_confirm or kitroll.asker.yes(APPLY_THIS, NO_CONFIRM)):
         report.heading("Nothing was applied")
         return None
-    return _apply(kitroll, found, wanted)
+    return _apply(kitroll, found, wanted, ask=not no_confirm)
 
 
-def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Difference]) -> Sequence[Comparison]:
+def _held(kitroll: Kitroll, wanted: Sequence[Difference], *, ask: bool) -> Mapping[str, str]:
+    """Ask what an apply needs to know before it gets some of these, once for all that need the same. Returns what has
+    to wait, by name, and why: all of it if nobody can be asked, since an apply that needs somebody could wait for them
+    forever."""
+    needs: dict[Need, list[str]] = {}
+    for change in wanted:
+        if change.saved and change.saved.need and not change.step:
+            needs.setdefault(change.saved.need, []).append(change.name)
+    held: dict[str, str] = {}
+    for need, names in needs.items():
+        if not (ask and kitroll.asker.can_ask and kitroll.asker.yes(need.question, NO_CONFIRM)):
+            kitroll.report.warn(f"not applied: {', '.join(names)}. For that, {need.why}")
+            held |= dict.fromkeys(names, need.why)
+    return held
+
+
+def _apply(
+    kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Difference], *, ask: bool
+) -> Sequence[Comparison]:
     """Get these of the differences on this Mac, after a backup of what that replaces, and say what came of each. What
-    is left to a person only waits then. Returns what differs after it."""
+    is left to a person only waits then. With ask, somebody may be there to answer a question. Returns what differs
+    after it."""
     report = kitroll.report
-    changing = {change.name for change in wanted if not change.step}
+    held = _held(kitroll, wanted, ask=ask)
+    changing = {change.name for change in wanted if not change.step} - held.keys()
     backup = _new_backup(kitroll.home)
     if changing:
         report.heading("Applying")
@@ -482,7 +502,7 @@ def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Diffe
     with kitroll.progress.show("applying, which may ask for your password", still=True):
         names = {change.name for change in wanted}
         try:
-            left = compare.apply(found, kitroll.home.waiting, keep, came_of, names.__contains__)
+            left = compare.apply(found, kitroll.home.waiting, keep, came_of, names.__contains__, held)
         finally:  # also after Ctrl+C
             if backup.exists():
                 report.heading(f"What this replaced is in {backup}")
@@ -605,7 +625,7 @@ def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Co
         found = kitroll.look(folder)
     _problems(kitroll.report, [c for c in found if any(item.name in taken for item in c.saved)])
     wanted = [change for c in found for change in c.differences if change.for_apply and change.name in taken]
-    _left_to_you(kitroll, _steps(kitroll, _apply(kitroll, found, wanted)))
+    _left_to_you(kitroll, _steps(kitroll, _apply(kitroll, found, wanted, ask=True)))
 
 
 def _new_backup(home: Home) -> Path:
