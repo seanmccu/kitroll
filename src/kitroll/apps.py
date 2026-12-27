@@ -55,9 +55,9 @@ VARIABLE = "HOMEBREW_GITHUB_API_TOKEN"
 TOKEN = rf'#\{{ENV\.fetch\("{VARIABLE}"\)\}}'
 # What Homebrew says if it doesn't have the variable. It has read none of the lines then
 NO_TOKEN = f'key not found: "{VARIABLE}"'
-# The sign-in in a web address that is only that, perhaps with a user, and with what GitHub takes for a password
+# The sign-in in an address that is only that, perhaps with a user, and with what GitHub takes for a password
 ONLY_TOKEN = re.compile(rf"(?<=://)(?:[^:/@]*:)?{TOKEN}(?::x-oauth-basic)?@")
-SIGN_IN = re.compile(rf"(\w+://)(?:{TOKEN}|[^/?#])*@")
+SIGN_IN = re.compile(rf'(\w+://)(?:{TOKEN}|\\.|[^/?#"\\])*@')  # any, up to its end
 
 
 def _options(*options: str) -> str:
@@ -79,7 +79,7 @@ AFTER = {
     "krew": "",
     "mas": ", id: [1-9][0-9]*",  # without it, Homebrew takes none of the lines
     "npm": "",
-    "tap": f'(?:, "((?:{IN_TEXT}|{TOKEN})*)")?'
+    "tap": f'(?:, "(?:{IN_TEXT}|{TOKEN})*")?'
     + _options("trusted: true", f"trusted: {_table(f'(?:formulae|casks|commands): {TEXTS}')}"),
     "uv": _options(f"with: {TEXTS}", f"source: {TEXT}"),
     "vscode": "",
@@ -116,16 +116,21 @@ class Apps:
             if item is None:  # to leave it out would look like it is gone
                 where = "what brew bundle dump printed"
                 raise KitrollError(f"{where}: kitroll doesn't understand line {number}", unlogged=f": {_shown(line)}")
-            if item.to_remove:
-                self._gaps[item.name] = (
-                    "its address has a sign-in in it, which can be a secret, so that isn't saved. Let git sign in by "
-                    "itself, and set the address without it: git -C "
-                    f'"$(brew --repository {_name(item)})" remote set-url origin <address>'
-                )
-                # If the folder has it by another address, that is no reason to take it out
-                listed += [saved for saved in self._saved if saved.name == item.name and not saved.to_remove]
-            elif item.name != ITSELF:
+            if item.name == ITSELF:
+                continue
+            if not item.to_remove:
                 listed.append(item)
+                continue
+            how = "install it again from the address without it"
+            if _kind(item) == "tap":
+                clone = f'"$(brew --repository {_name(item)})"'
+                how = f"set the address without it: git -C {clone} remote set-url origin <address>"
+            self._gaps[item.name] = (
+                "its address has a sign-in in it, which can be a secret, so that isn't saved. Let git sign in by "
+                f"itself, and {how}"
+            )
+            # If the folder has it by another address, that is no reason to take it out
+            listed += [saved for saved in self._saved if saved.name == item.name and not saved.to_remove]
         by_hand = list(self._by_hand([_name(item) for item in listed if _kind(item) == "cask"]))
         self._find_tools()
         self._store_apps = app_store_apps_in(APPLICATIONS)
@@ -249,7 +254,8 @@ class Apps:
     def load(self, folder: Path) -> list[Item]:
         path, checklist = folder / FILE, folder / CHECKLIST
         lines = _lines(path.read_text(encoding="utf-8")) if path.exists() else ()
-        items = [item for number, line in lines if (item := _item(line) or _refused(number, line)).name != ITSELF]
+        items = [_item(line) or _refused(number, line) for number, line in lines]
+        items = [item for item in items if item.name != ITSELF or item.to_remove]
         downloads = (toml_file.read(checklist) or {}).get(DOWNLOAD, {})
         if not isinstance(downloads, dict) or not all(isinstance(name, str) for name in downloads.values()):
             raise KitrollError(f"{checklist}: {DOWNLOAD} must be a table with a name for each app")
@@ -298,32 +304,34 @@ def _lines(text: str) -> Iterator[tuple[int, str]]:
 
 
 def _item(line: str) -> Item | None:
-    """The item of a line, with what Homebrew is told about it, such as a tap's address. None if brew bundle dump
-    writes no such line."""
+    """The item of a line, with what Homebrew is told about it, such as a tap's address. One with a sign-in in it may
+    not be saved. None if brew bundle dump writes no such line."""
     kind = line.partition(" ")[0]
     found = LINES[kind].fullmatch(line) if kind in LINES else None
     if found is None:
         return None
-    name, shown = _plain(found[1]), _shown(found[2].removeprefix(", "))
-    if kind == "tap" and _has_sign_in(_plain(found[3] or "")):
-        about = "since its address in the settings repo has a sign-in in it. Let git sign in, and leave that out"
-        return Item(f"{kind} {name}", line, shown, step=Step(f"tap {name} yourself", about), to_remove=True)
-    return Item(f"{kind} {name}", line, shown)
+    name, shown = re.sub(r"\\(.)", r"\1", found[1]), _shown(found[2].removeprefix(", "))
+    if _without_sign_ins(line) == line:
+        return Item(f"{kind} {name}", line, shown)
+    name = _without_sign_ins(name)
+    about = "since its address in the settings repo has a sign-in in it. Let git sign in, and leave that out"
+    step = Step(f"{'tap' if kind == 'tap' else 'install'} {name} yourself", about)
+    return Item(f"{kind} {name}", line, shown, step=step, to_remove=True)
 
 
-def _plain(text: str) -> str:
-    """A text in a Brewfile without its escapes."""
-    return re.sub(r"\\(.)", r"\1", text)
+def _without_sign_ins(text: str) -> str:
+    """A line or a part of it without what could be a secret in an address, wherever that is. A reference to a token is
+    none."""
 
+    def without(found: re.Match[str]) -> str:
+        secret = has_credentials(re.sub(TOKEN, "token", ONLY_TOKEN.sub("", found[0])))
+        return f"{found[1]}***@" if secret else found[0]
 
-def _has_sign_in(address: str) -> bool:
-    """Whether a tap's address has something in it that could be a secret. A reference to a token is none."""
-    return has_credentials(re.sub(TOKEN, "token", ONLY_TOKEN.sub("", address)))
+    return SIGN_IN.sub(without, text)
 
 
 def _shown(text: str) -> str:
-    """What a line or a part of it is on the screen: without a sign-in that could be a secret."""
-    return SIGN_IN.sub(lambda found: f"{found[1]}***@" if _has_sign_in(found[0]) else found[0], printable(text))
+    return _without_sign_ins(printable(text))
 
 
 def _start(item: Item) -> str:

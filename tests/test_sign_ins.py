@@ -1,5 +1,5 @@
-"""Tests of taps with a sign-in in their address, such as a password. It never gets in the settings repo, the log or
-on the screen. All of them are made up."""
+"""Tests of lines in a Brewfile with a sign-in in an address, such as a password. It never gets in the
+settings repo, the log or on the screen. All of them are made up."""
 
 from pathlib import Path
 
@@ -65,6 +65,64 @@ def test_only_an_address_without_a_sign_in_is_saved(address: str, saved: bool, t
     items = part.read()
     assert [item.shown for item in items] == ([f'"{address}", trusted: true'] if saved else [])
     assert part.gaps().keys() == (set() if saved else {"tap you/tap"})
+
+
+@pytest.mark.parametrize(
+    ("name", "line"),
+    [
+        ("cargo tool", 'cargo "tool", source: "https://you:made-up@example.com/you/tool?tag=v1"'),
+        ("uv tool", 'uv "tool", source: "git+https://you:made-up@example.com/you/tool"'),
+        ("uv tool", 'uv "tool", source: "https://made-up@example.com/tool.zip"'),
+        (
+            "uv tool",
+            'uv "tool", with: ["one", "two @ git+https://you:made-up@example.com/two"], source: "git+https://a.b/c"',
+        ),
+        ("uv tool @ https://***@example.com/x", 'uv "tool @ https://made-up@example.com/x"'),
+        ("npm https://***@example.com/x", 'npm "https://you:made-up@example.com/x"'),
+    ],
+)
+def test_a_sign_in_is_seen_in_every_kind_of_line(name: str, line: str, tmp_path: Path) -> None:
+    brew = Brew(tmp_path)
+    brew.here = [line]
+    part = Apps(tmp_path, brew, MachineFile(), list)
+    assert part.read() == []
+    assert part.gaps() == {
+        name: "its address has a sign-in in it, which can be a secret, so that isn't saved. Let git sign in by itself, "
+        "and install it again from the address without it"
+    }
+    (tmp_path / "Brewfile").write_text(f"{line}\n")
+    (item,) = part.load(tmp_path)
+    assert item.to_remove and item.step and item.step.todo == f"install {name.partition(' ')[2]} yourself"
+    assert "made-up" not in f"{item.name}{item.shown}{item.step.text}"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'cargo "tool", source: "ssh://git@example.com/you/tool"',
+        'npm "@you/tool"',
+        'uv "tool", source: "git+ssh://git@example.com/you/tool@v1"',
+        'uv "tool", with: ["one @ https://example.com", "two @ https://example.com/two@1"]',
+    ],
+)
+def test_an_at_sign_elsewhere_is_no_sign_in(line: str, tmp_path: Path) -> None:
+    brew = Brew(tmp_path)
+    brew.here = [line]
+    part = Apps(tmp_path, brew, MachineFile(), list)
+    assert [item.value for item in part.read()] == [line] and part.gaps() == {}
+
+
+def test_kitroll_itself_isnt_named_but_a_password_with_it_leaves_the_repo(
+    github: GitHub, desktop: Machine, capsys: Capture
+) -> None:
+    line = f'uv "kitroll", source: "git+https://you:{PASSWORD}@example.com/you/kitroll"'
+    desktop.brew.here = [line]
+    assert desktop.run("status") == 0
+    assert "kitroll:" not in output(desktop, capsys)
+    github.edit(BREWFILE, f"{line}\n")
+    assert desktop.run("save", "--no-confirm") == 0
+    output(desktop, capsys)
+    assert "Brewfile" not in github.files("desktop")
 
 
 def test_a_tap_with_a_password_is_left_out_and_status_says_what_to_do(

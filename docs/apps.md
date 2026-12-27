@@ -32,18 +32,19 @@ A save writes down what Homebrew says is on this Mac (`brew bundle dump`):
 - **kitroll itself isn't saved,** though it is a tool of uv. [`setup.sh`](new-mac.md) installs it on a new Mac, and an
   apply there would put back the one that this Mac had. A line with it in a `Brewfile` doesn't count.
 
-- **A tap with a sign-in in its address isn't saved.** Whatever is before the `@` of a web address can be a password or a
-  token, also a name alone. `kitroll status` names the tap. Let git sign in by itself, such as with a credential helper
-  or `gh auth setup-git`, and set the address without the sign-in:
+- **What has a sign-in in an address isn't saved,** such as a tap, or a tool that cargo installed from git. Whatever is
+  before the `@` of a web address can be a password or a token, also a name alone. `kitroll status` names the item. Let
+  git sign in by itself, such as with a credential helper or `gh auth setup-git`. Then install a tool again from the
+  address without the sign-in, and for a tap set that:
 
   ```
   git -C "$(brew --repository you/tap)" remote set-url origin https://example.com/you/tap.git
   ```
 
-  If the repo has the tap already, by an address without a sign-in, it stays there. An address for SSH is fine, such as
+  If the repo has the item already, by an address without a sign-in, it stays there. An address for SSH is fine, such as
   `git@example.com:you/tap.git`.
 - **A sign-in that the repo has from before leaves the `Brewfile` with the next save,** but git's history keeps it. So
-  change that password, or revoke the token. An apply doesn't use it either: to add the tap is a step of
+  change that password, or revoke the token. An apply doesn't use it either: to add the item is a step of
   [the checklist](checklist.md) until that save.
 - **The token in `HOMEBREW_GITHUB_API_TOKEN` isn't saved either.** Homebrew writes the name of the variable in its place.
   On a Mac where Homebrew doesn't have that variable, the tap waits and the others are installed.
