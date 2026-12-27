@@ -292,7 +292,6 @@ def at_a_terminal(
         process = subprocess.Popen(
             command, env=env, cwd=cwd, stdin=theirs, stdout=stdout, stderr=theirs, start_new_session=True
         )
-        os.close(theirs)
 
         def end(how: signal.Signals) -> None:
             with suppress(ProcessLookupError):
@@ -319,6 +318,7 @@ def at_a_terminal(
                 break
         code = process.wait()
         late.cancel()
+        os.close(theirs)  # not before: once nothing has it open, macOS soon drops what wasn't read yet
         os.close(ours)
         out.seek(0)
         said = shown.decode(errors="replace").replace("\r\n", "\n")
