@@ -148,7 +148,7 @@ class ConfigFiles:
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
-    def restore(self, items: Sequence[Item]) -> Iterator[Result]:
+    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         for item in items:
             try:
                 _write(self._home / _name(item), _content(item))
@@ -174,7 +174,7 @@ class ConfigFiles:
             if why:
                 raise KitrollError(f"{path}: kitroll doesn't take this file: {why}. Remove it from the settings repo")
             item = _item(name, path)
-            if first := self.needs_first(item):  # read doesn't look at it, so a restore would replace it unseen
+            if first := self.needs_first(item):  # read doesn't look at it, so an apply would replace it unseen
                 about = "to keep it. Otherwise the next save takes it out of the settings repo"
                 item = replace(item, step=Step(f"{first} in kitroll.toml", about))
             items.append(item)

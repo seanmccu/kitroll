@@ -76,7 +76,7 @@ Macs that the scenario made.
    module, and say in the pull request that CI needs a job for it.
 3. **Check what kitroll did, not what it printed:** the Mac, the settings repo and `status --json`. The text on the
    screen can change in any version.
-4. **Check that a second `save` and `restore` find nothing to do.**
+4. **Check that a second `save` and `apply` find nothing to do.**
 5. **Put what it needs from Homebrew in `NEEDS`** in `machines.py`. Raise `Skip` for what no VM has, such as a sign-in
    to the App Store.
 6. **Use only made-up values,** and `TOKEN` in `machines.py` for a secret.

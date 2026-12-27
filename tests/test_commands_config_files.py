@@ -29,14 +29,14 @@ def saved(github: GitHub, capsys: Capture) -> Machine:
     return mac
 
 
-def test_a_restore_leaves_a_file_that_was_taken_off_the_list_and_the_next_save_takes_it_out(
+def test_an_apply_leaves_a_file_that_was_taken_off_the_list_and_the_next_save_takes_it_out(
     github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     saved.keep()
     saved.write(".zprofile", "the work of a week\n")
-    assert saved.run("restore", "--no-confirm") == 0
+    assert saved.run("apply", "--no-confirm") == 0
     out = capsys.readouterr().out
-    assert out == "==> Nothing to restore\n==> 1 step is left to you: run kitroll checklist\n"
+    assert out == "==> Nothing to apply\n==> 1 step is left to you: run kitroll checklist\n"
     assert (saved.user / ".zprofile").read_text() == "the work of a week\n" and not saved.home.backup.exists()
 
     assert saved.run("checklist") == 0
@@ -62,14 +62,14 @@ def test_a_restore_leaves_a_file_that_isnt_on_the_list(github: GitHub, saved: Ma
     new.write(".zprofile", "from an installer\n")
     assert new.run("restore", URL, "--no-confirm") == 0
     assert (new.user / ".zprofile").read_text() == "from an installer\n"
-    # The step is to list it, and then the restore gets it
+    # The step is to list it, and then the apply gets it
     new.keep(".zprofile")
-    assert new.run("restore", "--no-confirm") == 0
+    assert new.run("apply", "--no-confirm") == 0
     assert (new.user / ".zprofile").read_text() == "saved\n"
     assert [path.read_text() for path in new.home.backup.glob(f"*/{FILE}")] == ["from an installer\n"]
 
 
-@pytest.mark.parametrize("argv", [("save", "--no-confirm"), ("restore", "--no-confirm"), ("compare",)])
+@pytest.mark.parametrize("argv", [("save", "--no-confirm"), ("apply", "--no-confirm"), ("compare",)])
 def test_an_edit_through_a_link_into_the_clone_isnt_lost(
     argv: tuple[str, ...], github: GitHub, saved: Machine, capsys: Capture
 ) -> None:

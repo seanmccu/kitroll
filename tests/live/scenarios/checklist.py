@@ -73,7 +73,7 @@ def check(world: World, results: Results, page: Page) -> None:
 
     shutil.rmtree(MADE_UP)
     set_all(OTHER)
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     before = state(world)
     listed = world.kitroll("checklist")
     parts = [

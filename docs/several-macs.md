@@ -16,7 +16,7 @@ Both run on the Mac itself, and take the repo's URL:
 | This Mac | Command |
 |---|---|
 | is the first one, or one more | [`kitroll add`](cli.md#add) gives it a folder of its own, with what is on it now |
-| is one that the repo has: it was wiped, or takes the place of an old one | [`kitroll restore`](cli.md#a-mac-that-was-wiped-or-replaced) gives it that one's name and folder, and gets what it has |
+| is one that the repo has: it was wiped, or takes the place of an old one | [`kitroll restore`](cli.md#restore) gives it that one's name and folder, and gets what it has |
 
 A new Mac that should be much like another one is one more: it starts with `kitroll add`, and takes what you want
 from the other one with [`kitroll compare`](cli.md#compare).
@@ -63,7 +63,7 @@ $ kitroll compare desktop
     11  system remote_login: new: on
 Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 1-3 5 7 9
 ==> Saved laptop: taken from desktop, 2 config files, 2 apps, 2 settings, kitroll.toml
-==> Changing this Mac
+==> Applying
     ok file .gitconfig
     ok file .zprofile
     ok brew gh
@@ -85,7 +85,7 @@ The laptop can have its own in place of these. If you choose another Dock size t
 
 ## Each Mac by itself
 
-From then on, use `kitroll save` and `kitroll restore` on each Mac as if it was the only one.
+From then on, use `kitroll save` and `kitroll apply` on each Mac as if it was the only one.
 
 - **Both work only with this Mac's folder.** An app that you install on the laptop goes to `machines/laptop/`, and the
   desktop doesn't get it.
@@ -118,14 +118,14 @@ $ kitroll compare desktop
     cask slides
 Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 1 3
 ==> Saved laptop: taken from desktop, 1 config file, 1 app
-==> Changing this Mac
+==> Applying
     ok file .zprofile
     ok cask editor
 ==> What this replaced is in /Users/you/.kitroll/backup/20260102-090000
 ```
 
-- **What you take is saved in the laptop's folder and set on the laptop,** without a second question. The desktop's
-  folder is never changed.
+- **What you take is saved in the laptop's folder and applied,** without a second question. The desktop's folder is
+  never changed.
 - **It only adds and changes.** What only the laptop has stays, such as `cask slides`.
 - **What differs on purpose is listed every time,** such as the size of the Dock here. Leave it. What the laptop should
   never have can go under `skip` in its `kitroll.toml`, and then it isn't listed.
@@ -142,17 +142,17 @@ Then restore it:
 ```
 $ kitroll restore https://github.com/you/my-macs.git --name desktop
 ==> This Mac is set up as desktop
-    to do the rest later, run kitroll restore
-==> To restore
+    to do the rest later, run kitroll apply
+==> To apply
     file .gitconfig: new
     file .zprofile: new
     ...
-Restore this on this Mac? [y/N]
+Apply this to this Mac? [y/N]
 ```
 
 - **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
 - **A yes brings everything back that kitroll can.** Then it goes through [the checklist](checklist.md) with you, for
-  what only you can do. After a no, `kitroll restore` does it later. A save before that takes nothing out of the folder:
+  what only you can do. After a no, `kitroll apply` does it later. A save before that takes nothing out of the folder:
   what this Mac doesn't have yet waits.
 - **A new Mac in place of an old one is the same.** A name is for one Mac: if you keep using the old one too, the new
   one gets a name of its own, with `kitroll add`.
@@ -170,7 +170,7 @@ git commit -m "Remove the laptop"
 git push
 ```
 
-- **Until that is pushed, kitroll saves and restores nothing on this Mac.** It stops at changes that aren't its own.
+- **Until that is pushed, kitroll saves and applies nothing on this Mac.** It stops at changes that aren't its own.
 - **Take the laptop's lines out of `.gitleaksignore` too,** if it has any. Commit and push that as well.
 - **The folder stays in git's history,** so you can still get it back.
 - **On a Mac whose folder is gone, kitroll only stops with an error.** So remove only one that nobody uses any more.

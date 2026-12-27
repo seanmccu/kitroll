@@ -38,35 +38,34 @@ another Mac writes to it.
 
 ## Every Mac is separate
 
-Each Mac has a folder of its own in the settings repo, with its complete setup. `save` and `restore` use only that one,
-so no Mac can change or undo another, and there is no order between them. A Mac gets something from another only when
-its user [takes it](#taking-something-from-another-mac). What is in a folder is in [settings-repo.md](settings-repo.md).
+Each Mac has a folder of its own in the settings repo, with its complete setup. `save` and `apply` use only that one, so
+no Mac can change or undo another, and there is no order between them. A Mac gets something from another only when its
+user [takes it](#taking-something-from-another-mac). What is in a folder is in [settings-repo.md](settings-repo.md).
 
 A setup that Macs share, with each one's differences on top, was weighed and not chosen: every change would raise the
 question whether it is for all Macs or for one, and a wrong answer spreads a change nobody wanted, or hides one.
 
 ## A Mac is set up once all of it worked
 
-`add` and a `restore` with a URL work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the
-last step. So a Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is
-run again. What `restore` changes on this Mac comes after that step. If it fails or is stopped, `kitroll restore`
-without a URL goes on with it.
+`add` and `restore` work in a draft of the clone, `~/.kitroll/repo.new`, which gets its real name as the last
+step. So a Mac that has `~/.kitroll/repo` is set up, and there is nothing in between to repair: one that failed is run
+again. The apply at the end of `restore` comes after that step. If it fails or is stopped, `kitroll apply` goes on
+with it.
 
 ## Two commands to start with
 
-Somebody who starts kitroll on a Mac wants one of two things, and each is a command that takes the URL of the settings
-repo: `kitroll add` adds this Mac to it as a new one, and `kitroll restore` restores one that the repo has.
+Somebody who starts kitroll on a Mac wants one of two things, and each is a command: `kitroll add` adds this Mac to
+the settings repo as a new one, and `kitroll restore` restores one that the repo has.
 
-- **`restore` is one command, with and without a URL.** It does the same both times: it makes this Mac match its folder.
-  With a URL, it first makes this Mac one that the repo has. There were two, `restore-mac` and `apply`, and nearly all
-  that `apply` was for is to go on with a restore: each Mac has a folder of its own, and `compare` brings what it takes
-  to the Mac itself. And `restore` is the opposite of `save`, which `apply` wasn't.
-- **It isn't an undo,** though the name can sound like one. It lists what it would change and asks, so whoever expected
-  one sees that before anything changes.
-- **`add` isn't `save` with a URL.** The first save asks for a name, opens the editor and makes `kitroll.toml`. Only the
-  URL would tell the two apart, and the help would have no line for a new Mac.
-- **`add` can sound like adding an app.** An argument that is no URL is an error that says what the command is for.
-- **It isn't `init`.** In chezmoi, `init` with a repo sets up a new machine from it, which is `restore` here.
+- **They are for the start, and `save` and `apply` for every time after that.** `add` ends with the first save, and
+  `restore` with the first apply. These two take the URL of the settings repo, and the other two never do.
+- **`restore` and `apply` aren't one command,** though a restore is mostly an apply. One would do something else with a
+  URL than without, and its name would fit only half of it: `restore` is what somebody looks for whose Mac was wiped, but
+  sounds like an undo on a Mac that is in use.
+- **`add` can sound like adding an app or a file.** An argument that is no URL is an error that says what the command is
+  for. A name with "Mac" in it, as both had before, says only what kitroll is about anyway.
+- **It isn't `setup` or `init`.** `setup` sounds like setting up kitroll itself. In chezmoi, `init` with a repo sets up
+  a new machine from it, which is `restore` here.
 - **The first Mac isn't a case of its own.** It is added like every later one, so nobody has to know what the repo has
   to pick a command.
 - **`add` names the Macs in the repo in its question.** Somebody with more than one settings repo sees there that it
@@ -86,23 +85,25 @@ repo: `kitroll add` adds this Mac to it as a new one, and `kitroll restore` rest
   - **There is one question after it.** Closing an editor isn't a yes: with `vi` it is what somebody does who wants out.
     For the same reason the editor's exit code says nothing, unless it couldn't be started. Apple's `vi` ends with 1
     after any typo, also if the file was saved after it.
-- **`restore` with a URL makes this Mac the one by that name.** There is one Mac for each name, so the name says all
-  there is to say, and it asks nothing before the restore. It changes nothing in the repo, so nothing there can be lost.
+- **`restore` makes this Mac the one by that name.** There is one Mac for each name, so the name says all there is
+  to say, and it asks nothing before the apply. It changes nothing in the repo, so nothing there can be lost.
 - **A new Mac that should be like another one is still a new one.** It starts with `add`, and takes what it wants
-  with [`compare`](#taking-something-from-another-mac). That it starts with a copy of the other one's folder was
+  with [`compare`](#taking-something-from-another-mac). That `restore` gives it a copy of the other one's folder was
   built and taken out again: it needs a question to tell the two cases apart, and a second way to leave things out.
 - **With several Macs and no name, `restore` stops and lists them.** It doesn't ask: the name is as short as an
   answer, and the command is then the same in a script.
 - **`add` never takes over a folder.** A name that the repo has is an error, which names `restore`.
-- **With a URL, it ends with [the checklist](#the-checklist-comes-from-the-parts),** since somebody who restores a Mac
-  is there to set it up. It doesn't after a no: what is left depends on the restore. The lock is released before it, or
-  the step to run `kitroll restore` in another terminal would wait for the checklist.
-- **It says how to go on later before it changes this Mac,** since nothing after that is sure to be shown: the question
-  can be answered with a no, and the run can be stopped or lose its connection.
-- **Without a terminal, a `restore` with a URL checks at its start that it can do without its question.** Otherwise a
-  script would leave a Mac that is set up, and has nothing restored.
-- **With a URL there is no waiting list at first,** so everything in the folder that differs
-  [waits](#what-waits). It removes a list that is there from an earlier time. That one could say that
+- **`restore` goes on to the apply.** What the other Mac has is what somebody runs it for. It is the code of
+  `kitroll apply`, with the same list and question, so there is one apply and not two.
+- **It ends with [the checklist](#the-checklist-comes-from-the-parts),** since somebody who restores a Mac is there to
+  set it up. It doesn't after a no: what is left depends on the apply. The lock is released before it, or the step to
+  run `kitroll apply` in another terminal would wait for the checklist.
+- **It says how to go on later before the apply starts,** since nothing after that is sure to be shown: the question can
+  be answered with a no, and the run can be stopped or lose its connection.
+- **Without a terminal, `restore` checks at its start that it can do without its question.** Otherwise a script
+  would leave a Mac that is set up, and has nothing applied.
+- **After `restore` there is no waiting list at first,** so everything in the folder that differs
+  [waits](#what-waits) until the apply. It removes a list that is there from an earlier time. That one could say that
   nothing waits, and the next save would empty the folder.
 
 ## One command for a new Mac
@@ -126,14 +127,14 @@ says what it does.
 - **The password is asked by `sudo`, and the script never has it.** While Homebrew is being installed, the script keeps
   `sudo` from forgetting it, and then makes it forget. During the apps, Homebrew asks again: it makes `sudo` forget the
   password before its own first use. Storing it, or turning that off, would leave the Mac open to all that is installed.
-- **A restore that leaves something waiting isn't an error of the script,** though kitroll exits with 1. On a new Mac it
+- **An apply that leaves something waiting isn't an error of the script,** though kitroll exits with 1. On a new Mac it
   is normal, and the Mac is set up.
 - **It has no log.** What it runs shows its output as always, and kitroll logs what it does.
 
 ## Taking something from another Mac
 
 With a complete folder for each Mac, a change that is wanted on every Mac is made once and then taken on each of the
-others. `kitroll compare` keeps that small: it lists what differs from another Mac, and one answer saves and restores
+others. `kitroll compare` keeps that small: it lists what differs from another Mac, and one answer saves and applies
 what was chosen.
 
 - **It compares this Mac as it is now,** and not its folder. What was changed here and not saved yet counts, so nothing
@@ -157,7 +158,7 @@ what was chosen.
 - **The [waiting list](#what-waits) comes before the folder.** In between, the folder has something this Mac doesn't. If
   the run stops there, the next save would take that for something that was removed, and drop it.
 - **If nothing was committed, the waiting list is again what it was.** Otherwise a change on this Mac that isn't saved
-  yet would count as waiting, and the next restore would undo it. Whether something was committed is read from git, and
+  yet would count as waiting, and the next apply would undo it. Whether something was committed is read from git, and
   not from how the run ended.
 - **A Mac without a waiting list gets none before the folder is written.** Everything in its folder waits already, and a
   list of only what was taken would say that the rest doesn't.
@@ -187,25 +188,25 @@ clone on this Mac, in no commit, until it cleans up by itself. A push never send
 
 ## Which side wins
 
-The command says it: a save makes the folder match the Mac, and a restore makes the Mac match the folder.
+The command says it: a save makes the folder match the Mac, and an apply makes the Mac match the folder.
 
-| An item is | A save | A restore |
+| An item is | A save | An apply |
 |---|---|---|
 | only on this Mac | adds it | leaves it |
 | different | records this Mac's value | sets the folder's value |
 | only in the folder | takes it out of the folder | installs or sets it |
-| waiting for a restore | leaves it | installs or sets it |
+| waiting for an apply | leaves it | installs or sets it |
 | under `skip` | takes it out of the folder, if it is there | leaves it |
 
-There is no comparison of three versions, and nothing to merge. What a save or a restore replaces is in git's history,
+There is no comparison of three versions, and nothing to merge. What a save or an apply replaces is in git's history,
 or in a backup.
 
 ### What a backup has
 
-A restore keeps what this Mac has in the place of each item, as it is. The part reads that again for the backup
+An apply keeps what this Mac has in the place of each item, as it is. The part reads that again for the backup
 (`replaced`), and doesn't take it from the look before the question:
 
-- **A look leaves things out,** such as a value that may be private, or a Dock with a web page in it. A restore replaces
+- **A look leaves things out,** such as a value that may be private, or a Dock with a web page in it. An apply replaces
   those too.
 - **A look gets old.** Somebody can edit a file while the question is open, and some apps store a change only as they
   quit, which kitroll asks for at that point.
@@ -219,28 +220,27 @@ A restore keeps what this Mac has in the place of each item, as it is. The part 
 
 ### What waits
 
-An item waits if the folder has something this Mac never got: a new Mac before its first restore, or an app that
-couldn't be installed because nobody was signed in to the App Store. Without the waiting list, `waiting.json` in
-kitroll's home folder, such an item looks like one that was removed from the Mac, and the next save would take it out of
-the folder.
+An item waits if the folder has something this Mac never got: a new Mac before its first apply, or an app that couldn't
+be installed because nobody was signed in to the App Store. Without the waiting list, `waiting.json` in kitroll's home
+folder, such an item looks like one that was removed from the Mac, and the next save would take it out of the folder.
 
 - **What may never be in the repo goes with the next save,** also if it waits: for now, only what has
-  [a sign-in in an address](apps.md#what-is-saved). A restore leaves it to a person, and another Mac can't take it.
-- **A restore puts everything it is about to do on the list before it starts,** and takes off what is done. So one that
+  [a sign-in in an address](apps.md#what-is-saved). An apply leaves it to a person, and another Mac can't take it.
+- **An apply puts everything it is about to do on the list before it starts,** and takes off what is done. So one that
   is stopped halfway leaves the rest on it. [`compare`](#taking-something-from-another-mac) does the same with what was
   chosen.
 - **What needs somebody first, and kitroll can't tell whether they did it, is asked.** That is the sign-in to the App
   Store: `mas` can't say whether there is one, and without it opens a window and waits forever, also after a Cancel. So
-  without a yes its apps go on the list, and the restore does the rest. `--no-confirm` is no yes: nobody may be there.
+  without a yes its apps go on the list, and the apply does the rest. `--no-confirm` is no yes: nobody may be there.
 - **Without a list, everything in the folder that differs waits.** A new Mac that takes over the folder of an old one
   has none yet, so its first save can't empty that folder.
 - **An item leaves the list once the Mac has it,** however it got there.
 - **What `kitroll.toml` doesn't ask for never waits,** such as a config file that was taken off `files`. It is left to a
-  person, in case they want it back, and the next save takes it out of the folder, also after a restore. The restore
+  person, in case they want it back, and the next save takes it out of the folder, also after an apply. The apply
   doesn't write it: a part reads only what is listed, so it would replace what it never saw, without a backup.
 - **What a part can't tell waits too.** Homebrew doesn't list App Store apps without the program `mas`, for example, and
   says nothing about it. Those would look like removed ones. But a save doesn't put them on the list: this Mac had them.
-  Once kitroll can tell again, the next save takes what the Mac has by then. On the list, they would wait for a restore,
+  Once kitroll can tell again, the next save takes what the Mac has by then. On the list, they would wait for an apply,
   and that would put back what is older.
 
 ## What a part does
@@ -254,9 +254,9 @@ the rest, without knowing any part by name:
 4. **Say what is left to a person:** an item that kitroll can't set has a step, in words, with what
    [the checklist](#the-checklist-comes-from-the-parts) opens for it. It waits like any other until the Mac has it. The
    step is logged as the reason, so it never has the value in it: the screen adds that after it. The part also says what
-   somebody has to do first for an item that a restore couldn't get (`to_do`), such as to close an app.
+   somebody has to do first for an item that an apply couldn't get (`to_do`), such as to close an app.
 
-It also gives [what a restore is about to replace](#what-a-backup-has), and says why it can't tell whether this Mac has
+It also gives [what an apply is about to replace](#what-a-backup-has), and says why it can't tell whether this Mac has
 an item, if that is so, what `kitroll.toml` needs before this Mac can [take one from
 another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get items, [what needs
 Full Disk Access](#full-disk-access-is-said-once), and [which commands from
@@ -267,10 +267,10 @@ doesn't save, so that nothing is missed quietly. A name under `skip` is left out
   at once, so an interface for one item at a time would only fit config files and settings.
 - **When one item fails, the others go on.** It stays waiting, with the reason. If a part stops with an error, what it
   didn't get to counts as failed, and the next part goes on.
-- **A part that can't read this Mac is left alone** by a save and by a restore. Half of its items would look like the
+- **A part that can't read this Mac is left alone** by a save and by an apply. Half of its items would look like the
   others were removed.
 - **A name is logged and a value isn't,** so a part never puts one in the other.
-- **A part says which items take effect only after signing out,** and the restore names them at its end. What has to
+- **A part says which items take effect only after signing out,** and the apply names them at its end. What has to
   restart, the part restarts itself, so the core knows no process.
 
 ## Full Disk Access is said once
@@ -283,13 +283,13 @@ macOS keeps the settings of some apps from other programs, unless the app that k
 - **It comes after the look at this Mac and before the question about the changes,** so that somebody can stop there,
   turn it on and start again. `add` has it before it opens the list in the editor, since what is missing there isn't
   seen.
-- **In `kitroll checklist` it is a step instead,** if something waits for a restore because of it. It opens the right
+- **In `kitroll checklist` it is a step instead,** if something waits for an apply because of it. It opens the right
   pane, and says what else the access allows. The message comes there only if nothing waits for it, such as for settings
   that a save can't read.
 - **Without it, the rest goes on.** Most of a Mac needs no such access, and it is a lot to give: everything that runs in
   that app gets it too. So the message says that, and kitroll doesn't insist.
 - **Each part says what needs it** (`protected`), and the core leaves out what is under `skip`. What can be read and not
-  set, such as the settings for accessibility, counts only if a restore would set it.
+  set, such as the settings for accessibility, counts only if an apply would set it.
 - **kitroll never opens a file to find out.** macOS could ask on the screen whether it may, and on a Mac without one
   nobody sees that. It asks the system whether it could (`os.access`).
 - **The app is the one that macOS says kitroll was started by,** in an environment variable that isn't documented. If
@@ -339,27 +339,27 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
 - **The price is a choice that looks like a default.** If macOS has more than one, choosing the other one isn't saved,
   such as turning off Quick Note in the corner where some versions put it. Saving too little is better here than saving
   what nobody chose: a person sees that a setting is missing, and not that one is wrong.
-- **A setting at its default is as if it weren't there.** So a restore doesn't set one back to its default that only
-  this Mac changed. It lists it, as for every item that only this Mac has.
+- **A setting at its default is as if it weren't there.** So an apply doesn't set one back to its default that only this
+  Mac changed. It lists it, as for every item that only this Mac has.
 - **A value counts and not its type.** macOS takes 1, 1.0, true and the text YES for each other, and different programs
   write different ones. What is saved has the type that the list says.
 - **Each shortcut, input source, modifier key and profile is an item of its own.** macOS only replaces such a setting as
-  a whole. With one item for all of it, a Mac with one more of its own would differ forever, or lose it. So a restore
+  a whole. With one item for all of it, a Mac with one more of its own would differ forever, or lose it. So an apply
   puts the items in what the Mac has. The Dock's apps are one item, since their order counts, and so are its folders and
   every list of texts.
 - **What Apple starts with comes from Apple's files on the same Mac,** and not from a copy in kitroll, which would be
   wrong with the next macOS (`nested.py`). If the files aren't as kitroll knows them, the setting waits.
-- **A restored Dock never looks untouched.** An untouched one is told by its numbers, which follow each other. So
+- **An applied Dock never looks untouched.** An untouched one is told by its numbers, which follow each other. So
   kitroll numbers the apps it sets in steps of two, or the next save could take them out of the folder.
 - **`~` stands for the home folder only where a setting holds a path,** which the list says with the type `path`. In any
-  other text it can be part of a name, or what a key types, and a restore would put a folder there without a word.
+  other text it can be part of a name, or what a key types, and an apply would put a folder there without a word.
 - **`data/` has one file for each setting, and not one for each profile.** So no file is named after a profile, where a
   slash, or two names that differ only in case, would need rules. It is written with `plutil`, which sorts it and keeps
   the control characters in Terminal's keys. Python can't read or write those in XML.
 - **What kitroll can't read waits,** as for every part: a domain that macOS protects or that `defaults` can't export, or
   a value that makes no sense. The other settings go on, and `status` names it.
-- **A restore never restarts an app that somebody works in,** also if a setting shows only after that. The list names
-  the process for each setting, and a test keeps it to those that macOS starts again by itself.
+- **An apply never restarts an app that somebody works in,** also if a setting shows only after that. The list names the
+  process for each setting, and a test keeps it to those that macOS starts again by itself.
 - **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
   person is to update kitroll.
 
@@ -392,7 +392,7 @@ rules, and what they get wrong.
   or the remote desktop server that the connection to the Mac goes through.
 - **The settings of an app that runs wait.** It has its own in memory, and many apps write all of them as they quit.
   That would undo what was set, and the next save would take the old values for a change.
-- **A restore looks twice for what runs** (`running.py`): before the question, to name the apps to close, and right
+- **An apply looks twice for what runs** (`running.py`): before the question, to name the apps to close, and right
   before it sets the settings of each app. So somebody can close one and then say yes, and one that its installer has
   just started is left alone. If kitroll can't tell what runs, it sets no app's settings.
 - **A save doesn't look.** It takes what each app has stored so far. What one stores only as it quits is in the next
@@ -408,7 +408,7 @@ to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the
   it. gitleaks scans it, and the user is told to look at it first.
 - **A command gets a path in a folder that is thrown away,** and never one in the settings repo. A command that goes
   wrong can't change what is saved, and git never sees half a file.
-- **A command runs only while kitroll looks at the Mac or restores.** So an app whose export differs from what is saved
+- **A command runs only while kitroll looks at the Mac or applies.** So an app whose export differs from what is saved
   is a change like any other, and `status` can show it.
 - **One that fails is about its own app.** The others go on, what was saved stays, and the reason says what a person can
   do, such as import the file by hand.
@@ -418,8 +418,8 @@ to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the
   import, and without an answer its command ends with 0 and imports nothing. Taken for done, the next save would put
   what the app still has in place of what was saved. A check in kitroll means that no command has to do it itself.
 - **That check compares with the export before the import, and not with what was saved.** An app may write a file that
-  it imported a little differently. The price is a second restore for an app whose export has something of its own Mac
-  in it: the app has all of it already, so nothing changes, and it counts as failed. The command can take that out.
+  it imported a little differently. The price is a second apply for an app whose export has something of its own Mac in
+  it: the app has all of it already, so nothing changes, and it counts as failed. The command can take that out.
 - **Each command has a minute, and no terminal.** macOS can ask on the screen whether one app may control another, and
   on a Mac without one nobody sees that. So the error after a minute says that this can be it.
 - **Only what a command printed as an error is shown,** and never logged. On standard output there can be a part of the
@@ -428,7 +428,7 @@ to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the
   changes by itself would miss a date without the time, take twice as long, and need the file's format to take it out.
   The command can take it out in one line.
 - **An app has one way and never both.** With commands, its settings that go by rules count as under `skip`. Otherwise
-  a restore would set what an earlier save has of them and then import over it, each time again, since kitroll doesn't
+  an apply would set what an earlier save has of them and then import over it, each time again, since kitroll doesn't
   read them any more.
 - **It is a part of its own,** next to the settings that go by rules. They have nothing in common but the app: one has
   hundreds of values and rules for them, and the other has one file that kitroll knows nothing about.
@@ -446,7 +446,7 @@ is its own, but for what Homebrew installs:
   of the repo.
 - **An app or a tap is code of its own,** and an approval of commands doesn't cover it. A cask, a formula or a package
   can run what it wants when it is installed, and a tap is somebody's own code for Homebrew. So whoever can change the
-  settings repo can have a Mac install something that does harm. What a restore installs is in its list, with what
+  settings repo can have a Mac install something that does harm. What an apply installs is in its list, with what
   Homebrew is told about it, such as the address of a tap and that it is trusted. With `--no-confirm` nobody is asked.
 
 About the commands in `kitroll.toml`:
@@ -454,7 +454,7 @@ About the commands in `kitroll.toml`:
 - **What was approved is a file of this Mac's,** `~/.kitroll/approved.json`, and never in the settings repo. Otherwise
   whoever can change the commands there could approve them too.
 - **It has a hash of the commands of each item,** both together. So a change to one of them shows both again: what
-  `restore` does depends on what `save` wrote.
+  `apply` does depends on what `save` wrote.
 - **The question comes before kitroll looks at the Mac,** since that runs the first of the two already.
 - **A no isn't remembered.** The commands are in `kitroll.toml` because somebody wants them, and the list says what
   waits. `skip` is the place for a no that stays.
@@ -463,8 +463,8 @@ About the commands in `kitroll.toml`:
 - **`--no-confirm` isn't an approval.** It is about the list of changes, and stands in scripts that nobody watches. A
   command that somebody changed on GitHub would run with the next one of them. So an approval without a terminal has an
   option of its own, `--approve-commands`, which says what it does.
-- **Only `save` and `restore` approve.** They are what runs a pair for its
-  purpose, and whoever starts them expects a question. The other commands run only what was approved.
+- **Only `save`, `apply` and `restore` approve.** They are what runs a pair for its purpose, since a restore ends with
+  an apply, and whoever starts them expects a question. The other commands run only what was approved.
 - **An approval counts until a command changes.** One for each run would have to stand in every script, and then it says
   no more than `--no-confirm`.
 - **With `--approve-commands` they are shown too,** also with `--quiet`. That is the line about it that a log of a
@@ -544,7 +544,7 @@ part `permissions.py` reads both, and each item is a step for a person. What is 
 ## The checklist comes from the parts
 
 What only a person can do takes minutes with a list, and a search through System Settings without one. `kitroll
-checklist` makes that list (`checklist.py`) from the steps that the parts give their items and what waits for a restore.
+checklist` makes that list (`checklist.py`) from the steps that the parts give their items and what waits for an apply.
 The user's own steps come after those. [checklist.md](checklist.md) says what is on it.
 
 - **A step has what to do, the rest of the sentence, and the place that it opens** (`Step` in `parts.py`). A new kind of
@@ -555,32 +555,32 @@ The user's own steps come after those. [checklist.md](checklist.md) says what is
 - **A place can have something to do before the next step** (`Place.then`). macOS opens nothing while a sheet is open in
   System Settings, and `open` still ends with 0. So kitroll can't tell, and the step has to say to close it.
 - **The order is that of the parts.** Apps come before settings there already, and a later step can need an app. In a
-  part, what the next restore needs comes first.
-- **The next restore is one step,** right after the last part of which something waits. A step of a later part can need
-  what it gets. Only what a restore can get counts for it: one that failed and that somebody has to do by hand would
+  part, what the next apply needs comes first.
+- **The next apply is one step,** right after the last part of which something waits. A step of a later part can need
+  what it gets. Only what an apply can get counts for it: one that failed and that somebody has to do by hand would
   fail again.
 - **It compares this Mac with its folder each time.** So a step is gone as soon as somebody has done it. The waiting
   list only adds why something waits. If kitroll can't tell whether a person has done a step, that stays on the list: a
-  step too many costs a moment, and a missing one is found out much later. For a restore it is the other way around,
+  step too many costs a moment, and a missing one is found out much later. For an apply it is the other way around,
   since one could put back [what is older](#what-waits).
 - **A part goes by what is so now, if it can.** An app to close is one that runs now, not one that ran in the last
-  restore. Only a failed import goes by the reason on the waiting list, since nothing on the Mac shows it. The part
-  knows it by the sentence that it ends such a reason with itself, so the list needs no field for it.
-- **`restore` and `compare --take` end with one line,** which says how many steps there are. The steps themselves would
-  be the same text twice, and they need somebody who goes through them. So the value to set is in the checklist and in
-  `status`, and not in what a restore prints.
-  - **There is no line if the only step is another restore.** The restore has just listed what waits for that.
-  - **The user's own steps are no reason for it.** kitroll can't tell whether they are done, so every restore would say
-    it for good. Only the line on a Mac that was just set up counts them, since none of them is done there yet.
-  - **It costs no second look at the Mac.** The restore knows what came of each item, and a look runs an app's own
-    export once more.
+  apply. Only a failed import goes by the reason on the waiting list, since nothing on the Mac shows it. The part knows
+  it by the sentence that it ends such a reason with itself, so the list needs no field for it.
+- **`apply` and `compare --take` end with one line,** which says how many steps there are. The steps themselves would be
+  the same text twice, and they need somebody who goes through them. So the value to set is in the checklist and in
+  `status`, and not in what an apply prints.
+  - **There is no line if the only step is another apply.** The apply has just listed what waits for that.
+  - **The user's own steps are no reason for it.** kitroll can't tell whether they are done, so every apply would say it
+    for good. Only the line after a restore counts them, since none of them is done on that Mac yet.
+  - **It costs no second look at the Mac.** The apply knows what came of each item, and a look runs an app's own export
+    once more.
 - **No answer is remembered.** The list is used about once for each Mac, and that isn't worth a file.
 - **Return opens the place and goes on.** The next question waits while somebody is in System Settings, so there is
   nothing to press in between.
 - **Nothing opens by itself, and an address from `kitroll.toml` only if it is a web page.** macOS's `open` starts apps
   and files too, and that file can come from another Mac or from GitHub. The page is on the screen before the question,
   with what can't be seen written out. `open -u` takes only an address, so a file by the same name doesn't count.
-- **It asks only if its output is on a terminal too.** Otherwise somebody would answer a question about a step that is
-  in a file.
+- **It asks only if its output is on a terminal too.** Otherwise somebody would answer a question about a step that is in
+  a file.
 - **It takes no lock,** as `status` doesn't: it changes nothing, and it can be open for as long as a download takes.
 - **The user's own steps are never logged.** They are free text, and can be about anything.

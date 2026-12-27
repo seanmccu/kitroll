@@ -160,7 +160,7 @@ def test_one_command_sets_up_a_new_mac_and_a_second_run_does_nothing_twice(mac: 
     mac.with_full_disk_access()
     again = mac.run(URL, "--name", "desktop")
     assert again.returncode == 0, again
-    assert mac.called() == [*AGAIN, "kitroll restore", *CHECKS]
+    assert mac.called() == [*AGAIN, "kitroll apply", *CHECKS]
     assert "Go on without it?" not in again.stderr
 
 
@@ -265,7 +265,7 @@ def test_over_ssh_it_says_what_it_cant_do_there(mac: NewMac) -> None:
     assert done.returncode == 1 and "run xcode-select --install on the Mac's screen" in done.stdout
 
 
-def test_what_waits_after_the_restore_is_no_failure(mac: NewMac) -> None:
+def test_what_waits_after_the_apply_is_no_failure(mac: NewMac) -> None:
     mac.with_full_disk_access()
     done = mac.run(URL, ENDS_WITH="1")
     assert done.returncode == 0
@@ -291,7 +291,7 @@ def test_github_is_only_for_what_comes_from_there(mac: NewMac) -> None:
     assert "uv tool install --quiet --python 3.14 /a/kitroll.whl" in mac.called()
 
 
-def test_git_stays_signed_in_when_the_restore_brings_another_gitconfig(mac: NewMac) -> None:
+def test_git_stays_signed_in_when_the_apply_brings_another_gitconfig(mac: NewMac) -> None:
     mac.with_full_disk_access()
     mac.has("other-gitconfig")
     done = mac.run(URL)

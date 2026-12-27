@@ -10,7 +10,7 @@ pull request.
 
 | After `setup` | What it does |
 |---|---|
-| the URL of your settings repo | it runs [`kitroll restore`](cli.md#a-mac-that-was-wiped-or-replaced) with it |
+| the URL of your settings repo | it runs [`kitroll restore`](cli.md#restore) with it |
 | `--name NAME` | which Mac in the repo this one is. Not needed if there is only one |
 | nothing | it stops once kitroll is installed, and names the two commands to go on with. This is for your first Mac, or for [one more](several-macs.md#which-command) |
 
@@ -30,10 +30,10 @@ asks for anything.
    answer that it recommends.
 5. **It installs kitroll** with uv, at the version that the script names.
 6. **It runs `kitroll restore`,** which has questions of its own: whether to run the commands in your
-   `kitroll.toml`, whether to restore what it lists, and whether somebody is signed in to the App Store, if apps from
+   `kitroll.toml`, whether to apply what it lists, and whether somebody is signed in to the App Store, if apps from
    there are on the list. Sign in before you say yes to that, or say no and do it later. It ends with
    [the checklist](checklist.md): what only you can do, one step at a time. On a Mac that is set up already it runs
-   it without the URL.
+   `kitroll apply`.
 
 What is there already stays as it is. Each step says how long it took.
 
@@ -46,7 +46,7 @@ it, Homebrew can ask for the password again, for apps that need an administrator
 dropped.
 
 **On a new Mac, something often waits at the end,** such as the settings of an app that its installer has just started:
-kitroll never quits an app. That is no error. kitroll says what waits and why, and `kitroll restore` goes on with it.
+kitroll never quits an app. That is no error. kitroll says what waits and why, and `kitroll apply` goes on with it.
 
 ## If the window doesn't find `kitroll`
 

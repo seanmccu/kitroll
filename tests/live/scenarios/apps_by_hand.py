@@ -37,13 +37,13 @@ def run(world: World, results: Results) -> None:
     results.check("status says where the settings of the first one can be", where.endswith(f" ~/{PLACE}"), where)
     where = unsaved.get(f"setting {IDENTIFIER}", "")
     results.check("status names the other one without a place", bool(where) and "~" not in where, where)
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     results.check("an app that is there isn't installed again", CASK not in world.installed())
 
     shutil.rmtree(REAL)
     shutil.rmtree(MADE_UP)
-    world.kitroll("restore", "--no-confirm")
-    results.check("a restore gets the first one from Homebrew", CASK in world.installed() and REAL.is_dir())
+    world.kitroll("apply", "--no-confirm")
+    results.check("an apply gets the first one from Homebrew", CASK in world.installed() and REAL.is_dir())
     waits = {item["name"]: item["why"] for item in world.status()["waiting"]}
     results.check(
         "the other one waits for a person", "download" in waits.get(DOWNLOAD, "") and len(waits) == 1, str(waits)

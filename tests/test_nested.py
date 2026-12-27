@@ -1,5 +1,5 @@
-"""The macOS settings that hold several things: what counts as somebody's choice, what is in a Mac's folder, and what a
-restore makes of what is there. With a stand-in for defaults, and small versions of Apple's files."""
+"""The macOS settings that hold several things: what counts as somebody's choice, what is in a Mac's folder, and what an
+apply makes of what is there. With a stand-in for defaults, and small versions of Apple's files."""
 
 from pathlib import Path
 from typing import Any
@@ -7,7 +7,7 @@ from typing import Any
 import apples
 import defaults
 import pytest
-from accounts import Account, restore, save, to_do
+from accounts import Account, apply, save, to_do
 from apples import APPS, COMMAND, CONTROL, FN, new_dock, new_folders, new_profiles, new_shortcuts, shortcut, tile
 
 from kitroll import nested, preferences
@@ -95,7 +95,7 @@ def test_the_docks_apps_are_a_list_of_paths(mac: Account, folder: Path) -> None:
     # On another Mac, the tiles that are there keep what the Dock knows about them, and nothing else changes
     renew(mac)
     before = {tile["tile-data"]["bundle-identifier"]: tile for tile in new_dock()}
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     assert [result.problem for result in results.values()] == [None]
     now = mac.here(DOCK)
     assert dock(mac) == ["Apps", "small-spacer-tile", "Safari", "Photos", "App Store", "System Settings", "My App #1"]
@@ -107,7 +107,7 @@ def test_the_docks_apps_are_a_list_of_paths(mac: Account, folder: Path) -> None:
     numbers = [there["GUID"] for there in now["persistent-apps"]]
     assert len({*numbers, now["persistent-others"][0]["GUID"]}) == len(numbers) + 1
     assert to_do(mac, folder) == [] and save(mac, folder) == {}
-    list(MacosSettings(mac).restore([]))
+    list(MacosSettings(mac).apply([]))
     assert mac.restarted == ["Dock"]
 
 
@@ -185,27 +185,27 @@ def test_an_app_that_isnt_installed_waits_and_the_others_are_there(mac: Account,
     renew(mac)
     (mac.home / "Applications/Later.app").rmdir()
     name = "setting com.apple.dock persistent-apps"
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     problem = results[name].problem
     assert problem and problem.unlogged == ": Later" and "Later" not in str(problem)
     assert results["setting com.apple.dock autohide"].problem is None
     assert dock(mac) == ["Here"] and mac.restarted == ["Dock"]
-    # A save leaves the list as it is, and another restore has nothing to change until the app is there
+    # A save leaves the list as it is, and another apply has nothing to change until the app is there
     assert save(mac, folder, {name: "why"}) == {name: "why"} and (folder / "settings.toml").read_text() == before
-    assert restore(mac, folder)[name].problem and mac.restarted == ["Dock"]
+    assert apply(mac, folder)[name].problem and mac.restarted == ["Dock"]
     installed(mac, "Later")
-    assert restore(mac, folder)[name].problem is None
+    assert apply(mac, folder)[name].problem is None
     assert dock(mac) == ["Later", "Here"] and mac.restarted == ["Dock", "Dock"] and to_do(mac, folder) == []
 
 
-def test_a_restored_dock_never_looks_like_one_that_nobody_changed(mac: Account, folder: Path) -> None:
+def test_an_applied_dock_never_looks_like_one_that_nobody_changed(mac: Account, folder: Path) -> None:
     """Such as when the folder has just what this Mac starts with, since the other one had one more app."""
     apps = ", ".join(f'"{app}"' for app in APPS if "Keynote" not in app)
     (folder / "settings.toml").write_text(f'["com.apple.dock"]\npersistent-apps = [{apps}]\n')
     # A folder with a number that isn't in the way of the new ones
     mac.set(DOCK, {"persistent-apps": new_dock(), "persistent-others": [apples.folder(mac.home / "Downloads", 9000)]})
     assert len(to_do(mac, folder)) == 1
-    restore(mac, folder)
+    apply(mac, folder)
     assert to_do(mac, folder) == [] and names(mac) == ["setting com.apple.dock persistent-apps"]
 
 
@@ -214,7 +214,7 @@ def test_an_empty_dock_is_a_choice_too(mac: Account, folder: Path) -> None:
     save(mac, folder)
     assert "persistent-apps = []  #" in (folder / "settings.toml").read_text()
     renew(mac)
-    restore(mac, folder)
+    apply(mac, folder)
     assert dock(mac) == [] and to_do(mac, folder) == []
 
 
@@ -227,8 +227,8 @@ def test_a_tile_that_makes_no_sense_waits_and_is_named(odd: object, mac: Account
     waiting = save(mac, folder)
     assert waiting.keys() == {name} and "can't tell what was chosen" in waiting[name]
     assert "persistent-apps" in (folder / "settings.toml").read_text()
-    # A restore sets it right
-    assert restore(mac, folder)[name].problem is None and dock(mac) == ["Apps", "Safari"]
+    # An apply sets it right
+    assert apply(mac, folder)[name].problem is None and dock(mac) == ["Apps", "Safari"]
 
 
 # The Dock's right side
@@ -250,7 +250,7 @@ def test_the_folders_in_the_dock_are_a_list_of_paths(mac: Account, folder: Path)
     # How a folder shows stays as this Mac has it
     here = [apples.folder(mac.home / "Downloads", 3006, showas=3)]
     mac.set(DOCK, {"persistent-apps": new_dock(), "persistent-others": here})
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     now = mac.here(DOCK)
     assert [result.problem for result in results.values()] == [None] and mac.restarted == ["Dock"]
     assert [there["tile-type"] for there in now["persistent-others"]] == ["directory-tile"] * 2 + ["file-tile"]
@@ -267,7 +267,7 @@ def test_the_startup_disk_is_a_path_too(mac: Account, folder: Path) -> None:
     save(mac, folder)
     assert 'persistent-others = ["/"]' in (folder / "settings.toml").read_text()
     mac.set(DOCK, {"persistent-others": []})
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     (there,) = mac.here(DOCK)["persistent-others"]
     assert [result.problem for result in results.values()] == [None] and there["tile-type"] == "directory-tile"
     assert there["tile-data"]["file-data"]["_CFURLString"] == "/" and to_do(mac, folder) == []
@@ -275,7 +275,7 @@ def test_the_startup_disk_is_a_path_too(mac: Account, folder: Path) -> None:
 
 def test_a_folder_that_isnt_there_waits(mac: Account, folder: Path) -> None:
     (folder / "settings.toml").write_text('["com.apple.dock"]\npersistent-others = ["~/Code", "~/Downloads"]\n')
-    ((name, result),) = restore(mac, folder).items()
+    ((name, result),) = apply(mac, folder).items()
     assert name == "setting com.apple.dock persistent-others" and result.problem
     assert "some of the folders aren't on this Mac" in str(result.problem) and "Make them" in str(result.problem)
 
@@ -371,7 +371,7 @@ def test_shortcuts_go_to_a_mac_with_some_of_its_own(mac: Account, folder: Path) 
     other = {apples.SCREENSHOT: {"enabled": False}, apples.SPACE_1: {"enabled": False}}
     mac.set(KEYS, {"AppleSymbolicHotKeys": new_shortcuts() | other, "more": 1})
     mac.set(GLOBAL, {"NSUserKeyEquivalents": {"Minimize": "@m", "Zoom": "@z"}})
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     assert len(results) == 4 and not any(result.problem for result in results.values())
     assert mac.here(KEYS) == {"AppleSymbolicHotKeys": new_shortcuts() | other | mine, "more": 1}
     # ~/ is Option and a slash
@@ -420,17 +420,17 @@ def test_input_sources_go_to_a_mac_with_some_of_its_own(mac: Account, folder: Pa
     assert saved == {"German": keyboard("German", 3), method: kotoeri, japanese["Input Mode"]: japanese}
     # An older one of the same name is replaced, and what else is there stays
     mac.set(SOURCES, {"AppleEnabledInputSources": [keyboard("U.S.", 0), keyboard("German", 99), EMOJI], "other": 1})
-    restore(mac, folder)
+    apply(mac, folder)
     now = mac.here(SOURCES)
     assert now["AppleEnabledInputSources"][:3] == [keyboard("U.S.", 0), keyboard("German", 3), EMOJI]
     assert all(source in now["AppleEnabledInputSources"][3:] for source in (kotoeri, japanese)) and now["other"] == 1
     assert len(now["AppleEnabledInputSources"]) == 5 and to_do(mac, folder) == []
     # Also where macOS has no list yet, or one with something odd in it
     mac.set(SOURCES, {"AppleEnabledInputSources": ["odd"]})
-    restore(mac, folder)
+    apply(mac, folder)
     assert len(mac.here(SOURCES)["AppleEnabledInputSources"]) == 4
     mac.set(SOURCES, {})
-    restore(mac, folder)
+    apply(mac, folder)
     assert to_do(mac, folder) == [] and len(mac.here(SOURCES)["AppleEnabledInputSources"]) == 3
 
 
@@ -454,7 +454,7 @@ def test_modifier_keys_are_saved_for_each_keyboard(mac: Account, folder: Path) -
     save(mac, folder)
     assert data(folder, f"{domain}/{first}.plist") == {str(CAPS_LOCK): pair(CAPS_LOCK, CONTROL_KEY)}
     mac.set(GLOBAL, {first: [pair(COMMAND_KEY, CONTROL_KEY)]}, this_mac_only=True)
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     assert all(result.sign_out and not result.problem for result in results.values()) and len(results) == 2
     now = mac.here(GLOBAL, this_mac_only=True)
     assert now[first] == [pair(COMMAND_KEY, CONTROL_KEY), pair(CAPS_LOCK, CONTROL_KEY)]
@@ -496,7 +496,7 @@ def test_own_profiles_and_a_changed_default_are_saved(mac: Account, folder: Path
     # On a Mac with a profile of its own, a picture, Apple's older default and another account name
     here = new_profiles() | {"Here": own("Here"), "work/LIFE": own("Old", BackgroundImageBookmark=b"here")}
     mac.set(TERMINAL, {"Window Settings": here, DEFAULT: "Basic", "ProfileCurrentVersion": 2.09})
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     assert len(results) == 4 and not any(result.problem for result in results.values())
     now = mac.here(TERMINAL)
     assert now[DEFAULT] == "Clear Dark" and now["ProfileCurrentVersion"] == 2.09
@@ -518,7 +518,7 @@ def test_only_the_command_of_a_profile_is_a_path(mac: Account, folder: Path) -> 
     saved = data(folder, "com.apple.Terminal/Window Settings.plist")
     assert saved == {"~/work": mine | {"CommandString": "~/bin/start"}}
     mac.set(TERMINAL, {"Window Settings": new_profiles()})
-    restore(mac, folder)
+    apply(mac, folder)
     now = mac.here(TERMINAL)
     assert now["Window Settings"]["~/work"] == mine and now[DEFAULT] == "~/work"
     assert to_do(mac, folder) == []
@@ -560,12 +560,12 @@ def test_a_setting_in_a_dictionary_leaves_the_rest_of_it(mac: Account, folder: P
     assert '"DesktopViewSettings/GroupBy" = "Kind"  # stacks' in text
     assert '"DesktopViewSettings/IconViewSettings/iconSize" = 48.0  # icon size' in text
     renew(mac)
-    restore(mac, folder)
+    apply(mac, folder)
     assert mac.here(FINDER) == views and mac.restarted == ["Finder"] and to_do(mac, folder) == []
     # Also where there is nothing yet, or something that makes no sense
     for here in ({}, {"DesktopViewSettings": "wide"}):
         mac.set(FINDER, here)
-        restore(mac, folder)
+        apply(mac, folder)
         assert mac.here(FINDER) == {"DesktopViewSettings": {"GroupBy": "Kind", "IconViewSettings": {"iconSize": 48.0}}}
 
 

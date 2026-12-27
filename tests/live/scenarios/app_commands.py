@@ -1,4 +1,4 @@
-"""kitroll save has an app export its settings with the command in kitroll.toml, and kitroll restore has it import them
+"""kitroll save has an app export its settings with the command in kitroll.toml, and kitroll apply has it import them
 again. A command that is new or has changed isn't run before the user approves it, which --no-confirm doesn't. One that
 fails waits, and so does an import after which the app still has what it had.
 
@@ -25,7 +25,7 @@ case "$1" in
 *) exit 64 ;;
 esac
 """
-SAVE, RESTORE = f"'{PROGRAM}' --export \"$KITROLL_FILE\"", f"'{PROGRAM}' --import \"$KITROLL_FILE\""
+SAVE, APPLY = f"'{PROGRAM}' --export \"$KITROLL_FILE\"", f"'{PROGRAM}' --import \"$KITROLL_FILE\""
 CHOSEN, OTHER = "theme=made-up-dark\nzoom=made-up-large\n", "theme=made-up-light\nzoom=made-up-small\n"
 
 
@@ -39,7 +39,7 @@ def run(world: World, results: Results) -> None:
 def check(world: World, results: Results) -> None:
     make()
     world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
-    commands(world, SAVE, RESTORE)
+    commands(world, SAVE, APPLY)
     settings = world.write(DATABASE, CHOSEN)
     world.kitroll("save", "--no-confirm")
     status = world.status()
@@ -51,21 +51,21 @@ def check(world: World, results: Results) -> None:
     results.check("a save has what the app exported", exported(world) == f"made-up-format-1\n{CHOSEN}", exported(world))
 
     world.write(DATABASE, OTHER)
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     here = settings.read_text(encoding="utf-8")
-    results.check("a restore has the app import it", here == CHOSEN, here)
+    results.check("an apply has the app import it", here == CHOSEN, here)
     backups = list((world.home / ".kitroll/backup").glob(f"*/data/{IDENTIFIER}/export"))
     kept = [path.read_text(encoding="utf-8") for path in backups]
     results.check("what the app had before is in the backup", kept == [f"made-up-format-1\n{OTHER}"], str(kept))
     commits = world.commits()
     world.kitroll("save", "--no-confirm")
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
-    results.check("a second save and restore find nothing to do", nothing, str(status))
+    results.check("a second save and apply find nothing to do", nothing, str(status))
 
     mark = world.home / "it-ran"
-    commands(world, f"touch '{mark}'; {SAVE}", RESTORE)
+    commands(world, f"touch '{mark}'; {SAVE}", APPLY)
     world.write(DATABASE, OTHER)
     world.kitroll("save", "--no-confirm")
     waits = {item["name"] for item in world.status()["waiting"]}
@@ -77,9 +77,9 @@ def check(world: World, results: Results) -> None:
     mark.unlink()
     commands(world, SAVE, f"touch '{mark}'; exit 3  # made-up-problem")
     world.write(DATABASE, CHOSEN)
-    world.kitroll("restore", "--no-confirm", fails=True)
+    world.kitroll("apply", "--no-confirm", fails=True)
     results.check("an import that changed isn't run with --no-confirm", not mark.exists())
-    world.kitroll("restore", "--no-confirm", "--approve-commands", fails=True)
+    world.kitroll("apply", "--no-confirm", "--approve-commands", fails=True)
     why = reason(world)
     file = world.home / f".kitroll/repo/machines/{MAC}/data/{IDENTIFIER}/export"
     says = mark.exists() and "exit 3" in why and str(file) in why and file.is_file()
@@ -89,7 +89,7 @@ def check(world: World, results: Results) -> None:
 
     # As an app does that asks about it on the screen, where nobody answers
     commands(world, SAVE, ": made-up-import-of-nothing")
-    world.kitroll("restore", "--no-confirm", "--approve-commands", fails=True)
+    world.kitroll("apply", "--no-confirm", "--approve-commands", fails=True)
     why = reason(world)
     says = "still exports what it did before" in why and str(file) in why
     results.check("an import that did nothing waits, though it reported no error", says, why)
@@ -105,13 +105,13 @@ def make() -> None:
     PROGRAM.chmod(0o755)
 
 
-def commands(world: World, save: str, restore: str) -> None:
+def commands(world: World, save: str, apply: str) -> None:
     """Give the app these commands in kitroll.toml, in place of those it has."""
     path = world.home / f".kitroll/repo/machines/{MAC}/kitroll.toml"
     text = path.read_text(encoding="utf-8").partition("\n[app.")[0]
-    table = f"[app.{json.dumps(IDENTIFIER)}]\nsave = '''{save}'''\nrestore = '''{restore}'''\n"
+    table = f"[app.{json.dumps(IDENTIFIER)}]\nsave = '''{save}'''\napply = '''{apply}'''\n"
     path.write_text(f"{text}\n{table}", encoding="utf-8")
-    world.values |= {save, restore, "made-up-format-1"}  # none of it may be in a log
+    world.values |= {save, apply, "made-up-format-1"}  # none of it may be in a log
 
 
 def reason(world: World) -> str:

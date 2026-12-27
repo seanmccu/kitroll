@@ -45,11 +45,11 @@ def check(world: World, results: Results) -> None:
     tree, commits = world.tree(), world.commits()
     change(FINDER, {PATH_BAR: False})
     world.kitroll("save", "--no-confirm")
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits and world.tree() == tree
-    results.check("a second save and restore find nothing to do, also after it changed", nothing, str(status))
-    results.check("the restore left it alone", read(FINDER).get(PATH_BAR) is False)
+    results.check("a second save and apply find nothing to do, also after it changed", nothing, str(status))
+    results.check("the apply left it alone", read(FINDER).get(PATH_BAR) is False)
 
 
 def delete_in_the_editor(world: World, lines: str) -> None:

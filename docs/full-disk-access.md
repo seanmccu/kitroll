@@ -18,7 +18,7 @@ them. This page says what that is for, what else it allows, how to turn it on, a
 there: every command, every script, and all that they start. All of it can then read your mail, your messages, what
 other apps keep, and Time Machine backups, and macOS doesn't ask you again.
 
-If you don't want that, leave it off, and set up by hand what kitroll skips. Or turn it on for a save or a restore, and
+If you don't want that, leave it off, and set up by hand what kitroll skips. Or turn it on for a save or an apply, and
 off again afterwards.
 
 ## How to turn it on
@@ -39,7 +39,7 @@ macOS never asks for it. A person has to turn it on, on the Mac's screen, which 
 ## What works without it
 
 Everything else. Each command says once what it skips, in [a message](cli.md#full-disk-access) that also says which app
-needs the access and how to turn it on, and goes on with the rest. If something waits for a restore because of it, it is
+needs the access and how to turn it on, and goes on with the rest. If something waits for an apply because of it, it is
 a step of [the checklist](checklist.md) too, which opens the right pane. If another app was allowed Full Disk Access on
 the Mac that was saved, both are one step.
 

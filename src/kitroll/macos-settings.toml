@@ -1,4 +1,4 @@
-# The macOS settings that kitroll saves and restores: macOS can't say which ones somebody changed, so this list has them
+# The macOS settings that kitroll saves and applies: macOS can't say which ones somebody changed, so this list has them
 # with their defaults. docs/macos-settings.md shows it to users, and a test compares the two.
 #
 # A table is a domain, as the program defaults calls it. With "currentHost" in front, it has what macOS keeps for one Mac
@@ -256,8 +256,7 @@ AirplayReceiverEnabled = { type = "bool", default = true, restart = "ControlCent
 ShowLiveActivitiesAtLockScreen = { type = "bool", default = true, sign_out = true, about = "show Live Activities when locked" }
 
 # macOS keeps a gesture of the trackpad in three places: here for the one that is built in, in the next table for a wireless
-# one, and in currentHost NSGlobalDomain, where System Settings reads its switches. It writes all three, so a restore
-# has to
+# one, and in currentHost NSGlobalDomain, where System Settings reads its switches. It writes all three, so an apply has to
 ["com.apple.AppleMultitouchTrackpad"]
 Clicking = { type = "int", default = 0, sign_out = true, about = "tap to click: 1 is on" }
 Dragging = { type = "int", default = 0, sign_out = true, about = "double-tap to drag: 1 is on" }

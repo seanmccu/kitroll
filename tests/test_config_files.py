@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from shelf import keep_nothing
 
-from kitroll.compare import compare, gaps, restore, still_waiting, store
+from kitroll.compare import apply, compare, gaps, still_waiting, store
 from kitroll.config_files import WELL_KNOWN, ConfigFiles
 from kitroll.errors import KitrollError, SettingsError
 from kitroll.parts import Result
@@ -43,7 +43,7 @@ def test_files_saved_from_one_home_come_back_in_a_clean_one(tmp_path: Path) -> N
     assert (folder / "files" / VS_CODE).read_bytes() == CONTENTS[VS_CODE]  # laid out as in the home folder
 
     part, waiting, results = ConfigFiles(new, names), tmp_path / "waiting.json", list[Result]()
-    restore(compare([part], folder, [], None), waiting, keep_nothing, results.append)
+    apply(compare([part], folder, [], None), waiting, keep_nothing, results.append)
     assert results == [Result(f"file {name}") for name in sorted(names)]
     assert all((new / name).read_bytes() == data for name, data in CONTENTS.items())
     assert mode(new / ".local/bin/tool") == 0o755 and mode(new / ".zprofile") == 0o644
@@ -68,7 +68,7 @@ def test_a_file_keeps_who_may_read_it(before: int, executable: bool, after: int,
     path = write(new, ".profile", b"old", before)
     ConfigFiles(old, [".profile"]).store(folder, ConfigFiles(old, [".profile"]).read())
     part = ConfigFiles(new, [".profile"])
-    assert list(part.restore(part.load(folder))) == [Result("file .profile")]
+    assert list(part.apply(part.load(folder))) == [Result("file .profile")]
     assert path.read_bytes() == b"new" and mode(path) == after
 
 
@@ -80,7 +80,7 @@ def test_a_link_stays_a_link(tmp_path: Path) -> None:
     part.store(folder, part.read())
     assert not (folder / "files/.zprofile").is_symlink()
     real.write_bytes(b"changed")
-    list(part.restore(part.load(folder)))
+    list(part.apply(part.load(folder)))
     assert (home / ".zprofile").is_symlink() and real.read_bytes() == b"old"
 
 
@@ -92,7 +92,7 @@ def test_one_file_that_cant_be_written_doesnt_stop_the_others(tmp_path: Path) ->
     ConfigFiles(old, names).store(folder, ConfigFiles(old, names).read())
     write(new, ".config", b"a file, where a folder has to be")
     part = ConfigFiles(new, names)
-    failed, done = part.restore(part.load(folder))
+    failed, done = part.apply(part.load(folder))
     assert failed.name == "file .config/a" and str(failed.problem).startswith("it can't be written: ")
     assert done == Result("file .zprofile") and (new / ".zprofile").exists()
 

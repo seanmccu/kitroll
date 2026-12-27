@@ -12,7 +12,7 @@ from shelf import keep_nothing
 
 from kitroll.apps import SIGNED_IN, Apps
 from kitroll.casks import read_casks
-from kitroll.compare import compare, restore, still_waiting, store
+from kitroll.compare import apply, compare, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
 from kitroll.parts import Item, Place, Result, Step
@@ -143,7 +143,7 @@ def test_a_line_in_the_repo_that_homebrew_doesnt_write_is_left_to_a_person(
     assert refused.step and "line 2 isn't one that brew bundle dump writes" in refused.step.text
     assert line not in refused.step.text  # that is logged
     found = compare([part], tmp_path, [], {})
-    restore(found, tmp_path / "waiting.json", keep_nothing, results.append)
+    apply(found, tmp_path / "waiting.json", keep_nothing, results.append)
     assert results == [Result("cask editor")] and brew.asked == ['cask "editor"']
     # Also for a Mac that has no waiting list with it
     store(compare([part], tmp_path, [], {}), tmp_path)
@@ -170,7 +170,7 @@ def test_homebrew_gets_only_what_is_missing(brew: Brew, tmp_path: Path) -> None:
     brew.here = ['cask "editor"', 'cask "only-here"']
     part = part_of(brew)
     part.store(folder, items("cask editor", "cask viewer", "tap you/tap"))
-    restore(compare([part], folder, [], None), tmp_path / "waiting.json", keep_nothing, results.append)
+    apply(compare([part], folder, [], None), tmp_path / "waiting.json", keep_nothing, results.append)
     assert results == [Result("cask viewer"), Result("tap you/tap")]
     assert brew.asked == [LINES["cask viewer"], LINES["tap you/tap"]]
     (left,) = compare([part], folder, [], {})
@@ -186,7 +186,7 @@ def test_one_that_fails_doesnt_stop_the_others_and_says_why(brew: Brew) -> None:
         "Installing Broken Store App has failed!\n"
     )
     wanted = items("cask you/tap/broken-app", "cask viewer", 'mas broken "good" App')
-    first, second, third = part_of(brew).restore(wanted)
+    first, second, third = part_of(brew).apply(wanted)
     assert str(first.problem) == "Homebrew didn't install it" and second == Result("cask viewer")
     assert first.problem and first.problem.unlogged == (
         ":\nError: Download failed on Cask 'broken-app' with message: 404"
@@ -205,21 +205,21 @@ def test_the_app_store_comes_last_and_by_itself(brew: Brew, monkeypatch: pytest.
         return Brew.run(brew, args, input=input, **options)
 
     monkeypatch.setattr(brew, "run", run)
-    results = part_of(brew).restore(items("cask viewer", "mas App", "uv tool"))
+    results = part_of(brew).apply(items("cask viewer", "mas App", "uv tool"))
     assert [next(results), next(results)] == [Result("cask viewer"), Result("uv tool")]
     with pytest.raises(KeyboardInterrupt):
         next(results)
 
 
 def test_one_that_fails_without_a_word(brew: Brew) -> None:
-    (result,) = part_of(brew).restore(items("cask broken"))
+    (result,) = part_of(brew).apply(items("cask broken"))
     assert result.problem and result.problem.unlogged == ""
 
 
 def test_an_app_that_came_out_another_way_isnt_done(brew: Brew, monkeypatch: pytest.MonkeyPatch) -> None:
     part = part_of(brew)
     monkeypatch.setattr(part, "read", lambda: [Item("cask viewer", 'cask "viewer", pin: true')])
-    (result,) = part.restore(items("cask viewer"))
+    (result,) = part.apply(items("cask viewer"))
     assert str(result.problem) == "it is on this Mac, but not in the way that was saved"
 
 
@@ -281,7 +281,7 @@ def test_an_app_installed_by_hand_is_saved_as_its_cask(brew: Brew, applications:
     part, folder = part_of(brew), tmp_path / "desktop"
     assert part.read() == items("cask viewer", "cask editor") and part.gaps() == {}
     part.store(folder, part.read())
-    # It is here, so a restore on this Mac doesn't ask Homebrew for it
+    # It is here, so an apply on this Mac doesn't ask Homebrew for it
     (comparison,) = compare([part], folder, [], None)
     assert comparison.differences == () and brew.asked == []
 
@@ -314,7 +314,7 @@ def test_an_app_without_a_cask_is_a_download_left_to_a_person(brew: Brew, applic
 
     (applications / "Player 3.app").rename(tmp_path / "gone")
     results = list[Result]()
-    restore(compare([part], folder, [], None), tmp_path / "waiting.json", keep_nothing, results.append)
+    apply(compare([part], folder, [], None), tmp_path / "waiting.json", keep_nothing, results.append)
     assert results == [] and brew.asked == []
     (comparison,) = compare([part], folder, [], {})
     store([comparison], folder)
@@ -374,7 +374,7 @@ def test_only_a_web_page_is_opened_and_any_address_is_shown(
 def test_only_an_app_from_the_app_store_needs_somebody_to_sign_in_there(brew: Brew) -> None:
     waits = [(item, "Homebrew didn't install it") for item in items("cask viewer", 'mas A "good" App', "uv tool")]
     place = Place("the App Store", "macappstore://showUpdatesPage")
-    step = Step("sign in to the App Store", 'to get A "good" App', place, then_restore=True)
+    step = Step("sign in to the App Store", 'to get A "good" App', place, then_apply=True)
     assert part_of(brew).to_do(waits) == {'mas A "good" App': step}
 
 

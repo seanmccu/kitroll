@@ -1,9 +1,9 @@
 """kitroll save puts what somebody chose in an app in the settings repo, and not the app's state or what may be private.
-kitroll restore leaves an app alone while it runs, and sets what was saved once somebody has quit it. A backup has what
+kitroll apply leaves an app alone while it runs, and sets what was saved once somebody has quit it. A backup has what
 that replaces, also a value that a save leaves out.
 
-The apps are made here. One keeps a setting in memory and writes it as it quits, as many apps do: what a restore sets
-before that would be lost. The other one is sandboxed, and is started only after a restore set it."""
+The apps are made here. One keeps a setting in memory and writes it as it quits, as many apps do: what an apply sets
+before that would be lost. The other one is sandboxed, and is started only after an apply set it."""
 
 import plistlib
 import shutil
@@ -45,7 +45,7 @@ CHOSEN = {"theme": "made-up-dark", "zoom": 1.5, "tabs": True, "folder": str(Path
 IN_THE_FILE = CHOSEN | {"folder": f"~/{PICTURES}"}  # for an account with another name
 SHORTCUTS = {"Zoom In": "@~z"}
 LICENSE, PASSWORD = "made-up-license-of-the-live-test", "made-up-horse"
-PRIVATE = "made-up-person@example.com"  # what the theme is called just before a restore, so that a save leaves it out
+PRIVATE = "made-up-person@example.com"  # what the theme is called just before an apply, so that a save leaves it out
 NOT_CHOSEN = {
     "licenseText": LICENSE,
     "proxyPass": PASSWORD,
@@ -87,10 +87,10 @@ def check(world: World, results: Results) -> None:
     before = ids(APP)
     results.check("the app runs with another theme", bool(before) and started_with() == "made-up-light", started_with())
     stored = read(IDENTIFIER)
-    shown = world.kitroll("restore", "--no-confirm", fails=True)
-    results.check("a restore names the app that runs", f"!! {APP.stem} is running" in shown, shown)
+    shown = world.kitroll("apply", "--no-confirm", fails=True)
+    results.check("an apply names the app that runs", f"!! {APP.stem} is running" in shown, shown)
     same = ids(APP) == before and read(IDENTIFIER) == stored
-    results.check("a restore changes nothing of an app that runs", same, str(read(IDENTIFIER)))
+    results.check("an apply changes nothing of an app that runs", same, str(read(IDENTIFIER)))
     waits = {item["name"] for item in world.status()["waiting"]}
     names = {f"setting {IDENTIFIER} {name}" for name in ("theme", "zoom", "tabs")}
     results.check("the settings of an app that runs wait", waits == names, str(waits))
@@ -102,24 +102,24 @@ def check(world: World, results: Results) -> None:
     world.kitroll("save", "--no-confirm")
     results.check("a save doesn't take what the app wrote as it quit", world.commits() == commits, world.tree())
     change(IDENTIFIER, {"theme": PRIVATE})
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     backup = max((world.home / ".kitroll/backup").iterdir())
     kept = tomllib.loads((backup / "settings.toml").read_text(encoding="utf-8")).get(IDENTIFIER)
     results.check("the backup has what was replaced", kept == {"theme": PRIVATE, "zoom": 3.5}, str(kept))
     results.check("only the user can open the backup", backup.stat().st_mode & 0o777 == 0o700)
     here = {name: read(IDENTIFIER).get(name) for name in CHOSEN}
-    results.check("a restore sets what was saved once the app has quit", here == CHOSEN, str(here))
+    results.check("an apply sets what was saved once the app has quit", here == CHOSEN, str(here))
     counted = read(IDENTIFIER).get("launchCount")
-    results.check("a restore leaves the app's other settings", counted == 7, str(counted))
-    results.check("a restore starts no app", not ids(APP) and not ids(SANDBOXED))
+    results.check("an apply leaves the app's other settings", counted == 7, str(counted))
+    results.check("an apply starts no app", not ids(APP) and not ids(SANDBOXED))
     start(APP)
     results.check("the app starts with what was saved", started_with() == "made-up-dark", started_with())
 
     world.kitroll("save", "--no-confirm")
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
-    results.check("a second save and restore find nothing to do, also while the app runs", nothing, str(status))
+    results.check("a second save and apply find nothing to do, also while the app runs", nothing, str(status))
     start(SANDBOXED)
     theme = started_with(ITS_IDENTIFIER)
     results.check("a sandboxed app has what was set before its first start", theme == "made-up-dark", theme)

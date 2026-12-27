@@ -11,7 +11,7 @@ from kitroll.errors import SettingsError
 from kitroll.saved_settings import IDENTIFIER, is_apples
 
 LISTS = ("files", "skip", "steps")
-APP_KEYS = ("download", "save", "restore")
+APP_KEYS = ("download", "save", "apply")
 
 # The text of a new one with nothing in it. Reading it gives an empty MachineFile
 NEW_TEXT = """\
@@ -22,19 +22,19 @@ NEW_TEXT = """\
 # Config files to keep, as paths in the home folder, such as ".zprofile". Never one with a secret in it
 files = []
 
-# What is never saved or restored, by the name that kitroll status shows, such as "cask docker-desktop"
+# What is never saved or applied, by the name that kitroll status shows, such as "cask docker-desktop"
 skip = []
 
 # Your own steps, at the end of the checklist, such as "Clone your repos"
 steps = []
 
 # An app that needs help gets a table of its own, by its identifier. Copy these lines to the end of the file, without
-# the #, and keep what the app needs: download if Homebrew doesn't have it, save and restore if it exports its settings
+# the #, and keep what the app needs: download if Homebrew doesn't have it, save and apply if it exports its settings
 # itself.
 # [app."com.example.viewer"]
 # download = "https://example.com/download"
 # save = '''viewer --export "$KITROLL_FILE"'''
-# restore = '''viewer --import "$KITROLL_FILE"'''
+# apply = '''viewer --import "$KITROLL_FILE"'''
 """
 
 
@@ -52,13 +52,13 @@ class App:
 
     download: str | None = None  # the page to get it from
     save: str | None = None  # the command that writes its settings to $KITROLL_FILE
-    restore: str | None = None  # the command that reads them from there
+    apply: str | None = None  # the command that reads them from there
 
 
 @dataclass(frozen=True)
 class MachineFile:
     files: tuple[str, ...] = ()  # config files to keep, as they are in the file: nothing has checked the paths
-    skip: tuple[str, ...] = ()  # names of items that are never saved or restored
+    skip: tuple[str, ...] = ()  # names of items that are never saved or applied
     steps: tuple[str, ...] = ()  # the user's own steps for the checklist
     apps: Mapping[str, App] = field(default_factory=dict)  # by the app's identifier
 
@@ -116,7 +116,7 @@ def _app_problems(apps: Any) -> Iterator[str]:
                 yield f"{name}.{key} must be text, in quotes"
         # What an app exports gets a folder with this name in the settings repo
         if app.get("save") and (is_apples(identifier) or not IDENTIFIER.fullmatch(identifier)):
-            yield f"{name} can't have save and restore: they are only for the identifier of an app that isn't Apple's"
-        for one, other in (("save", "restore"), ("restore", "save")):
+            yield f"{name} can't have save and apply: they are only for the identifier of an app that isn't Apple's"
+        for one, other in (("save", "apply"), ("apply", "save")):
             if app.get(one) and not app.get(other):
                 yield f"{name} has {one} without {other}: add {other}, or take {one} out"

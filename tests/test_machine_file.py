@@ -34,7 +34,7 @@ download = "https://example.com/download"
 
 [app."com.example.editor"]
 save = '''editor --export "$KITROLL_FILE"'''
-restore = '''editor --import "$KITROLL_FILE"'''
+apply = '''editor --import "$KITROLL_FILE"'''
 
 [app."com.example.empty"]
 download = ""
@@ -47,16 +47,14 @@ download = ""
         steps=("Enter the license", "Clone your repos"),
         apps={
             "com.example.viewer": App(download="https://example.com/download"),
-            "com.example.editor": App(
-                save='editor --export "$KITROLL_FILE"', restore='editor --import "$KITROLL_FILE"'
-            ),
+            "com.example.editor": App(save='editor --export "$KITROLL_FILE"', apply='editor --import "$KITROLL_FILE"'),
             "com.example.empty": App(),
         },
     )
 
 
 def test_the_settings_of_an_app_that_has_commands_are_left_out_as_if_under_skip() -> None:
-    apps = {"com.example.viewer": App(download="x"), "com.example.editor": App(save="x", restore="x")}
+    apps = {"com.example.viewer": App(download="x"), "com.example.editor": App(save="x", apply="x")}
     assert MachineFile(skip=("cask viewer",), apps=apps).left_out == ("cask viewer", "setting com.example.editor")
 
 
@@ -119,8 +117,8 @@ def test_an_app_that_isnt_a_table_of_its_own_gets_an_example(path: Path, text: s
     assert "5ecret" not in problem
 
 
-@pytest.mark.parametrize(("one", "other"), [("save", "restore"), ("restore", "save")])
-def test_save_and_restore_need_each_other(path: Path, one: str, other: str) -> None:
+@pytest.mark.parametrize(("one", "other"), [("save", "apply"), ("apply", "save")])
+def test_save_and_apply_need_each_other(path: Path, one: str, other: str) -> None:
     problem = [f"app.viewer has {one} without {other}: add {other}, or take {one} out"]
     assert problems(path, f'[app.viewer]\n{one} = "5ecret"\n') == problem
     assert problems(path, f'[app.viewer]\n{one} = "5ecret"\n{other} = ""\n') == problem
@@ -131,10 +129,8 @@ def test_only_an_app_that_isnt_apples_can_have_commands_and_its_identifier_has_t
     path: Path, identifier: str
 ) -> None:
     """It becomes the name of a folder."""
-    (problem,) = problems(path, f'[app."{identifier}"]\nsave = "5ecret"\nrestore = "5ecret"\n')
-    assert problem.endswith(
-        "can't have save and restore: they are only for the identifier of an app that isn't Apple's"
-    )
+    (problem,) = problems(path, f'[app."{identifier}"]\nsave = "5ecret"\napply = "5ecret"\n')
+    assert problem.endswith("can't have save and apply: they are only for the identifier of an app that isn't Apple's")
     assert "5ecret" not in problem and "\x1b" not in problem
     path.write_text(f'[app."{identifier}"]\ndownload = "https://example.com"\n', encoding="utf-8")
     assert len(read(path).apps) == 1

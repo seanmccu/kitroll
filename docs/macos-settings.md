@@ -1,15 +1,15 @@
 # macOS settings
 
-Which of macOS's own settings kitroll saves, and when they take effect after a restore. A change to the list changes
-this page in the same pull request.
+Which of macOS's own settings kitroll saves, and when they take effect after an apply. A change to the list changes this
+page in the same pull request.
 
 ## What is saved
 
 Only what somebody chose, as far as kitroll can tell. You don't pick the settings: kitroll has a list of them, and saves
 each one on it that was changed on this Mac. macOS doesn't note who set a value, so kitroll goes by the default:
 
-- **It has a default,** and this Mac has another value. If macOS has more than one, such as an older and a newer, none
-  of them is saved.
+- **It has a default,** and this Mac has another value. If macOS has more than one, such as an older and a newer, none of
+  them is saved.
 - **It is "not set"** in the tables below: macOS has no value until somebody chooses one, so any value is saved.
 - **It has "Apple's own",** which is for a setting that holds several things, such as Terminal's profiles. macOS puts
   things in it by itself, and [what isn't from Apple](#settings-that-hold-several-things) is saved.
@@ -28,7 +28,7 @@ They are in `settings.toml` and `data/`, in this Mac's folder in the
 - **To leave one out,** add its name to `skip` in [`kitroll.toml`](settings-repo.md#kitrolltoml).
   `setting com.apple.dock` leaves out all of a domain.
 - **`currentHost` in front of a domain** means that macOS keeps the setting apart for this one Mac, as with
-  `defaults -currentHost`. kitroll saves and restores it like the others.
+  `defaults -currentHost`. kitroll saves and applies it like the others.
 - **A folder in your home folder** is saved with `~` in place of its path, so it works on a Mac where your account has
   another name. kitroll doesn't make the folder.
 - **Dark is saved only if you chose it.** On Auto, macOS turns it on and off by itself, so only Auto is saved. With
@@ -39,7 +39,7 @@ They are in `settings.toml` and `data/`, in this Mac's folder in the
 ## Settings that hold several things
 
 Keyboard shortcuts, input sources, modifier keys and Terminal's profiles are saved one by one, each with a name of its
-own, such as `setting com.apple.Terminal Window Settings My Profile`. A restore adds them to what the Mac has, or
+own, such as `setting com.apple.Terminal Window Settings My Profile`. An apply adds them to what the Mac has, or
 replaces the one with the same name. The others that are there stay. The Dock's apps are one setting, since their order
 counts, and so are the folders on its right side. A list of texts, such as your languages, is one setting too.
 
@@ -53,17 +53,15 @@ already stays.
   makes them, so on a Mac where nobody did, the numbers follow each other. What an update of macOS adds or replaces, by
   Apple's own list for that, doesn't count as a change.
 - **A space between apps** is saved with the name that the Dock has for it, such as `small-spacer-tile`.
-- **An app that isn't installed is left out,** since the Dock would show a question mark. The restore names it, and the
-  setting waits. Install the app and restore again, and it goes in its place. Until then, a save doesn't change the
-  list.
+- **An app that isn't installed is left out,** since the Dock would show a question mark. The apply names it, and the
+  setting waits. Install the app and apply again, and it goes in its place. Until then, a save doesn't change the list.
 
 ### The Dock's right side
 
 - **The folders and files there are saved in their order,** unless it has only Downloads, as on a new Mac.
 - **How a folder shows isn't saved,** for example as a fan or a grid, and how it is sorted. One that the Mac has already
   keeps that, and a new one starts as the Dock shows a new folder.
-- **A folder that isn't on the Mac is left out,** and the setting waits, as with an app. Make the folder and restore
-  again.
+- **A folder that isn't on the Mac is left out,** and the setting waits, as with an app. Make the folder and apply again.
 - **A link to a web page can't be saved.** With one there, `kitroll status` names the setting, and none of it is saved.
 
 ### Keyboard shortcuts
@@ -81,7 +79,7 @@ already stays.
 
 - **Every keyboard and input method that is on is saved,** by the name that macOS has for it, such as `German`. What
   macOS adds by itself, such as the one for emoji, isn't.
-- **A restore adds input sources and takes none away.** So the order can differ, and a Mac that was set up with another
+- **An apply adds input sources and takes none away.** So the order can differ, and a Mac that was set up with another
   keyboard has both.
 - **Modifier keys are saved for each keyboard,** such as Caps Lock as Control. macOS tells keyboards apart by the
   numbers of their maker and model, so another Mac has them once the same model is connected. A key has Apple's number:
@@ -92,25 +90,25 @@ already stays.
 - **Every profile that isn't Apple's is saved,** and one of Apple's if it is the default and you changed it. Then its
   name is saved as the default too. kitroll compares it with the one that comes with Terminal. If an update of macOS
   changes that one, a Mac that still has the older one looks changed too.
-- **Open Terminal again after a restore.** It reads its profiles only when it opens, and kitroll never restarts it.
-  Don't change a profile in Terminal's settings before that: Terminal then writes all of them as it had them, and what
-  the restore set is gone. `kitroll status` shows that, and another restore sets it again.
+- **Open Terminal again after an apply.** It reads its profiles only when it opens, and kitroll never restarts it. Don't
+  change a profile in Terminal's settings before that: Terminal then writes all of them as it had them, and what the
+  apply set is gone. `kitroll status` shows that, and another apply sets it again.
 - **The command that a profile runs is saved with `~`** if it starts with a path in the home folder. Everything else in
   a profile is saved as it is, such as a key that types `~` or a path.
-- **A background picture isn't saved.** Terminal only keeps where it is on this Mac's disk. A restore leaves the picture
+- **A background picture isn't saved.** Terminal only keeps where it is on this Mac's disk. An apply leaves the picture
   that a profile has.
 
 ## When a setting takes effect
 
-A restore sets everything first, and then restarts the processes that need it, once each. macOS starts them again by
+An apply sets everything first, and then restarts the processes that need it, once each. macOS starts them again by
 itself.
 
 - **Only these are restarted,** and only for a setting that changed: Dock, Finder, ControlCenter, SystemUIServer and
-  WindowManager. A restart of Finder stops a copy that it is making, so wait with the restore until that is done.
+  WindowManager. A restart of Finder stops a copy that it is making, so wait with the apply until that is done.
 - **No other app is restarted,** since it could have unsaved work, and kitroll itself often runs in Terminal. An app has
   the setting once you open it again. Those of an app that isn't Apple's are set only
   [while it is closed](app-settings.md#close-your-apps-first).
-- **Some need you to sign out and in again.** A restore names them at its end.
+- **Some need you to sign out and in again.** An apply names them at its end.
 
 ## Left off the list
 
@@ -136,8 +134,8 @@ macOS may set these by itself, and nothing shows whether somebody chose the valu
 - **Captions for videos** (`com.apple.mediaaccessibility`, `MACaptionDisplayType`). An app that plays a video can set it
   too, when you turn on its subtitles.
 - **The warning before removing something from iCloud Drive** (`com.apple.finder`,
-  `FXEnableRemoveFromICloudDriveWarning`). Finder took it out again when it started, on a Mac without iCloud Drive. A
-  restore would set it each time.
+  `FXEnableRemoveFromICloudDriveWarning`). Finder took it out again when it started, on a Mac without iCloud Drive. An
+  apply would set it each time.
 - **Whether alerts play on the selected sound device** (`currentHost com.apple.soundpref`, `AlertsUseMainDevice`). The
   Sound settings turn it off by themselves when alerts and other sound go to different devices, and a Bluetooth device
   can turn it on.
@@ -233,7 +231,7 @@ settings aren't: they are few, and Apple's files have no list of their defaults 
 
 ## The list
 
-A name with a `/` in it, such as `DesktopViewSettings/GroupBy`, is a setting inside another one. A restore changes only
+A name with a `/` in it, such as `DesktopViewSettings/GroupBy`, is a setting inside another one. An apply changes only
 that, and leaves what else macOS keeps there.
 
 ### `NSGlobalDomain`
@@ -332,9 +330,9 @@ What all apps share: the appearance, windows, the keyboard and the pointer.
 
 ### `com.apple.dock`
 
-The Dock, Mission Control and hot corners. The default size is 52 if the main display is 800 points high or less. On
-some versions, macOS sets the bottom right corner to Quick Note on a new Mac, so neither that nor a corner without an
-action is saved there.
+The Dock, Mission Control and hot corners. The default size is 52 if the main display is 800 points high or less. On some
+versions, macOS sets the bottom right corner to Quick Note on a new Mac, so neither that nor a corner without an action
+is saved there.
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|
@@ -703,7 +701,7 @@ Spoken Content, in the settings for accessibility.
 
 ### `com.apple.universalaccess`
 
-Accessibility. To restore these, the app that kitroll runs in needs [Full Disk Access](full-disk-access.md).
+Accessibility. To apply these, the app that kitroll runs in needs [Full Disk Access](full-disk-access.md).
 
 | Setting | What it is | Default | Takes effect |
 |---|---|---|---|

@@ -1,5 +1,5 @@
-"""The macOS settings on kitroll's list: which are saved, what is in settings.toml, and what a restore sets and
-restarts. With a stand-in for defaults and killall, so that nothing of this Mac's is read or changed."""
+"""The macOS settings on kitroll's list: which are saved, what is in settings.toml, and what an apply sets and restarts.
+With a stand-in for defaults and killall, so that nothing of this Mac's is read or changed."""
 
 import re
 from collections.abc import Sequence
@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from accounts import Account, restore, save, to_do
+from accounts import Account, apply, save, to_do
 
 from kitroll import preferences
 from kitroll.compare import compare, gaps
@@ -147,8 +147,8 @@ def test_a_value_that_makes_no_sense_waits_and_is_named(value: object, mac: Acco
     assert (folder / "settings.toml").read_text() == before
     part.read()
     assert part.gaps() == waiting
-    # A restore sets it right
-    assert restore(mac, folder)[name].problem is None and mac.here(DOCK)["wvous-tl-corner"] == 4
+    # An apply sets it right
+    assert apply(mac, folder)[name].problem is None and mac.here(DOCK)["wvous-tl-corner"] == 4
 
 
 # Light and dark
@@ -174,13 +174,13 @@ def test_dark_is_only_saved_when_somebody_chose_it(
 
 @pytest.mark.parametrize("wanted", [{DARK: "Dark"}, {AUTO: True}])
 @pytest.mark.parametrize("here", [{}, {DARK: "Dark"}, {AUTO: True}, {DARK: "Dark", AUTO: True}])
-def test_a_restore_turns_dark_or_auto_on_whatever_was_there(
+def test_an_apply_turns_dark_or_auto_on_whatever_was_there(
     wanted: dict[str, object], here: dict[str, object], mac: Account, folder: Path
 ) -> None:
     mac.set(GLOBAL, wanted)
     save(mac, folder)
     mac.set(GLOBAL, here)
-    restore(mac, folder)
+    apply(mac, folder)
     assert mac.here(GLOBAL).get(AUTO, False) == wanted.get(AUTO, False)
     assert DARK not in wanted or mac.here(GLOBAL)[DARK] == "Dark"
     assert to_do(mac, folder) == []
@@ -215,7 +215,7 @@ def test_a_path_in_the_home_folder_works_for_another_account(
     assert f' = "{saved}"  # ' in (folder / "settings.toml").read_text()
     monkeypatch.setattr(preferences, "HOME", Path("/Users/other"))
     mac.set(domain, {})
-    restore(mac, folder)
+    apply(mac, folder)
     assert mac.here(domain) == {name: there} and to_do(mac, folder) == []
 
 
@@ -253,7 +253,7 @@ def test_each_domain_that_needs_full_disk_access_is_named_once(mac: Account, fol
     mac.protect("com.apple.TextEdit")
     mac.protect_from_changes(accessibility)
     (mac.home / "Library/Preferences/ByHost").chmod(0o555)
-    # What can be read counts only for a restore that is about to set it
+    # What can be read counts only for an apply that is about to set it
     part.read()
     assert part.protected([]) == ["setting com.apple.TextEdit"]
     assert part.protected(items) == [
@@ -294,10 +294,10 @@ def test_a_domain_that_cant_be_exported_waits_and_the_others_go_on(tmp_path: Pat
     assert found[0].part.protected([]) == []
 
 
-# Restore
+# Apply
 
 
-def test_a_restore_sets_the_right_types_and_restarts_once_what_needs_it(mac: Account, folder: Path) -> None:
+def test_an_apply_sets_the_right_types_and_restarts_once_what_needs_it(mac: Account, folder: Path) -> None:
     wanted: dict[str, dict[str, Any]] = {
         DOCK: {"autohide": True, "tilesize": 45.5, "orientation": "left"},
         GLOBAL: {"KeyRepeat": 2, "AppleSpacesSwitchOnActivate": False, "NSQuitAlwaysKeepsWindows": True},
@@ -311,7 +311,7 @@ def test_a_restore_sets_the_right_types_and_restarts_once_what_needs_it(mac: Acc
     mac.set(GLOBAL, {"AppleLanguages": ["en"]})
     mac.set(SAVER, {}, this_mac_only=True)
     mac.ran.clear()
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     assert len(results) == 7 and not any(result.problem for result in results.values())
     # What isn't in the folder stays
     assert mac.here(DOCK) == {"mod-count": 7, "magnification": True, **wanted[DOCK]}
@@ -323,7 +323,7 @@ def test_a_restore_sets_the_right_types_and_restarts_once_what_needs_it(mac: Acc
     assert sorted(writes) == sorted([DOCK, GLOBAL, SAVER])
     assert mac.restarted == ["Dock"] and mac.ran[-1] == ["killall", "Dock"]
     assert {name.split()[-1] for name, result in results.items() if result.sign_out} == {"KeyRepeat", "idleTime"}
-    assert to_do(mac, folder) == [] and list(MacosSettings(mac).restore([])) == [] and mac.restarted == ["Dock"]
+    assert to_do(mac, folder) == [] and list(MacosSettings(mac).apply([])) == [] and mac.restarted == ["Dock"]
 
 
 def test_a_domain_that_fails_stops_no_other_and_restarts_nothing(mac: Account, folder: Path) -> None:
@@ -334,7 +334,7 @@ def test_a_domain_that_fails_stops_no_other_and_restarts_nothing(mac: Account, f
     for domain in (DOCK, "com.apple.finder", GLOBAL):
         mac.set(domain, {})
     mac.protect(DOCK, sandboxed=False)
-    results = restore(mac, folder)
+    results = apply(mac, folder)
     failed = {name for name, result in results.items() if result.problem}
     assert failed == {"setting com.apple.dock autohide", "setting com.apple.dock orientation"}
     assert mac.here("com.apple.finder") == {"ShowPathbar": True} and mac.here(GLOBAL) == {"KeyRepeat": 2}
@@ -351,7 +351,7 @@ def test_what_macos_lets_only_be_read_waits_and_nothing_is_written(mac: Account,
     mac.set(DOCK, {})
     mac.protect_from_changes(domain)
     mac.ran.clear()
-    problem = restore(mac, folder)[f"setting {domain} reduceMotion"].problem
+    problem = apply(mac, folder)[f"setting {domain} reduceMotion"].problem
     assert str(problem) == "kitroll needs Full Disk Access to change it"
     assert [command[-2] for command in mac.ran if "import" in command] == [DOCK]
     assert mac.here(domain) == {"stickyKey": True} and mac.here(DOCK) == {"autohide": True}

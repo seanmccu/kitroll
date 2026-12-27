@@ -52,14 +52,14 @@ def check(world: World, results: Results) -> None:
     results.check("it leaves the repo once it is gone", STORE_LINE not in saved(world), str(saved(world)))
 
     add_to_the_repo(world, f'cask "{OLD}"')
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     results.check("a cask is installed by its old name", NEW in world.installed())
     commits = world.commits()
     world.kitroll("save", "--no-confirm")
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
-    results.check("a second save and restore find nothing to do", nothing, str(status))
+    results.check("a second save and apply find nothing to do", nothing, str(status))
     results.check("the repo has it by the old name", f'cask "{OLD}"' in saved(world), str(saved(world)))
     world.brew("uninstall", "--quiet", "--cask", NEW)
     world.kitroll("save", "--no-confirm")

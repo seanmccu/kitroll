@@ -1,4 +1,4 @@
-"""kitroll add, restore, save, restore, compare and status, from the command line to the settings repo and back:
+"""kitroll add, restore, save, apply, compare and status, from the command line to the settings repo and back:
 with real git repos, and Macs that each have a home folder of their own."""
 
 import json
@@ -412,9 +412,9 @@ def new(github: GitHub, saved: Machine) -> Machine:
     return Machine(github, "new")
 
 
-RESTORE_IT = "Restore this on this Mac? [y/N] "
+APPLY_IT = "Apply this to this Mac? [y/N] "
 ONLY_ONE = "==> The only Mac in the settings repo is desktop\n"
-AS_DESKTOP = "==> This Mac is set up as desktop\n    to do the rest later, run kitroll restore\n"
+AS_DESKTOP = "==> This Mac is set up as desktop\n    to do the rest later, run kitroll apply\n"
 
 
 @pytest.mark.parametrize(
@@ -425,7 +425,7 @@ AS_DESKTOP = "==> This Mac is set up as desktop\n    to do the rest later, run k
         ([], "y\n", ONLY_ONE),
     ],
 )
-def test_restore_with_a_url_makes_this_mac_one_of_the_repo_and_restores_what_that_has(
+def test_restore_makes_this_mac_one_of_the_repo_and_applies_what_that_has(
     argv: list[str], typed: str | None, says: str, github: GitHub, saved: Machine, new: Machine, capsys: Capture
 ) -> None:
     saved.brew.here = ['cask "viewer"']
@@ -437,15 +437,15 @@ def test_restore_with_a_url_makes_this_mac_one_of_the_repo_and_restores_what_tha
     assert new.run("restore", URL, *argv, typed=typed) == 0
     assert capsys.readouterr() == (
         f"{says}{AS_DESKTOP}"
-        "==> To restore\n"
+        "==> To apply\n"
         "    file .zprofile: new\n"
         "    cask viewer: new\n"
-        "==> Changing this Mac\n"
+        "==> Applying\n"
         "    ok file .zprofile\n"
         "    ok cask viewer\n",
         "",
     )
-    assert new.screen.getvalue() == (RESTORE_IT if typed else "")  # it asks nothing else
+    assert new.screen.getvalue() == (APPLY_IT if typed else "")  # it asks nothing else
     assert (new.user / ".zprofile").read_text() == "export A=1\n" and new.brew.here == ['cask "viewer"']
     assert waiting.read(new.home.waiting) == {} and not new.home.draft.exists()
     # The folder is as it was, and the settings are written
@@ -456,7 +456,7 @@ def test_restore_with_a_url_makes_this_mac_one_of_the_repo_and_restores_what_tha
 
 
 @pytest.mark.parametrize(("typed", "code"), [("n\n", 0), ("", 1), (None, cli.STOPPED)])
-def test_what_setup_didnt_restore_waits_for_kitroll_restore(
+def test_what_setup_didnt_apply_waits_for_kitroll_apply(
     typed: str | None, code: int, github: GitHub, new: Machine, monkeypatch: pytest.MonkeyPatch, capsys: Capture
 ) -> None:
     """After a no, Ctrl+D or Ctrl+C at its question."""
@@ -470,29 +470,29 @@ def test_what_setup_didnt_restore_waits_for_kitroll_restore(
             patch.setattr(Asker, "yes", stop)
         assert new.run("restore", URL, "--name", "desktop", typed=typed or "") == code
     out = capsys.readouterr().out
-    assert out.startswith(f"{AS_DESKTOP}==> To restore\n    file .zprofile: new\n")
-    assert out.endswith("==> Nothing was restored\n") is (code == 0)
+    assert out.startswith(f"{AS_DESKTOP}==> To apply\n    file .zprofile: new\n")
+    assert out.endswith("==> Nothing was applied\n") is (code == 0)
     assert "nothing was changed" not in new.screen.getvalue()  # this Mac is set up by now
     assert not (new.user / ".zprofile").exists() and not new.home.draft.exists()
     assert new.run("status", "--json") == 0
     seen = json.loads(capsys.readouterr().out)
     assert (seen["machine"], seen["to_save"]) == ("desktop", [])
     assert [item["name"] for item in seen["waiting"]] == ["file .zprofile"]
-    # So a save before the first restore takes nothing out of the folder
+    # So a save before the first apply takes nothing out of the folder
     assert new.run("save", "--no-confirm") == 0
     assert github.commits() == commits and github.files() == files
-    assert new.run("restore", "--no-confirm") == 0
+    assert new.run("apply", "--no-confirm") == 0
     assert (new.user / ".zprofile").read_text() == "export A=1\n"
 
 
-def test_restore_with_a_url_needs_an_answer_or_no_confirm_before_it_does_anything(
+def test_restore_needs_an_answer_or_no_confirm_before_it_does_anything(
     github: GitHub, new: Machine, capsys: Capture
 ) -> None:
-    """Without that, a script would leave a Mac that is set up and has nothing restored."""
+    """Without that, a script would leave a Mac that is set up and has nothing applied."""
     for argv, typed in ((["--name", "desktop"], None), (["--name", "desktop", "--quiet"], "y\n"), ([], None)):
         assert new.run("restore", URL, *argv, typed=typed) == 1
         err = capsys.readouterr().err + new.screen.getvalue()
-        assert 'stopped: "Restore this on this Mac?" needs an answer' in err and "or use --no-confirm\n" in err
+        assert 'stopped: "Apply this to this Mac?" needs an answer' in err and "or use --no-confirm\n" in err
         assert nothing_left(new, github.commits()) and "ran git" not in new.log()
 
 
@@ -511,18 +511,18 @@ THERE = ":\n  attic, never saved\n  desktop, last saved just now\n"
     ],
 )
 @pytest.mark.parametrize("typed", ["y\n", None])
-def test_restore_with_a_url_says_which_macs_there_are_if_it_isnt_clear_which_one_this_is(
+def test_restore_says_which_macs_there_are_if_it_isnt_clear_which_one_this_is(
     typed: str | None, argv: list[str], error: str, github: GitHub, new: Machine, capsys: Capture
 ) -> None:
     github.edit("machines/attic/kitroll.toml", "")
     before = github.commits()
     assert new.run("restore", URL, *argv, *([] if typed else ["--no-confirm"]), typed=typed) == 1
     err = capsys.readouterr().err + new.screen.getvalue()
-    assert f"kitroll: error: the settings repo {error}" in err and THERE in err and RESTORE_IT not in err
+    assert f"kitroll: error: the settings repo {error}" in err and THERE in err and APPLY_IT not in err
     assert nothing_left(new, before)
 
 
-def test_restore_with_a_url_refuses_a_repo_without_macs(desktop: Machine, capsys: Capture) -> None:
+def test_restore_refuses_a_repo_without_macs(desktop: Machine, capsys: Capture) -> None:
     assert desktop.run("restore", URL, "--no-confirm") == 1
     err = capsys.readouterr().err
     assert f"the settings repo has no Macs in it yet. To add this one, run kitroll add {URL}\n" in err
@@ -541,7 +541,7 @@ def test_a_waiting_list_from_an_earlier_setup_doesnt_count_after_a_new_one(githu
     assert github.files() == files
 
 
-def test_restore_with_a_url_goes_by_the_name_in_the_settings(github: GitHub, new: Machine, capsys: Capture) -> None:
+def test_restore_goes_by_the_name_in_the_settings(github: GitHub, new: Machine, capsys: Capture) -> None:
     github.edit("machines/attic/kitroll.toml", "")
     new.write(".kitroll/config.toml", '[machine]\nname = "desktop"\n')
     assert new.run("restore", URL, "--no-confirm") == 0
@@ -550,7 +550,7 @@ def test_restore_with_a_url_goes_by_the_name_in_the_settings(github: GitHub, new
     assert text == f'[machine]\nname = "desktop"\n\n[repo]\nurl = "{URL}"\n'
 
 
-def test_restore_with_a_url_leaves_settings_that_say_something_else(new: Machine, capsys: Capture) -> None:
+def test_restore_leaves_settings_that_say_something_else(new: Machine, capsys: Capture) -> None:
     text = '[machine]\nname = "laptop"\n'
     new.write(".kitroll/config.toml", text)
     waiting.write(new.home.waiting, {"file .vimrc": "no space left"})
@@ -587,7 +587,7 @@ def full(saved: Machine, capsys: Capture) -> Machine:
     return saved
 
 
-def test_restore_with_a_url_brings_back_something_of_every_part(
+def test_restore_brings_back_something_of_every_part(
     github: GitHub, full: Machine, new: Machine, capsys: Capture
 ) -> None:
     commits, files = github.commits(), github.files()
@@ -712,16 +712,16 @@ def test_a_save_goes_by_the_kitroll_toml_on_github(github: GitHub, saved: Machin
     "argv",
     [
         ("add", URL, "--name", "desktop", "--no-confirm"),
-        ("restore", URL, "--no-confirm"),  # its restore too, which is all that it changes here
+        ("restore", URL, "--no-confirm"),  # its apply too, which is all that it changes here
         ("save", "--no-confirm"),
-        ("restore", "--no-confirm"),
+        ("apply", "--no-confirm"),
         ("compare", "attic", "--take", "file .zprofile"),
     ],
 )
 def test_two_kitrolls_never_change_something_at_once(
     argv: tuple[str, ...], request: pytest.FixtureRequest, desktop: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    if URL not in argv:
+    if argv[0] not in ("add", "restore"):
         request.getfixturevalue("saved")
     if argv[0] != "add":
         desktop.github.edit("machines/attic/kitroll.toml", 'files = [".zprofile"]\n')
@@ -760,13 +760,13 @@ def test_a_save_leaves_the_folders_of_other_macs(github: GitHub, saved: Machine)
 
 
 def test_a_save_leaves_what_waits_and_says_so(github: GitHub, saved: Machine, capsys: Capture) -> None:
-    """A new Mac takes over the folder of the old one, and is saved before its first restore."""
+    """A new Mac takes over the folder of the old one, and is saved before its first apply."""
     new = Machine(github, "new")
     new.name = "desktop"
     new.folder = new.home.repo / "machines/desktop"
     new.take_over()
     assert new.run("save", "--no-confirm") == 0
-    assert capsys.readouterr().out == "==> Waiting for a restore\n    file .zprofile\n==> Nothing to save\n"
+    assert capsys.readouterr().out == "==> Waiting for an apply\n    file .zprofile\n==> Nothing to save\n"
     assert github.files("desktop")["files/.zprofile"] == "export A=1\n"
     waiting.write(new.home.waiting, {"file .zprofile": "no space left"})
     assert new.run("save", "--no-confirm") == 0
@@ -815,7 +815,7 @@ def test_a_command_needs_a_mac_that_is_set_up(argv: list[str], desktop: Machine,
     assert "or kitroll restore <repo-url> to make it one that is in there\n" in err
 
 
-# restore
+# apply
 
 
 def take_over(github: GitHub, name: str) -> Machine:
@@ -828,20 +828,18 @@ def take_over(github: GitHub, name: str) -> Machine:
 
 def test_a_file_saved_from_one_home_comes_back_in_a_clean_one(github: GitHub, saved: Machine, capsys: Capture) -> None:
     new = take_over(github, "new")
-    assert new.run("restore", typed="y\n") == 0
+    assert new.run("apply", typed="y\n") == 0
     assert (new.user / ".zprofile").read_text() == "export A=1\n"
-    assert capsys.readouterr().out == (
-        "==> To restore\n    file .zprofile: new\n==> Changing this Mac\n    ok file .zprofile\n"
-    )
-    assert new.screen.getvalue() == "Restore this on this Mac? [y/N] "
+    assert capsys.readouterr().out == ("==> To apply\n    file .zprofile: new\n==> Applying\n    ok file .zprofile\n")
+    assert new.screen.getvalue() == "Apply this to this Mac? [y/N] "
     assert waiting.read(new.home.waiting) == {} and not new.home.backup.exists()
-    assert new.run("restore") == 0  # it asks nothing if there is nothing to restore
-    assert capsys.readouterr().out == "==> Nothing to restore\n"
+    assert new.run("apply") == 0  # it asks nothing if there is nothing to apply
+    assert capsys.readouterr().out == "==> Nothing to apply\n"
     assert new.run("save") == 0
     assert capsys.readouterr().out == "==> Nothing to save\n"
 
 
-def test_restore_keeps_what_it_replaces_and_leaves_what_only_this_mac_has(
+def test_apply_keeps_what_it_replaces_and_leaves_what_only_this_mac_has(
     github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     saved.write(".vimrc", "saved")
@@ -852,15 +850,15 @@ def test_restore_keeps_what_it_replaces_and_leaves_what_only_this_mac_has(
     (saved.user / ".vimrc").unlink()
     capsys.readouterr()
     commits = github.commits()
-    assert saved.run("restore", "--no-confirm") == 0
+    assert saved.run("apply", "--no-confirm") == 0
     (backup,) = saved.home.backup.iterdir()
     assert capsys.readouterr().out == (
-        "==> To restore\n"
+        "==> To apply\n"
         "    file .vimrc: new\n"
         "    file .zprofile: changed\n"
         "==> Only on this Mac, and not saved\n"
         "    file .profile\n"
-        "==> Changing this Mac\n"
+        "==> Applying\n"
         "    ok file .vimrc\n"
         "    ok file .zprofile\n"
         f"==> What this replaced is in {backup}\n"
@@ -875,21 +873,21 @@ def test_two_backups_in_one_second_are_both_kept(saved: Machine, monkeypatch: py
     monkeypatch.setattr("kitroll.commands.time.strftime", lambda _: "20261223-200000")
     for text in ("one", "two"):
         saved.write(".zprofile", text)
-        assert saved.run("restore", "--no-confirm") == 0
+        assert saved.run("apply", "--no-confirm") == 0
     backups = {path.name: (path / "files/.zprofile").read_text() for path in saved.home.backup.iterdir()}
     assert backups == {"20261223-200000": "one", "20261223-200000-2": "two"}
 
 
-def test_restore_changes_nothing_without_a_yes(saved: Machine, capsys: Capture) -> None:
+def test_apply_changes_nothing_without_a_yes(saved: Machine, capsys: Capture) -> None:
     saved.write(".zprofile", "mine")
-    assert saved.run("restore", typed="n\n") == 0
-    assert capsys.readouterr().out.endswith("==> Nothing was restored\n")
-    assert saved.run("restore") == 1 and "or use --no-confirm" in capsys.readouterr().err
+    assert saved.run("apply", typed="n\n") == 0
+    assert capsys.readouterr().out.endswith("==> Nothing was applied\n")
+    assert saved.run("apply") == 1 and "or use --no-confirm" in capsys.readouterr().err
     assert (saved.user / ".zprofile").read_text() == "mine" and not saved.home.backup.exists()
     assert waiting.read(saved.home.waiting) == {}
 
 
-def test_a_save_after_a_half_failed_restore_takes_nothing_out(github: GitHub, saved: Machine, capsys: Capture) -> None:
+def test_a_save_after_a_half_failed_apply_takes_nothing_out(github: GitHub, saved: Machine, capsys: Capture) -> None:
     saved.write(".config/tool", "saved")
     saved.keep(".zprofile", ".config/tool")
     assert saved.run("save", "--no-confirm") == 0
@@ -897,29 +895,29 @@ def test_a_save_after_a_half_failed_restore_takes_nothing_out(github: GitHub, sa
     new = take_over(github, "new")
     new.write(".config", "a file, where a folder has to be")
     capsys.readouterr()
-    assert new.run("restore", "--no-confirm") == 1
+    assert new.run("apply", "--no-confirm") == 1
     out, err = capsys.readouterr()
     assert (
-        out.startswith("==> To restore\n")
-        and "    ok file .zprofile\n==> Failed, and waiting for the next restore\n" in out
+        out.startswith("==> To apply\n")
+        and "    ok file .zprofile\n==> Failed, and waiting for the next apply\n" in out
     )
     assert "    FAIL file .config/tool: it can't be written: " in out and err.startswith("kitroll: the log is ")
     assert new.run("save", "--no-confirm") == 0
     out = capsys.readouterr().out
-    assert out.startswith("==> Waiting for a restore\n    file .config/tool: it can't be written: ")
+    assert out.startswith("==> Waiting for an apply\n    file .config/tool: it can't be written: ")
     assert github.files() == before
     (new.user / ".config").unlink()
-    assert new.run("restore", "--no-confirm") == 0
+    assert new.run("apply", "--no-confirm") == 0
     assert (new.user / ".config/tool").read_text() == "saved" and waiting.read(new.home.waiting) == {}
 
 
-def test_a_restore_gets_what_is_on_github(github: GitHub, saved: Machine) -> None:
+def test_an_apply_gets_what_is_on_github(github: GitHub, saved: Machine) -> None:
     github.edit("machines/desktop/files/.zprofile", "export A=2\n")
-    assert saved.run("restore", "--no-confirm") == 0
+    assert saved.run("apply", "--no-confirm") == 0
     assert (saved.user / ".zprofile").read_text() == "export A=2\n"
 
 
-def test_a_restore_leaves_the_folders_of_other_macs(github: GitHub, saved: Machine) -> None:
+def test_an_apply_leaves_the_folders_of_other_macs(github: GitHub, saved: Machine) -> None:
     laptop = Machine(github, "laptop")
     assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     laptop.write(".zprofile", "the laptop's")
@@ -928,18 +926,18 @@ def test_a_restore_leaves_the_folders_of_other_macs(github: GitHub, saved: Machi
     before = github.files()
     laptop.write(".zprofile", "changed")
     saved.write(".zprofile", "changed")
-    assert laptop.run("restore", "--no-confirm") == 0
+    assert laptop.run("apply", "--no-confirm") == 0
     assert (laptop.user / ".zprofile").read_text() == "the laptop's"
     assert (saved.user / ".zprofile").read_text() == "changed" and github.files() == before
 
 
-def test_restore_shows_no_time_so_that_a_password_question_stays_readable(
+def test_apply_shows_no_time_so_that_a_password_question_stays_readable(
     saved: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(progress, "DELAY_SECONDS", 0)
     saved.write(".zprofile", "changed")
-    assert saved.run("restore", typed="y\n") == 0
-    assert "\rkitroll: changing this Mac, which may ask for your password... \r" in saved.screen.getvalue()
+    assert saved.run("apply", typed="y\n") == 0
+    assert "\rkitroll: applying, which may ask for your password... \r" in saved.screen.getvalue()
 
 
 # apps
@@ -955,10 +953,10 @@ def test_apps_saved_on_one_mac_are_installed_on_a_clean_one(github: GitHub, save
 
     new = take_over(github, "new")
     new.brew.here = ['brew "only-here"', 'brew "tool"']
-    assert new.run("restore", "--no-confirm") == 1
+    assert new.run("apply", "--no-confirm") == 1
     out = capsys.readouterr().out
     assert "==> Only on this Mac, and not saved\n    brew only-here\n" in out
-    assert "    ok cask viewer\n==> Failed, and waiting for the next restore\n    FAIL cask broken-app: " in out
+    assert "    ok cask viewer\n==> Failed, and waiting for the next apply\n    FAIL cask broken-app: " in out
     assert new.brew.asked == ['cask "broken-app"', 'cask "viewer"']  # not what is there already
     assert new.brew.here == ['brew "only-here"', 'brew "tool"', 'cask "viewer"']
     # The one that failed stays in the repo, and nothing else is left to do
@@ -995,7 +993,7 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
     assert "    !! app com.example.player: Homebrew doesn't have Player" in capsys.readouterr().out
 
     new = take_over(github, "new")
-    assert new.run("restore", "--no-confirm") == 0
+    assert new.run("apply", "--no-confirm") == 0
     out = capsys.readouterr().out
     assert out.endswith(left_to_you(1)) and new.brew.here == ['cask "viewer"']
     assert new.run("checklist") == 0
@@ -1016,7 +1014,7 @@ def test_apps_installed_by_hand_come_from_homebrew_or_a_person_on_a_new_mac(
 
 
 def left_to_you(steps: int) -> str:
-    """How a restore ends if there are this many steps on the checklist."""
+    """How an apply ends if there are this many steps on the checklist."""
     return f"==> {steps} step{' is' if steps == 1 else 's are'} left to you: run kitroll checklist\n"
 
 
@@ -1054,11 +1052,11 @@ def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_ar
     new.defaults.set("com.apple.dock", {"orientation": "right", "magnification": True})
     new.defaults.set("NSGlobalDomain", {"KeyRepeat": 2})
     new.defaults.protect("com.apple.screencapture", sandboxed=False)
-    assert new.run("restore", "--no-confirm") == 1
+    assert new.run("apply", "--no-confirm") == 1
     (backup,) = new.home.backup.iterdir()
     out = capsys.readouterr().out
     assert out.startswith(
-        "==> To restore\n"
+        "==> To apply\n"
         "    file .zprofile: new\n"
         "    setting NSGlobalDomain InitialKeyRepeat: new: 15\n"
         "    setting com.apple.dock autohide: new: on\n"
@@ -1068,14 +1066,14 @@ def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_ar
         "==> Only on this Mac, and not saved\n"
         "    setting com.apple.dock magnification\n"
         f"{needs_access('setting com.apple.screencapture')}"
-        "==> Changing this Mac\n"
+        "==> Applying\n"
     )
     assert f"==> What this replaced is in {backup}\n==> Failed" in out
     assert "    FAIL setting com.apple.screencapture location: kitroll needs Full Disk Access to read it\n" in out
     # Once, at the end, and only for what was set now
     assert out.endswith(
         "==> Sign out and in again, for these to take effect\n    setting NSGlobalDomain InitialKeyRepeat\n"
-        + left_to_you(2)  # Full Disk Access, and another restore
+        + left_to_you(2)  # Full Disk Access, and another apply
     )
     assert 'orientation = "right"' in (backup / "settings.toml").read_text()
     assert new.defaults.here("com.apple.dock") == {
@@ -1095,11 +1093,11 @@ def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_ar
     assert "setting com.apple.screencapture" in [item["name"] for item in seen["not_saved"]]
     assert "Full Disk Access" in seen["waiting"][0]["why"] and seen["to_save"] == []
     new.defaults.unprotect("com.apple.screencapture")
-    assert new.run("restore", "--no-confirm") == 0
+    assert new.run("apply", "--no-confirm") == 0
     assert new.defaults.here("com.apple.screencapture") == {"location": f"{new.user}/made-up-shots"}
     assert new.defaults.restarted == ["Dock", "SystemUIServer"] and "Sign out" not in capsys.readouterr().out
-    assert new.run("restore") == 0 and new.run("save") == 0
-    assert capsys.readouterr().out == "==> Nothing to restore\n==> Nothing to save\n"
+    assert new.run("apply") == 0 and new.run("save") == 0
+    assert capsys.readouterr().out == "==> Nothing to apply\n==> Nothing to save\n"
 
     hidden = new.log() + saved.log() + json.dumps(seen) + github.git("log", "--format=%B", "main")
     assert "    setting com.apple.dock orientation: ***\n" in hidden
@@ -1134,7 +1132,7 @@ def test_what_is_in_a_nested_setting_is_only_on_the_screen(github: GitHub, saved
 
     new = take_over(github, "new")
     new.defaults.set("com.apple.Terminal", {"Window Settings": {"Work": {"name": "Work"}}})
-    assert new.run("restore", "--no-confirm") == 1
+    assert new.run("apply", "--no-confirm") == 1
     out = capsys.readouterr().out
     assert "    setting com.apple.Terminal Window Settings Work: changed\n" in out
     assert "    FAIL setting com.apple.dock persistent-apps: some of the apps aren't on this Mac" in out
@@ -1169,14 +1167,14 @@ def test_a_setting_that_needs_an_administrator_is_left_to_a_person_and_its_value
     }
     sleep, login = (f"    {name}: {step}: " for name, step in steps.items())
     capsys.readouterr()
-    assert new.run("restore", "--no-confirm") == 0
+    assert new.run("apply", "--no-confirm") == 0
     assert capsys.readouterr().out.endswith(f"    ok file .zprofile\n{left_to_you(2)}")
     assert new.run("checklist") == 0  # which has the values, as status does
     out = capsys.readouterr().out
     assert f": 0 is never): {minutes}\n" in out and "Sharing: on\n" in out
     for command in ("status", "save"):
         assert new.run(command) == 0
-        assert f"==> Waiting for a restore\n{sleep}{minutes}\n{login}on\n" in capsys.readouterr().out
+        assert f"==> Waiting for an apply\n{sleep}{minutes}\n{login}on\n" in capsys.readouterr().out
     assert new.run("status", "--json") == 0
     printed = capsys.readouterr().out
     assert json.loads(printed)["waiting"] == [{"name": name, "why": step} for name, step in steps.items()]
@@ -1278,7 +1276,7 @@ def test_what_is_taken_is_on_this_mac_and_in_its_folder(
         "==> On this Mac, and not on desktop\n"
         "    cask editor\n"
         "==> Saved laptop: taken from desktop, 2 config files, 1 app, 1 setting, kitroll.toml\n"
-        "==> Changing this Mac\n"
+        "==> Applying\n"
         "    ok file .local/bin/tidy\n"
         "    ok file .zprofile\n"
         "    ok cask viewer\n"
@@ -1307,8 +1305,8 @@ def test_what_is_taken_is_on_this_mac_and_in_its_folder(
     )
     # Nothing is left to do for it
     assert waiting.read(laptop.home.waiting) == {}
-    assert laptop.run("save") == 0 and laptop.run("restore") == 0
-    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to restore\n"
+    assert laptop.run("save") == 0 and laptop.run("apply") == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to apply\n"
     assert laptop.run("compare", "desktop") == 0
     out = capsys.readouterr().out
     assert "    4    setting" not in out and "setting com.apple.dock autohide: new: on\n" in out
@@ -1445,7 +1443,7 @@ def test_what_else_differs_or_waits_stays_as_it_is(github: GitHub, laptop: Machi
     laptop.brew.here = ['cask "editor"', 'cask "broken-app"']
     assert laptop.run("save", "--no-confirm") == 0
     laptop.brew.here = ['cask "editor"']
-    assert laptop.run("restore", "--no-confirm") == 1  # so this one waits
+    assert laptop.run("apply", "--no-confirm") == 1  # so this one waits
     waits = waiting.read(laptop.home.waiting)
     assert waits == {"cask broken-app": "Homebrew didn't install it"}
     laptop.write(".zprofile", "not saved yet\n")
@@ -1467,14 +1465,14 @@ def test_what_else_differs_or_waits_stays_as_it_is(github: GitHub, laptop: Machi
     ]
 
 
-def test_what_the_folder_has_already_is_only_restored(github: GitHub, laptop: Machine, capsys: Capture) -> None:
+def test_what_the_folder_has_already_is_only_applied(github: GitHub, laptop: Machine, capsys: Capture) -> None:
     assert laptop.run("compare", "desktop", "--take", "file .zprofile") == 0
     laptop.write(".zprofile", "changed since\n")
     commits = github.commits()
     capsys.readouterr()
     assert laptop.run("compare", "desktop", "--take", "file .zprofile") == 0
     out = capsys.readouterr().out
-    assert "Saved" not in out and "==> Changing this Mac\n    ok file .zprofile\n" in out
+    assert "Saved" not in out and "==> Applying\n    ok file .zprofile\n" in out
     assert github.commits() == commits and (laptop.user / ".zprofile").read_text() == "export A=1\n"
 
 
@@ -1490,8 +1488,8 @@ def test_what_fails_or_is_left_to_a_person_waits_after_a_compare(
     assert waiting.read(laptop.home.waiting) == {"system remote_login": login}
     assert laptop.run("compare", "desktop", "--take", "cask broken-app", "--take", "cask viewer") == 1
     out = capsys.readouterr().out
-    assert "    ok cask viewer\n==> Failed, and waiting for the next restore\n    FAIL cask broken-app: " in out
-    assert out.endswith(left_to_you(2))  # what was left before too, and another restore
+    assert "    ok cask viewer\n==> Failed, and waiting for the next apply\n    FAIL cask broken-app: " in out
+    assert out.endswith(left_to_you(2))  # what was left before too, and another apply
     assert waiting.read(laptop.home.waiting) == {
         "cask broken-app": "Homebrew didn't install it",
         "system remote_login": login,
@@ -1537,7 +1535,7 @@ def test_a_part_that_cant_be_read_any_more_after_the_answer_fails_and_waits(
     monkeypatch.setattr(SettingsRepo, "push", push_and_break)
     assert laptop.run("compare", "desktop", "--take", "thing b") == 1
     assert capsys.readouterr().out.endswith("thing\n    FAIL things were left alone: no answer\n")
-    assert waiting.read(laptop.home.waiting) == {"thing b": "taken from desktop, and not on this Mac yet"}
+    assert waiting.read(laptop.home.waiting) == {"thing b": "taken from desktop, and not applied yet"}
 
 
 def test_a_secret_stops_a_compare_and_nothing_waits_for_it(github: GitHub, laptop: Machine, capsys: Capture) -> None:
@@ -1556,7 +1554,7 @@ def test_a_secret_stops_a_compare_and_nothing_waits_for_it(github: GitHub, lapto
     ) in err
     assert SECRET not in out + err + laptop.log()
     assert state(laptop) == before and waiting.read(laptop.home.waiting) == waits
-    # So this Mac's own change is still one to save, and no restore undoes it as something that waits
+    # So this Mac's own change is still one to save, and no apply undoes it as something that waits
     assert laptop.run("status", "--json") == 0
     seen = json.loads(capsys.readouterr().out)
     assert seen["to_save"] == [{"name": "file .zprofile", "change": "changed"}] and seen["waiting"] == []
@@ -1577,7 +1575,7 @@ def test_what_is_taken_waits_before_the_folder_has_it(laptop: Machine, monkeypat
 
     monkeypatch.setattr(ConfigFiles, "store", look_first)
     assert laptop.run("compare", "desktop", "--take", "file .zprofile") == 0
-    assert seen[0] == (laptop.folder, {"file .zprofile": "taken from desktop, and not on this Mac yet"})
+    assert seen[0] == (laptop.folder, {"file .zprofile": "taken from desktop, and not applied yet"})
 
 
 def test_a_save_after_a_compare_that_was_stopped_takes_nothing_out(
@@ -1589,17 +1587,17 @@ def test_a_save_after_a_compare_that_was_stopped_takes_nothing_out(
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
-        patch.setattr(commands, "_restore", stop)
+        patch.setattr(commands, "_apply", stop)
         assert laptop.run("compare", "desktop", "--take", "cask viewer") == cli.STOPPED
     files = github.files("laptop")
     assert files["Brewfile"] == 'cask "editor"\ncask "viewer"\n' and laptop.brew.asked == []
     capsys.readouterr()
     assert laptop.run("save", "--no-confirm") == 0
     assert capsys.readouterr().out == (
-        "==> Waiting for a restore\n    cask viewer: taken from desktop, and not on this Mac yet\n==> Nothing to save\n"
+        "==> Waiting for an apply\n    cask viewer: taken from desktop, and not applied yet\n==> Nothing to save\n"
     )
     assert github.files("laptop") == files
-    assert laptop.run("restore", "--no-confirm") == 0 and laptop.brew.here == ['cask "editor"', 'cask "viewer"']
+    assert laptop.run("apply", "--no-confirm") == 0 and laptop.brew.here == ['cask "editor"', 'cask "viewer"']
 
 
 def test_what_was_taken_waits_when_the_push_fails(github: GitHub, laptop: Machine, capsys: Capture) -> None:
@@ -1608,15 +1606,15 @@ def test_what_was_taken_waits_when_the_push_fails(github: GitHub, laptop: Machin
     assert laptop.run("compare", "desktop", "--take", "cask viewer") == 1
     assert "kitroll: error: it is public\n" in capsys.readouterr().err
     assert github.commits() == commits and laptop.brew.asked == []
-    assert waiting.read(laptop.home.waiting) == {"cask viewer": "taken from desktop, and not on this Mac yet"}
-    # A save pushes it and leaves it in the folder, and a restore gets it
+    assert waiting.read(laptop.home.waiting) == {"cask viewer": "taken from desktop, and not applied yet"}
+    # A save pushes it and leaves it in the folder, and an apply gets it
     assert laptop.run("save", "--no-confirm") == 0
     assert github.files("laptop")["Brewfile"] == 'cask "editor"\ncask "viewer"\n'
-    assert laptop.run("restore", "--no-confirm") == 0 and laptop.brew.here == ['cask "editor"', 'cask "viewer"']
+    assert laptop.run("apply", "--no-confirm") == 0 and laptop.brew.here == ['cask "editor"', 'cask "viewer"']
 
 
 @pytest.mark.parametrize("pushed", [True, False])
-def test_on_a_mac_that_never_restored_everything_else_still_waits_after_a_compare(
+def test_on_a_mac_that_never_applied_everything_else_still_waits_after_a_compare(
     pushed: bool, github: GitHub, laptop: Machine, new: Machine
 ) -> None:
     """It has no waiting list, and one with only what was taken would let the next save empty its folder."""
@@ -1679,7 +1677,7 @@ def to_do(github: GitHub, saved: Machine, capsys: Capture) -> Machine:
     )
     new = take_over(github, "new")
     at_defaults(new)
-    assert new.run("restore", "--no-confirm") == 0
+    assert new.run("apply", "--no-confirm") == 0
     capsys.readouterr()
     return new
 
@@ -1829,10 +1827,10 @@ def test_status_says_what_differs_waits_and_isnt_saved(github: GitHub, saved: Ma
     }
 
 
-def test_status_on_a_mac_that_never_restored(github: GitHub, saved: Machine, capsys: Capture) -> None:
+def test_status_on_a_mac_that_never_applied(github: GitHub, saved: Machine, capsys: Capture) -> None:
     new = take_over(github, "new")
     assert new.run("status") == 0
-    assert "==> Waiting for a restore\n    file .zprofile\n" in capsys.readouterr().out
+    assert "==> Waiting for an apply\n    file .zprofile\n" in capsys.readouterr().out
     assert new.run("status", "--json") == 0
     assert json.loads(capsys.readouterr().out)["waiting"] == [{"name": "file .zprofile", "why": ""}]
     assert waiting.read(new.home.waiting) is None
@@ -1912,9 +1910,9 @@ def test_what_of_an_app_is_saved_is_listed_by_name_and_what_leaves_is_one_line(
     assert f"    setting {VIEWER} option 17: new: made-up-value\n" in out
     assert out.endswith("==> Saved desktop: 2 apps, 201 app settings\n")
     commits = github.commits()
-    for command in ("save", "restore"):
+    for command in ("save", "apply"):
         assert many.run(command) == 0
-    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to restore\n" and github.commits() == commits
+    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to apply\n" and github.commits() == commits
 
     many.defaults.set(VIEWER, {"option 1": "made-up-value", "option 2": "x" * 9, "option 3": "made up " * 20})
     many.defaults.set(EDITOR, {})
@@ -1943,22 +1941,22 @@ def busy(github: GitHub, many: Machine, capsys: Capture) -> Machine:
 
 
 @pytest.mark.parametrize("options", [[], ["--no-confirm"], ["--no-confirm", "--quiet"]])
-def test_a_restore_names_each_app_to_close_before_it_asks(options: list[str], busy: Machine, capsys: Capture) -> None:
-    assert busy.run("restore", *options, typed=None if options else "y\n") == 1
+def test_an_apply_names_each_app_to_close_before_it_asks(options: list[str], busy: Machine, capsys: Capture) -> None:
+    assert busy.run("apply", *options, typed=None if options else "y\n") == 1
     named = "    !! Viewer is running\n"  # and the line about the checklist is no problem, so not with --quiet
-    wait = f"    FAIL setting {VIEWER}: 200 app settings: Viewer is running: close it, and restore again\n"
+    wait = f"    FAIL setting {VIEWER}: 200 app settings: Viewer is running: close it, and apply again\n"
     assert capsys.readouterr().out == (
         named + wait
         if "--quiet" in options
-        else "==> To restore\n"
+        else "==> To apply\n"
         "    file .zprofile: new\n"
         f"    setting {EDITOR} theme: new: dark\n"
         f"    setting {VIEWER}: 200 app settings\n"
         f"{CLOSE}{named}"
-        "==> Changing this Mac\n"
+        "==> Applying\n"
         "    ok file .zprofile\n"
         f"    ok setting {EDITOR} theme\n"
-        f"==> Failed, and waiting for the next restore\n{wait}{left_to_you(2)}"
+        f"==> Failed, and waiting for the next apply\n{wait}{left_to_you(2)}"
     )
     assert busy.defaults.here(EDITOR) == {"theme": "dark"} and busy.defaults.here(VIEWER) == {}
     assert len(waiting.read(busy.home.waiting) or ()) == 200 and "made-up-value" not in busy.log()
@@ -1973,11 +1971,11 @@ def test_whoever_closes_an_app_before_the_answer_gets_its_settings(
         return True
 
     monkeypatch.setattr(Asker, "yes", close_first)
-    assert busy.run("restore") == 0
+    assert busy.run("apply") == 0
     assert busy.defaults.here(VIEWER) == many.defaults.here(VIEWER) and waiting.read(busy.home.waiting) == {}
 
 
-def test_an_app_that_its_installer_starts_waits_for_the_next_restore(
+def test_an_app_that_its_installer_starts_waits_for_the_next_apply(
     github: GitHub, many: Machine, monkeypatch: pytest.MonkeyPatch, capsys: Capture
 ) -> None:
     new = with_apps(take_over(github, "new"), editor={})
@@ -1990,12 +1988,12 @@ def test_an_app_that_its_installer_starts_waits_for_the_next_restore(
 
     monkeypatch.setattr(Brew, "run", install_and_start)
     capsys.readouterr()
-    assert new.run("restore", "--no-confirm") == 1
+    assert new.run("apply", "--no-confirm") == 1
     out = capsys.readouterr().out
     assert CLOSE not in out and "    ok cask viewer\n" in out and new.defaults.here(VIEWER) == {}
-    assert out.endswith(f"200 app settings: Viewer is running: close it, and restore again\n{left_to_you(2)}")
+    assert out.endswith(f"200 app settings: Viewer is running: close it, and apply again\n{left_to_you(2)}")
     new.desktop.running.clear()
-    assert new.run("restore", "--no-confirm") == 0 and new.defaults.here(VIEWER) == many.defaults.here(VIEWER)
+    assert new.run("apply", "--no-confirm") == 0 and new.defaults.here(VIEWER) == many.defaults.here(VIEWER)
 
 
 def test_an_app_that_isnt_installed_is_one_line_and_its_settings_wait(
@@ -2005,11 +2003,11 @@ def test_an_app_that_isnt_installed_is_one_line_and_its_settings_wait(
     with_apps(new, editor={"theme": "dark"})
     new.brew.here = ['cask "editor"', 'cask "viewer"']
     capsys.readouterr()
-    assert new.run("restore", "--no-confirm") == 1
+    assert new.run("apply", "--no-confirm") == 1
     line = f"setting {VIEWER}: 200 app settings: the app isn't on this Mac"
-    assert capsys.readouterr().out.endswith(f"==> Failed, and waiting for the next restore\n    FAIL {line}\n")
+    assert capsys.readouterr().out.endswith(f"==> Failed, and waiting for the next apply\n    FAIL {line}\n")
     assert new.run("status") == 0 and new.run("save", "--no-confirm") == 0
-    assert f"==> Waiting for a restore\n    {line}\n" in capsys.readouterr().out
+    assert f"==> Waiting for an apply\n    {line}\n" in capsys.readouterr().out
     assert len(waiting.read(new.home.waiting) or ()) == 200 and "option 17" in github.files("desktop")["settings.toml"]
 
 
@@ -2037,14 +2035,14 @@ def test_a_compare_names_the_apps_to_close_and_lists_an_app_in_one_line(
     assert f"{CLOSE}    !! Editor is running\n    !! Viewer is running\n==> Saved laptop: taken" in out
     assert laptop.defaults.here(EDITOR) == {"theme": "light"}
     assert waiting.read(laptop.home.waiting) == {
-        f"setting {EDITOR} theme": "Editor is running: close it, and restore again"
+        f"setting {EDITOR} theme": "Editor is running: close it, and apply again"
     }
 
     assert laptop.run("compare", "desktop", "--take", f"setting {VIEWER}") == 1
     out = capsys.readouterr().out
     assert f"{CLOSE}    !! Viewer is running\n" in out and out.count("!!") == 1
     laptop.desktop.running.clear()
-    assert laptop.run("restore", "--no-confirm") == 0
+    assert laptop.run("apply", "--no-confirm") == 0
     assert f"    ok setting {VIEWER}: 200 app settings\n" in capsys.readouterr().out
     assert laptop.defaults.here(VIEWER) == many.defaults.here(VIEWER) | {"width": 1, "height": 2}
 
@@ -2070,7 +2068,7 @@ def guarded(github: GitHub, saved: Machine, capsys: Capture) -> Machine:
 
 
 NEED_ACCESS = needs_access(f"setting {TEXTEDIT}", f"setting {VIEWER}")
-WAITING = f"==> Waiting for a restore\n    setting {TEXTEDIT} RichText: {READ}\n    setting {VIEWER} theme: {READ}\n"
+WAITING = f"==> Waiting for an apply\n    setting {TEXTEDIT} RichText: {READ}\n    setting {VIEWER} theme: {READ}\n"
 
 
 def test_a_save_says_once_what_needs_full_disk_access_and_saves_the_rest(
@@ -2087,17 +2085,15 @@ def test_a_save_says_once_what_needs_full_disk_access_and_saves_the_rest(
     assert capsys.readouterr().out == NEED_ACCESS.partition("\n")[2]
 
 
-def test_a_restore_says_once_what_needs_full_disk_access_and_restores_the_rest(
-    guarded: Machine, capsys: Capture
-) -> None:
+def test_an_apply_says_once_what_needs_full_disk_access_and_applies_the_rest(guarded: Machine, capsys: Capture) -> None:
     guarded.defaults.set(ACCESSIBILITY, {})
     guarded.defaults.protect_from_changes(ACCESSIBILITY)  # it can be read all the same
-    assert guarded.run("restore", "--no-confirm") == 1
+    assert guarded.run("apply", "--no-confirm") == 1
     out = capsys.readouterr().out
     names = [f"setting {domain}" for domain in (TEXTEDIT, ACCESSIBILITY, VIEWER)]
-    assert out.count("Privacy & Security") == 1 and f"{needs_access(*names)}==> Changing this Mac\n" in out
+    assert out.count("Privacy & Security") == 1 and f"{needs_access(*names)}==> Applying\n" in out
     assert out.endswith(
-        "==> Failed, and waiting for the next restore\n"
+        "==> Failed, and waiting for the next apply\n"
         f"    FAIL setting {TEXTEDIT} RichText: {READ}\n"
         f"    FAIL setting {ACCESSIBILITY} reduceMotion: kitroll needs Full Disk Access to change it\n"
         f"    FAIL setting {VIEWER} theme: {READ}\n" + left_to_you(2)
@@ -2131,14 +2127,14 @@ def test_status_names_what_needs_full_disk_access_only_in_that_message(guarded: 
 
 @pytest.mark.parametrize(
     "argv",
-    [["add", URL, "--name", "other"], ["restore", URL], ["save"], ["restore"], ["compare", "laptop"]],
+    [["add", URL, "--name", "other"], ["restore", URL], ["save"], ["apply"], ["compare", "laptop"]],
     ids=lambda argv: argv[0],
 )
 def test_what_needs_full_disk_access_is_said_before_any_question(
     argv: list[str], github: GitHub, guarded: Machine, capsys: Capture
 ) -> None:
     mac = guarded
-    if URL in argv:
+    if argv[0] in ("add", "restore"):
         mac = with_apps(Machine(github, "new"), viewer={})
         for domain in (TEXTEDIT, VIEWER):
             mac.defaults.protect(domain)
@@ -2216,16 +2212,16 @@ def test_a_part_that_cant_be_read_fails_and_the_others_are_saved(
     assert out == "" and "kitroll: error: no answer" in err
 
 
-def test_a_made_up_part_is_restored_and_what_is_left_to_a_person_is_said(
+def test_a_made_up_part_is_applied_and_what_is_left_to_a_person_is_said(
     shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     shelf.mac = {"setting dock size": "45", "setting dock color": "blue"}
     shelf.steps = {"setting dock color": "choose the color in System Settings"}
-    assert saved.run("restore", "--no-confirm") == 0
+    assert saved.run("apply", "--no-confirm") == 0
     out = capsys.readouterr().out
     (backup,) = saved.home.backup.iterdir()
     assert out == (
-        "==> To restore\n    setting dock size: 45 -> 64\n==> Changing this Mac\n    ok setting dock size\n"
+        "==> To apply\n    setting dock size: 45 -> 64\n==> Applying\n    ok setting dock size\n"
         f"==> What this replaced is in {backup}\n{left_to_you(1)}"
     )
     assert saved.run("status") == 0
@@ -2239,7 +2235,7 @@ def test_a_made_up_part_is_restored_and_what_is_left_to_a_person_is_said(
     assert saved.run("save", "--no-confirm") == 0
     assert json.loads(github.files("desktop")["setting.json"])["setting dock color"] == "red"
     shelf.mac["setting dock color"] = "red"
-    assert saved.run("restore", "--no-confirm") == 0 and waiting.read(saved.home.waiting) == {}
+    assert saved.run("apply", "--no-confirm") == 0 and waiting.read(saved.home.waiting) == {}
 
 
 def test_a_folder_that_cant_be_written_is_put_back(
@@ -2257,13 +2253,13 @@ def test_a_folder_that_cant_be_written_is_put_back(
     assert (saved.folder / "files/.zprofile").read_text() == "export A=1\n"
 
 
-def test_what_is_left_to_a_person_waits_when_there_is_nothing_else_to_restore(
+def test_what_is_left_to_a_person_waits_when_there_is_nothing_else_to_apply(
     shelf: Shelf, github: GitHub, saved: Machine, capsys: Capture
 ) -> None:
     del shelf.mac["setting dock color"]
     shelf.steps = {"setting dock color": "choose the color in System Settings"}
-    assert saved.run("restore") == 0
-    assert capsys.readouterr().out == f"==> Nothing to restore\n{left_to_you(1)}"
+    assert saved.run("apply") == 0
+    assert capsys.readouterr().out == f"==> Nothing to apply\n{left_to_you(1)}"
     assert waiting.read(saved.home.waiting) == shelf.steps
 
 
@@ -2272,10 +2268,10 @@ def test_a_group_that_is_one_line_fails_if_a_part_of_it_does(shelf: Shelf, saved
     assert saved.run("save", "--no-confirm") == 0
     shelf.mac, shelf.failing = {}, {"setting viewer b": "it is stuck"}
     capsys.readouterr()
-    assert saved.run("restore", "--no-confirm") == 1
+    assert saved.run("apply", "--no-confirm") == 1
     out = capsys.readouterr().out
     assert out.endswith(
-        "==> Failed, and waiting for the next restore\n    FAIL setting viewer: 3 settings: it is stuck\n"
+        "==> Failed, and waiting for the next apply\n    FAIL setting viewer: 3 settings: it is stuck\n"
     )
     assert "ok setting" not in out and waiting.read(saved.home.waiting) == {"setting viewer b": "it is stuck"}
 
@@ -2285,8 +2281,8 @@ def test_a_part_is_asked_what_to_close_only_for_what_it_gets(shelf: Shelf, saved
     assert saved.run("save", "--no-confirm") == 0
     shelf.mac = {"setting dock vase": "red", "setting dock color": "red"}
     capsys.readouterr()
-    assert saved.run("restore", "--no-confirm") == 0
-    assert f"{CLOSE}    !! setting dock vase: its box is open\n==> Changing this Mac" in capsys.readouterr().out
+    assert saved.run("apply", "--no-confirm") == 0
+    assert f"{CLOSE}    !! setting dock vase: its box is open\n==> Applying" in capsys.readouterr().out
     assert shelf.wanted == ["setting dock vase"]
 
 
@@ -2294,14 +2290,14 @@ def test_a_part_is_asked_what_to_close_only_for_what_it_gets(shelf: Shelf, saved
 
 RUN = "Run these on this Mac, now and from then on? [y/N] "
 VASE: dict[str, Commands] = {
-    "setting dock size": [("save", "print\n==> \x1b[2K made-up-word"), ("restore", "put it back")]
+    "setting dock size": [("save", "print\n==> \x1b[2K made-up-word"), ("apply", "put it back")]
 }
 SHOWN = (
     "    !! setting dock size: save: print\n"
     "        ==> \\x1b[2K made-up-word\n"
-    "    !! setting dock size: restore: put it back\n"
+    "    !! setting dock size: apply: put it back\n"
 )
-HOW = "To approve them, run kitroll save or kitroll restore at a terminal, or with --approve-commands"
+HOW = "To approve them, run kitroll save or kitroll apply at a terminal, or with --approve-commands"
 NOT_RUN = f"    !! not approved, so not run: setting dock size. {HOW}\n"
 
 
@@ -2314,7 +2310,7 @@ def runs(shelf: Shelf, saved: Machine, capsys: Capture) -> Shelf:
     return shelf
 
 
-@pytest.mark.parametrize("command", ["save", "restore"])
+@pytest.mark.parametrize("command", ["save", "apply"])
 def test_commands_are_shown_in_full_and_asked_about_once_before_kitroll_looks_at_the_mac(
     command: str, saved: Machine, runs: Shelf, capsys: Capture
 ) -> None:
@@ -2327,10 +2323,10 @@ def test_commands_are_shown_in_full_and_asked_about_once_before_kitroll_looks_at
     assert saved.run(command, typed="") == 1
     assert "commands" not in capsys.readouterr().out and RUN not in saved.screen.getvalue()
     # One that changed is new again
-    runs.runs = VASE | {"setting dock size": [*VASE["setting dock size"][:1], ("restore", "drop it")]}
+    runs.runs = VASE | {"setting dock size": [*VASE["setting dock size"][:1], ("apply", "drop it")]}
     assert saved.run(command, typed="n\n") == 1
     out = capsys.readouterr().out
-    assert "    !! setting dock size: restore: drop it\n" in out and NOT_RUN in out
+    assert "    !! setting dock size: apply: drop it\n" in out and NOT_RUN in out
     assert "setting dock size: save: ***\n" in saved.log()
     assert "made-up-word" not in saved.log() and "drop it" not in saved.log()
 
@@ -2346,7 +2342,7 @@ def test_commands_are_shown_in_full_and_asked_about_once_before_kitroll_looks_at
         (["--no-confirm", "--quiet"], None, False),
     ],
 )
-@pytest.mark.parametrize("command", ["save", "restore"])
+@pytest.mark.parametrize("command", ["save", "apply"])
 def test_without_an_approval_no_command_may_run_and_the_rest_goes_on(
     command: str, options: list[str], typed: str | None, shown: bool, saved: Machine, runs: Shelf, capsys: Capture
 ) -> None:
@@ -2359,7 +2355,7 @@ def test_without_an_approval_no_command_may_run_and_the_rest_goes_on(
 
 
 @pytest.mark.parametrize("options", [[], ["--quiet"], ["--no-confirm"], ["--no-confirm", "--quiet"]])
-@pytest.mark.parametrize("command", ["save", "restore"])
+@pytest.mark.parametrize("command", ["save", "apply"])
 def test_approve_commands_shows_them_and_lets_them_run_until_one_changes(
     command: str, options: list[str], saved: Machine, runs: Shelf, capsys: Capture
 ) -> None:
@@ -2367,7 +2363,7 @@ def test_approve_commands_shows_them_and_lets_them_run_until_one_changes(
     out = capsys.readouterr().out
     assert SHOWN in out and NOT_RUN not in out and saved.screen.getvalue() == ""
     assert "made-up-word" not in saved.home.approved.read_text(encoding="utf-8")
-    for again in (["save", *options], ["restore", *options], ["save", "--approve-commands", *options]):
+    for again in (["save", *options], ["apply", *options], ["save", "--approve-commands", *options]):
         assert saved.run(*again) == 0
         assert "commands" not in capsys.readouterr().out
     runs.runs = {"setting dock size": [("save", "drop it")]}
@@ -2402,16 +2398,16 @@ def test_a_save_names_what_a_new_command_didnt_save(saved: Machine, runs: Shelf,
     assert "setting lamp" not in saved.log()
 
 
-SAVE, RESTORE = 'cp made-up.db "$KITROLL_FILE"', 'cp "$KITROLL_FILE" made-up.db'
+SAVE, APPLY = 'cp made-up.db "$KITROLL_FILE"', 'cp "$KITROLL_FILE" made-up.db'
 EXPORT = f"export {VIEWER}"
 
 
-def add_commands(mac: Machine, save: str = SAVE, restore: str = RESTORE) -> None:
+def add_commands(mac: Machine, save: str = SAVE, apply: str = APPLY) -> None:
     """Give the viewer these commands in kitroll.toml, in place of those it has."""
     path = mac.folder / "kitroll.toml"
     text = path.read_text(encoding="utf-8").partition("\n[app.")[0]
     path.write_text(
-        f"{text}\n[app.{json.dumps(VIEWER)}]\nsave = '''{save}'''\nrestore = '''{restore}'''\n", encoding="utf-8"
+        f"{text}\n[app.{json.dumps(VIEWER)}]\nsave = '''{save}'''\napply = '''{apply}'''\n", encoding="utf-8"
     )
 
 
@@ -2425,14 +2421,14 @@ def exported(saved: Machine, capsys: Capture) -> Machine:
     return saved
 
 
-def test_an_app_that_exports_its_settings_is_saved_and_restored_on_another_mac(
+def test_an_app_that_exports_its_settings_is_saved_and_applied_on_another_mac(
     github: GitHub, exported: Machine, capsys: Capture
 ) -> None:
     out = capsys.readouterr().out
     assert out == (
         "==> New or changed commands in kitroll.toml\n"
         f"    !! {EXPORT}: save: {SAVE}\n"
-        f"    !! {EXPORT}: restore: {RESTORE}\n"
+        f"    !! {EXPORT}: apply: {APPLY}\n"
         "==> To save\n"
         "    kitroll.toml: changed\n"
         "    cask viewer: new\n"
@@ -2452,24 +2448,24 @@ def test_an_app_that_exports_its_settings_is_saved_and_restored_on_another_mac(
     assert {"name": EXPORT, "why": app_commands.NOT_APPROVED} in json.loads(capsys.readouterr().out)["waiting"]
     assert "/bin/sh" not in new.log()
     for options, typed in ((["--no-confirm"], None), ([], "n\ny\n")):
-        assert new.run("restore", *options, typed=typed) == 1
+        assert new.run("apply", *options, typed=typed) == 1
         assert f"    FAIL {EXPORT}: {app_commands.NOT_APPROVED}\n" in capsys.readouterr().out
     assert (new.user / "made-up.db").read_text() == "other" and "/bin/sh" not in new.log()
-    assert new.run("restore", typed="y\ny\n") == 0
+    assert new.run("apply", typed="y\ny\n") == 0
     out = capsys.readouterr().out
-    assert f"==> To restore\n    {EXPORT}: changed\n" in out and f"    ok {EXPORT}\n" in out
+    assert f"==> To apply\n    {EXPORT}: changed\n" in out and f"    ok {EXPORT}\n" in out
     assert (new.user / "made-up.db").read_text() == "made-up-value"
     (backup,) = new.home.backup.glob(f"*/data/{VIEWER}/export")
     assert backup.read_text() == "other"
-    assert new.run("restore") == 0 and new.run("status") == 0
-    assert "==> Nothing to restore\n" in capsys.readouterr().out
+    assert new.run("apply") == 0 and new.run("status") == 0
+    assert "==> Nothing to apply\n" in capsys.readouterr().out
 
     hidden = exported.log() + new.log() + github.git("log", "--format=%B", "main")
     assert f"{EXPORT}: new" in hidden and "made-up" not in hidden and "KITROLL_FILE" not in hidden
 
 
 @pytest.mark.parametrize("typed", ["y\ny\n", "n\ny\n", None])
-def test_restore_with_a_url_runs_only_commands_that_somebody_approved_at_the_terminal(
+def test_restore_runs_only_commands_that_somebody_approved_at_the_terminal(
     typed: str | None, github: GitHub, exported: Machine, capsys: Capture
 ) -> None:
     new = with_apps(Machine(github, "new"), viewer={})
@@ -2479,23 +2475,21 @@ def test_restore_with_a_url_runs_only_commands_that_somebody_approved_at_the_ter
     argv = ("restore", URL, *([] if typed else ["--no-confirm"]))
     assert new.run(*argv, typed=typed) == (0 if yes else 1)
     out = capsys.readouterr().out
-    assert new.screen.getvalue().startswith(RUN + RESTORE_IT if typed else "")
+    assert new.screen.getvalue().startswith(RUN + APPLY_IT if typed else "")
     assert (f"    !! not approved, so not run: {EXPORT}. {HOW}\n" in out) is not yes
     assert (new.user / "made-up.db").read_text() == ("made-up-value" if yes else "other")
     assert ("/bin/sh" in new.log()) is yes and (new.user / ".zprofile").exists()  # the rest goes on
     if not yes:
-        assert new.run("restore", "--no-confirm", "--approve-commands") == 0
+        assert new.run("apply", "--no-confirm", "--approve-commands") == 0
         assert (new.user / "made-up.db").read_text() == "made-up-value"
 
 
-def test_restore_with_a_url_runs_commands_that_its_option_approves(
-    github: GitHub, exported: Machine, capsys: Capture
-) -> None:
+def test_restore_runs_commands_that_its_option_approves(github: GitHub, exported: Machine, capsys: Capture) -> None:
     new = with_apps(Machine(github, "new"), viewer={})
     new.write("made-up.db", "other")
     capsys.readouterr()
     assert new.run("restore", URL, "--no-confirm", "--approve-commands") == 0
-    assert f"    !! {EXPORT}: restore: " in capsys.readouterr().out  # shown all the same
+    assert f"    !! {EXPORT}: apply: " in capsys.readouterr().out  # shown all the same
     assert (new.user / "made-up.db").read_text() == "made-up-value"
 
 
@@ -2503,15 +2497,15 @@ def test_an_import_that_fails_waits_with_the_file_and_shows_what_the_app_said(
     exported: Machine, capsys: Capture
 ) -> None:
     exported.write("made-up.db", "other")
-    add_commands(exported, restore="echo made-up-problem >&2; false")
+    add_commands(exported, apply="echo made-up-problem >&2; false")
     capsys.readouterr()
-    assert exported.run("restore", "--no-confirm", "--approve-commands") == 1
+    assert exported.run("apply", "--no-confirm", "--approve-commands") == 1
     file = exported.folder / f"data/{VIEWER}/export"
-    why = f"its restore command failed (exit 1). To import it by hand, the file is {file}"
+    why = f"its apply command failed (exit 1). To import it by hand, the file is {file}"
     assert f"    FAIL {EXPORT}: {why}: made-up-problem\n" in capsys.readouterr().out
     assert waiting.read(exported.home.waiting) == {EXPORT: why} and "made-up" not in exported.log()
     assert exported.run("save", "--no-confirm") == 0
-    assert f"==> Waiting for a restore\n    {EXPORT}: {why}\n" in capsys.readouterr().out
+    assert f"==> Waiting for an apply\n    {EXPORT}: {why}\n" in capsys.readouterr().out
     assert file.read_text() == "made-up-value"
 
 
@@ -2520,14 +2514,14 @@ def test_an_import_that_did_nothing_waits_so_that_a_save_leaves_what_was_saved(
 ) -> None:
     """As with an app that asks about it on the screen, where nobody answers."""
     exported.write("made-up.db", "other")
-    add_commands(exported, restore="true")
+    add_commands(exported, apply="true")
     capsys.readouterr()
-    assert exported.run("restore", "--no-confirm", "--approve-commands") == 1
+    assert exported.run("apply", "--no-confirm", "--approve-commands") == 1
     file = f"data/{VIEWER}/export"
-    why = "its restore command reported no error, but the app still exports what it did before. To import it by hand"
+    why = "its apply command reported no error, but the app still exports what it did before. To import it by hand"
     assert f"    FAIL {EXPORT}: {why}, the file is {exported.folder / file}\n" in capsys.readouterr().out
     assert exported.run("save", "--no-confirm") == 0
-    assert f"==> Waiting for a restore\n    {EXPORT}: {why}" in capsys.readouterr().out
+    assert f"==> Waiting for an apply\n    {EXPORT}: {why}" in capsys.readouterr().out
     assert github.files("desktop")[file] == "made-up-value"
     # Once the app has it, however it got there, nothing waits
     exported.write("made-up.db", "made-up-value")
@@ -2575,14 +2569,14 @@ def test_what_another_mac_exported_needs_the_commands_in_kitroll_toml_first(
     assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     laptop.write("made-up.db", "other")
     capsys.readouterr()
-    first = f'{EXPORT}: add save and restore under [app."{VIEWER}"]\n'
+    first = f'{EXPORT}: add save and apply under [app."{VIEWER}"]\n'
     assert laptop.run("compare", "desktop") == 0
     out = capsys.readouterr().out
     assert first in out.partition(f"==> To take these, first edit {laptop.folder / 'kitroll.toml'}\n")[2]
     assert laptop.run("compare", "desktop", "--take", EXPORT) == 1
-    assert "add save and restore under" in capsys.readouterr().err
+    assert "add save and apply under" in capsys.readouterr().err
 
-    # With them, it can be taken. Nobody has approved them on this Mac, so it waits for a restore that does
+    # With them, it can be taken. Nobody has approved them on this Mac, so it waits for an apply that does
     add_commands(laptop)
     with_apps(laptop, viewer={})
     assert laptop.run("compare", "desktop", "--take", EXPORT) == 1
@@ -2590,12 +2584,12 @@ def test_what_another_mac_exported_needs_the_commands_in_kitroll_toml_first(
     assert f"    FAIL {EXPORT}: {app_commands.NOT_APPROVED}\n" in out and SAVE not in out
     assert github.files("laptop")[f"data/{VIEWER}/export"] == "made-up-value"
     assert (laptop.user / "made-up.db").read_text() == "other" and "/bin/sh" not in laptop.log()
-    assert laptop.run("restore", "--no-confirm", "--approve-commands") == 0
+    assert laptop.run("apply", "--no-confirm", "--approve-commands") == 0
     assert (laptop.user / "made-up.db").read_text() == "made-up-value"
     laptop.write("made-up.db", "other")
     capsys.readouterr()
     assert laptop.run("compare", "desktop", "--take", EXPORT) == 0  # an approved pair runs here too
-    assert f"==> Changing this Mac\n    ok {EXPORT}\n" in capsys.readouterr().out
+    assert f"==> Applying\n    ok {EXPORT}\n" in capsys.readouterr().out
 
 
 def test_what_was_saved_of_an_app_before_it_got_commands_is_left_alone_and_goes_with_the_next_save(
@@ -2612,9 +2606,9 @@ def test_what_was_saved_of_an_app_before_it_got_commands_is_left_alone_and_goes_
         mac.write("made-up.db", "made-up-value")
         mac.defaults.set(VIEWER, {"theme": "light"})
     capsys.readouterr()
-    # A restore sets nothing of it, and neither does a compare with a Mac that saved it
-    assert saved.run("restore", "--approve-commands") == 0
-    assert "==> Nothing to restore\n" in capsys.readouterr().out
+    # An apply sets nothing of it, and neither does a compare with a Mac that saved it
+    assert saved.run("apply", "--approve-commands") == 0
+    assert "==> Nothing to apply\n" in capsys.readouterr().out
     assert laptop.run("compare", "desktop", typed="\n") == 0
     assert "setting com.example" not in capsys.readouterr().out
     assert laptop.run("compare", "desktop", "--take", f"setting {VIEWER}") == 1
@@ -2623,11 +2617,11 @@ def test_what_was_saved_of_an_app_before_it_got_commands_is_left_alone_and_goes_
     assert saved.run("save", "--no-confirm") == 0
     assert f"    setting {VIEWER}: 2 app settings: under skip\n    {EXPORT}: new\n" in capsys.readouterr().out
     assert "settings.toml" not in github.files("desktop")
-    assert saved.run("save") == 0 and saved.run("restore") == 0
-    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to restore\n"
+    assert saved.run("save") == 0 and saved.run("apply") == 0
+    assert capsys.readouterr().out == "==> Nothing to save\n==> Nothing to apply\n"
 
 
-# What waits for a restore, and how one ends
+# What waits for an apply, and how one ends
 
 GO_ON = "Go on? [Return or n is the next step, q stops] "
 PRIVACY = "System Settings > Privacy & Security"
@@ -2635,13 +2629,13 @@ PRIVACY = "System Settings > Privacy & Security"
 
 @pytest.fixture
 def wiped(github: GitHub, exported: Machine, capsys: Capture) -> Machine:
-    """A Mac that isn't set up again yet after it was wiped. What it had can't all come back with one restore: the App
+    """A Mac that isn't set up again yet after it was wiped. What it had can't all come back with one apply: the App
     Store doesn't give its app, the editor runs, and what the viewer exported can't be imported."""
     exported.brew.here = ['cask "editor"', 'cask "viewer"', 'mas "broken-notes", id: 1']
     with_apps(exported, viewer={}, editor={"theme": "dark", "width": 4})
     exported.brew.here = [*exported.brew.here, 'mas "broken-notes", id: 1']
     install(exported.applications, "Player", "com.example.player")
-    add_commands(exported, restore="echo made-up-problem >&2; false")
+    add_commands(exported, apply="echo made-up-problem >&2; false")
     path = exported.folder / "kitroll.toml"
     path.write_text(f'steps = ["{OWN}"]\n{path.read_text()}[app."com.example.player"]\ndownload = "{PAGE}"\n')
     exported.system.set(system.POWER, "AC Power:\n sleep 1\n")
@@ -2656,12 +2650,12 @@ def wiped(github: GitHub, exported: Machine, capsys: Capture) -> Machine:
 
 
 def restore(mac: Machine, *options: str, typed: str, all_on_screen: bool = True) -> int:
-    """Run restore with a yes to its commands, to its restore and to the App Store, and then type this."""
+    """Run restore with a yes to its commands, to its apply and to the App Store, and then type this."""
     return mac.run("restore", URL, *options, typed=f"y\ny\ny\n{typed}", all_on_screen=all_on_screen)
 
 
-def test_restore_with_a_url_ends_with_the_checklist_and_what_waits_is_on_it(wiped: Machine) -> None:
-    assert restore(wiped, typed="\n" * 7) == 1  # as the restore, in which something failed
+def test_restore_ends_with_the_checklist_and_what_waits_is_on_it(wiped: Machine) -> None:
+    assert restore(wiped, typed="\n" * 7) == 1  # as the apply, in which something failed
     before, _, steps = wiped.screen.getvalue().partition("kitroll: the log is")[0].partition("==> Step 1 ")
     file = wiped.folder / f"data/{VIEWER}/export"
     assert f"==> Step 1 {steps}" == (
@@ -2669,13 +2663,13 @@ def test_restore_with_a_url_ends_with_the_checklist_and_what_waits_is_on_it(wipe
         f"Open the App Store?{ASK}"
         f"==> Step 2 of 7: download Player\n    from {PAGE}\n"
         f"Open this page?{ASK}"
-        "==> Step 3 of 7: close Editor\n    with Quit in its menu, so that a restore can set its settings\n"
+        "==> Step 3 of 7: close Editor\n    with Quit in its menu, so that an apply can set its settings\n"
         f"{GO_ON}"
         "==> Step 4 of 7: import the settings of Viewer\n"
         f"    in the app itself, since kitroll couldn't. The file is {file}\n"
         f"Open Viewer?{ASK}"
         # Not for the export, which would only fail again
-        "==> Step 5 of 7: run kitroll restore\n    to get what waits for it: 1 app, 2 app settings\n"
+        "==> Step 5 of 7: run kitroll apply\n    to get what waits for it: 1 app, 2 app settings\n"
         f"{GO_ON}"
         "==> Step 6 of 7: set Remote Login\n    in System Settings > General > Sharing: on\n"
         "    then close it with Done: until then, no other pane opens\n"
@@ -2697,14 +2691,14 @@ def test_what_waits_leaves_the_checklist_once_this_mac_has_it(wiped: Machine, ca
         return lines[:-1]  # without the user's own
 
     assert restore(wiped, typed="q\n") == 1
-    first, last = ["sign in to the App Store", "download Player"], ["run kitroll restore", "set Remote Login"]
+    first, last = ["sign in to the App Store", "download Player"], ["run kitroll apply", "set Remote Login"]
     by_hand = ["import the settings of Viewer"]
     assert todos() == [*first, "close Editor", *by_hand, *last]
     wiped.desktop.running.clear()
     install(wiped.applications, "Player", "com.example.player")
     assert todos() == [first[0], *by_hand, *last]
-    # The restore does its part, and what fails again has its step again
-    assert wiped.run("restore", "--no-confirm") == 1
+    # The apply does its part, and what fails again has its step again
+    assert wiped.run("apply", "--no-confirm") == 1
     assert capsys.readouterr().out.endswith(left_to_you(4)) and wiped.defaults.here(EDITOR)["theme"] == "dark"
     assert todos() == [first[0], *by_hand, *last]
     wiped.brew.here = [*wiped.brew.here, 'mas "broken-notes", id: 1']
@@ -2713,19 +2707,18 @@ def test_what_waits_leaves_the_checklist_once_this_mac_has_it(wiped: Machine, ca
     assert todos() == [last[1]]
     wiped.system.set(system.SERVICES, system.services('"com.openssh.sshd" => enabled'))
     # The user's own step is no reason for a line
-    assert todos() == [] and wiped.run("restore", "--no-confirm") == 0
-    assert capsys.readouterr().out == "==> Nothing to restore\n"
+    assert todos() == [] and wiped.run("apply", "--no-confirm") == 0
+    assert capsys.readouterr().out == "==> Nothing to apply\n"
 
 
 NOTES = 'mas "Notes", id: 1'
 SIGNED_IN = "Is somebody signed in to the App Store on this Mac? If not, its apps wait, and the rest goes on. [y/N] "
-NOT_APPLIED = "    !! still waiting: mas Notes. For that, somebody has to sign in to the App Store first. "
+NOT_APPLIED = "    !! not applied: mas Notes. For that, somebody has to sign in to the App Store first. "
 
 
 @pytest.fixture
 def with_store_app(saved: Machine, new: Machine, capsys: Capture) -> Machine:
-    """A new Mac that is set up, and that nothing was restored to yet. It should get two apps, one of them from the App
-    Store."""
+    """A new Mac that is set up, and that nothing was applied to yet. It should get two apps, one from the App Store."""
     saved.brew.here = ['cask "viewer"', NOTES]
     assert saved.run("save", "--no-confirm") == 0
     assert new.run("restore", URL, typed="n\n") == 0
@@ -2738,7 +2731,7 @@ def test_without_a_sign_in_the_apps_from_the_app_store_wait_and_the_rest_goes_on
 ) -> None:
     """mas would wait for the sign-in, and everything after it too."""
     mac = with_store_app
-    assert mac.run("restore", typed="y\nn\n") == 0
+    assert mac.run("apply", typed="y\nn\n") == 0
     out = capsys.readouterr().out
     assert SIGNED_IN in mac.screen.getvalue() and NOT_APPLIED in out and "FAIL" not in out
     assert "    ok cask viewer\n" in out and "    ok file .zprofile\n" in out
@@ -2748,7 +2741,7 @@ def test_without_a_sign_in_the_apps_from_the_app_store_wait_and_the_rest_goes_on
     assert mac.run("checklist") == 0
     assert "sign in to the App Store\n    to get Notes\n" in capsys.readouterr().out
     # Once somebody is
-    assert mac.run("restore", typed="y\ny\n") == 0
+    assert mac.run("apply", typed="y\ny\n") == 0
     assert mac.brew.asked == ['cask "viewer"', NOTES] and waiting.read(mac.home.waiting) == {}
 
 
@@ -2757,14 +2750,14 @@ def test_no_confirm_doesnt_say_that_somebody_is_signed_in(
     typed: str | None, with_store_app: Machine, capsys: Capture
 ) -> None:
     mac = with_store_app
-    assert mac.run("restore", "--no-confirm", typed=typed) == 0
+    assert mac.run("apply", "--no-confirm", typed=typed) == 0
     assert NOT_APPLIED in capsys.readouterr().out and SIGNED_IN not in mac.screen.getvalue()
     assert mac.brew.asked == ['cask "viewer"']
 
 
-def test_nothing_is_restored_without_an_answer_about_the_app_store(with_store_app: Machine) -> None:
+def test_nothing_is_applied_without_an_answer_about_the_app_store(with_store_app: Machine) -> None:
     """After Ctrl+D."""
-    assert with_store_app.run("restore", typed="y\n") == 1
+    assert with_store_app.run("apply", typed="y\n") == 1
     assert "needs an answer" in with_store_app.screen.getvalue() and with_store_app.brew.asked == []
 
 
@@ -2778,10 +2771,10 @@ def test_what_is_taken_from_another_mac_asks_about_the_app_store_too(
     assert laptop.brew.asked == asked and ("mas Notes" in (waiting.read(laptop.home.waiting) or {})) != bool(asked)
 
 
-def test_another_kitroll_can_run_while_the_checklist_of_a_restore_is_open(
+def test_another_kitroll_can_run_while_the_checklist_of_restore_is_open(
     wiped: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A step can be to run kitroll restore."""
+    """A step can be to run kitroll apply."""
 
     def is_running() -> None:
         raise AssertionError("another kitroll would wait")
@@ -2796,34 +2789,33 @@ def test_another_kitroll_can_run_while_the_checklist_of_a_restore_is_open(
 
 
 @pytest.mark.parametrize("typed", ["", "q\n"])
-def test_the_checklist_comes_too_if_there_was_nothing_to_restore_and_ends_without_an_error(
+def test_the_checklist_comes_too_if_there_was_nothing_to_apply_and_ends_without_an_error(
     typed: str, github: GitHub, saved: Machine, new: Machine
 ) -> None:
     at_defaults(new)
     new.write(".zprofile", "export A=1\n")
     assert new.run("restore", URL, typed=typed, all_on_screen=True) == 0
     shown = new.screen.getvalue()
-    assert "==> Nothing to restore\n==> Step 1 of 2: run sudo pmset -c sleep\n" in shown
-    assert "Step 2" not in shown and RESTORE_IT not in shown
+    assert "==> Nothing to apply\n==> Step 1 of 2: run sudo pmset -c sleep\n" in shown
+    assert "Step 2" not in shown and APPLY_IT not in shown
 
 
-def test_restore_with_a_url_says_so_if_nothing_is_left(new: Machine) -> None:
+def test_restore_says_so_if_nothing_is_left(new: Machine) -> None:
     assert new.run("restore", URL, typed="y\n", all_on_screen=True) == 0
     assert new.screen.getvalue().endswith("    ok file .zprofile\n==> Nothing is left to you\n")
 
 
 @pytest.mark.parametrize(("typed", "code"), [("y\nn\n", 0), ("y\n", 1)])
-def test_there_is_no_checklist_after_a_no_to_the_restore(typed: str, code: int, wiped: Machine) -> None:
+def test_there_is_no_checklist_after_a_no_to_the_apply(typed: str, code: int, wiped: Machine) -> None:
     """Or after Ctrl+D."""
     assert wiped.run("restore", URL, typed=typed, all_on_screen=True) == code
     assert "==> Step" not in wiped.screen.getvalue() and "left to you" not in wiped.screen.getvalue()
-    # Before the first restore, everything waits for it, and nothing has failed yet
+    # Before the first apply, everything waits for it, and nothing has failed yet
     assert wiped.run("checklist", typed="n\n" * 7, all_on_screen=True) == 0
     shown = wiped.screen.getvalue()
     assert "Step 3 of 6: close Editor\n" in shown and "import" not in shown and wiped.desktop.opened == []
     assert (
-        "Step 4 of 6: run kitroll restore\n    to get what waits for it: 1 config file, 1 app, 2 app settings, "
-        in shown
+        "Step 4 of 6: run kitroll apply\n    to get what waits for it: 1 config file, 1 app, 2 app settings, " in shown
     )
 
 
@@ -2835,12 +2827,12 @@ def test_there_is_no_checklist_after_a_no_to_the_restore(typed: str, code: int, 
         ([], "y\ny\ny\n", False),  # the output goes to a file, so nobody sees a step to answer the question about it
     ],
 )
-def test_restore_with_a_url_ends_with_a_line_if_nobody_can_go_through_the_checklist(
+def test_restore_ends_with_a_line_if_nobody_can_go_through_the_checklist(
     options: list[str], typed: str | None, all_on_screen: bool, wiped: Machine, capsys: Capture
 ) -> None:
     assert wiped.run("restore", URL, *options, typed=typed, all_on_screen=all_on_screen) == 1
     out = wiped.screen.getvalue() if all_on_screen else capsys.readouterr().out
-    # Commands that nobody approved only need another restore, so there is no step to import by hand
+    # Commands that nobody approved only need another apply, so there is no step to import by hand
     out = out.partition("kitroll: the log is")[0]
     assert out.endswith(left_to_you(6 if options else 7)) and "==> Step" not in out
     assert wiped.desktop.opened == []
@@ -2857,19 +2849,19 @@ def test_the_line_after_a_restore_counts_the_users_own_steps_and_a_later_one_doe
     capsys.readouterr()
     assert new.run("restore", URL, *options, typed=None if options else "y\n") == 0
     assert capsys.readouterr().out.endswith(f"    ok file .zprofile\n{left_to_you(1)}")
-    assert new.run("restore", "--no-confirm") == 0
-    assert capsys.readouterr().out == "==> Nothing to restore\n"
+    assert new.run("apply", "--no-confirm") == 0
+    assert capsys.readouterr().out == "==> Nothing to apply\n"
 
 
-def test_after_a_no_a_restore_says_nothing_about_the_checklist(wiped: Machine, capsys: Capture) -> None:
+def test_after_a_no_an_apply_says_nothing_about_the_checklist(wiped: Machine, capsys: Capture) -> None:
     assert wiped.run("restore", URL, typed="n\nn\n") == 0
     capsys.readouterr()
-    assert wiped.run("restore", typed="n\nn\n") == 0
-    assert capsys.readouterr().out.endswith("==> Nothing was restored\n")
+    assert wiped.run("apply", typed="n\nn\n") == 0
+    assert capsys.readouterr().out.endswith("==> Nothing was applied\n")
 
 
-def test_what_a_restore_needs_full_disk_access_for_is_a_step_and_no_note(guarded: Machine) -> None:
-    assert guarded.run("restore", "--no-confirm") == 1
+def test_what_an_apply_needs_full_disk_access_for_is_a_step_and_no_note(guarded: Machine) -> None:
+    assert guarded.run("apply", "--no-confirm") == 1
     assert guarded.run("checklist", typed="\nn\n", all_on_screen=True) == 0
     assert guarded.screen.getvalue() == (
         f"==> Step 1 of 2: allow Full Disk Access in {PRIVACY}\n"
@@ -2877,7 +2869,7 @@ def test_what_a_restore_needs_full_disk_access_for_is_a_step_and_no_note(guarded
         "    only if everything that runs in that app may read your mail, messages and the like\n"
         "    then quit that app and open it again\n"
         f"Open System Settings?{ASK}"
-        "==> Step 2 of 2: run kitroll restore\n    to get what waits for it: 1 setting, 1 app setting\n"
+        "==> Step 2 of 2: run kitroll apply\n    to get what waits for it: 1 setting, 1 app setting\n"
         f"{GO_ON}"
     )
     assert guarded.desktop.opened == [f"{PANES}settings.PrivacySecurity.extension?Privacy_AllFiles"]
@@ -2913,7 +2905,7 @@ def test_what_apps_were_allowed_is_one_step_for_each_pane_on_another_mac(
     assert "screen_recording" not in saved
     new = with_apps(take_over(github, "new"), viewer={"theme": "dark"}, editor={"theme": "dark"})
     record = new.privacy.record.read_bytes()
-    assert new.run("restore", "--no-confirm") == 0
+    assert new.run("apply", "--no-confirm") == 0
     assert capsys.readouterr().out.endswith(left_to_you(2))
     assert new.run("checklist", typed="\n\n", all_on_screen=True) == 0
     assert new.screen.getvalue() == (
@@ -2953,7 +2945,7 @@ def test_without_full_disk_access_what_apps_were_allowed_stays_and_is_said_once(
     why = "kitroll needs Full Disk Access to read which ones were allowed"
     lines = "".join(f"    permission {name}: {why}\n" for name in names)
     assert capsys.readouterr().out == (
-        f"==> Waiting for a restore\n{lines}{needs_access('permission')}==> Nothing to save\n"
+        f"==> Waiting for an apply\n{lines}{needs_access('permission')}==> Nothing to save\n"
     )
     assert github.files("desktop") == before
     assert allowed.run("status", "--json") == 0

@@ -12,8 +12,8 @@ from kitroll.errors import KitrollError
 
 
 def read(path: Path) -> dict[str, str] | None:
-    """Why each item waits, by name. None if there is no list: this Mac never finished a save or a restore, so
-    everything in its folder waits."""
+    """Why each item waits, by name. None if there is no list: this Mac never finished a save or an apply, so everything
+    in its folder waits."""
     try:
         names = json.loads(path.read_bytes())
     except FileNotFoundError:
@@ -22,7 +22,7 @@ def read(path: Path) -> dict[str, str] | None:
         names = None
     if not isinstance(names, dict) or not all(isinstance(why, str) for why in names.values()):
         raise KitrollError(
-            f"{path} isn't as kitroll wrote it. Delete it: what differs from this Mac's folder then waits for a restore"
+            f"{path} isn't as kitroll wrote it. Delete it: what differs from this Mac's folder then waits for an apply"
         )
     return names
 

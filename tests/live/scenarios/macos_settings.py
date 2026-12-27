@@ -1,5 +1,5 @@
 """kitroll save puts the macOS settings that were changed in the settings repo, and nothing that macOS set by itself.
-kitroll restore sets them again with the types they had, and restarts only the processes that need it.
+kitroll apply sets them again with the types they had, and restarts only the processes that need it.
 
 This changes settings with defaults, as anybody can, and puts them all back. The two rounds need different processes, so
 in each one the others have to stay as they are."""
@@ -132,11 +132,11 @@ def check(world: World, results: Results, round_: Round, which: str) -> None:
     others = {domain: untouched(domain, settings) for domain, settings in round_.wanted.items()}
     running = {process: ids(process) for process in PROCESSES}
     results.check(f"{which}every process was running", all(running.values()), str(running))
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     now = {domain: {name: read(domain).get(name) for name in settings} for domain, settings in round_.wanted.items()}
-    results.check(f"{which}a restore sets all of them, with their types", same(now, round_.wanted), str(now))
+    results.check(f"{which}an apply sets all of them, with their types", same(now, round_.wanted), str(now))
     lost = [name for domain, kept in others.items() for name in kept if name not in read(domain)]
-    results.check(f"{which}a restore leaves the other settings there", not lost, ", ".join(lost))
+    results.check(f"{which}an apply leaves the other settings there", not lost, ", ".join(lost))
     for process in sorted(round_.restarts):
         again = restarted(process, running[process])
         results.check(f"{which}{process} was restarted", again, f"{running[process]}, now {ids(process)}")
@@ -144,11 +144,11 @@ def check(world: World, results: Results, round_: Round, which: str) -> None:
     results.check(f"{which}no other process was restarted", not alone, ", ".join(sorted(alone)))
     commits, running = world.commits(), {process: ids(process) for process in PROCESSES}
     world.kitroll("save", "--no-confirm")
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     status = world.status()
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     nothing = nothing and running == {process: ids(process) for process in PROCESSES}
-    results.check(f"{which}a second save and restore find nothing to do", nothing, str(status))
+    results.check(f"{which}a second save and apply find nothing to do", nothing, str(status))
 
 
 def same(here: object, wanted: object) -> bool:

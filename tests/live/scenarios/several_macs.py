@@ -105,10 +105,10 @@ def set_up_again(desktop: World, results: Results) -> None:
 def nothing_to_do(mac: World, which: str, results: Results) -> None:
     tree, commits = mac.tree(), mac.commits()
     mac.kitroll("save", "--no-confirm")
-    mac.kitroll("restore", "--no-confirm")
+    mac.kitroll("apply", "--no-confirm")
     status = mac.status()
     nothing = not status["to_save"] and not status["waiting"] and mac.commits() == commits and mac.tree() == tree
-    results.check(f"a second save and restore find nothing to do on {which}", nothing, str(status))
+    results.check(f"a second save and apply find nothing to do on {which}", nothing, str(status))
 
 
 def give(mac: World, setup: Setup) -> None:

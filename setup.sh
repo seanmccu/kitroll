@@ -26,7 +26,7 @@ USAGE="usage: setup [<repo-url> [--name NAME]]
 
 Installs Homebrew, gh, gitleaks, mas, uv and kitroll, and signs in to GitHub. Then it runs kitroll restore with the
 URL of your settings repo, and the name of the Mac in there that this one is. If this Mac is set up already, it runs
-kitroll restore without them. Without a URL it stops after the install."
+kitroll apply. Without a URL it stops after the install."
 
 url="" name=""
 
@@ -197,14 +197,16 @@ install_kitroll() {
 }
 
 set_up() {
-  local home=${KITROLL_HOME:-$HOME/.kitroll} code=0
+  local home=${KITROLL_HOME:-$HOME/.kitroll} command code=0
   SECONDS=0
   # A Mac that has this folder is set up (docs/design.md)
   if [ -d "$home/repo" ]; then
-    heading "kitroll restore: this Mac is set up already. kitroll config shows as which one"
-    kitroll restore || code=$?
+    command="kitroll apply"
+    heading "$command, since this Mac is set up already. kitroll config shows as which one"
+    kitroll apply || code=$?
   elif [ -n "$url" ]; then
-    heading "kitroll restore"
+    command="kitroll restore"
+    heading "$command"
     kitroll restore "$url" ${name:+--name "$name"} || code=$?
   else
     heading "Installed. Set this Mac up with one of these"
@@ -215,12 +217,12 @@ set_up() {
   [ "$code" != 130 ] || exit 130 # Ctrl+C
   [ -d "$home/repo" ] || stop "this Mac isn't set up yet, and kitroll says above why. Run the same command again to go on"
   heading "This Mac is set up"
-  item "kitroll restore took $SECONDS s, with your answers"
+  item "$command took $SECONDS s, with your answers"
   # On a new Mac that is normal, such as for an app that its installer has just started
-  [ "$code" = 0 ] || warn "something still waits, and kitroll says above what and why. kitroll restore goes on with it"
+  [ "$code" = 0 ] || warn "something still waits, and kitroll says above what and why. kitroll apply goes on with it"
 }
 
-# What a restore brought can change these two: .gitconfig, and what sets the PATH
+# What an apply brought can change these two: .gitconfig, and what sets the PATH
 check_the_rest() {
   ! on_github || let_git_in
   local shell=${SHELL:-/bin/zsh} add_it=""

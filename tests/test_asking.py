@@ -59,9 +59,9 @@ def test_without_an_answer_the_error_names_the_option() -> None:
 
 def test_a_question_that_comes_later_can_be_checked_before_anything_is_done() -> None:
     screen = Terminal()
-    asker("", screen).check("Restore this?", "--no-confirm")  # somebody is there
-    with pytest.raises(KitrollError, match='^stopped: "Restore this\\?" needs an answer.* or use --no-confirm$'):
-        asker(None, screen).check("Restore this?", "--no-confirm")
+    asker("", screen).check("Apply this?", "--no-confirm")  # somebody is there
+    with pytest.raises(KitrollError, match='^stopped: "Apply this\\?" needs an answer.* or use --no-confirm$'):
+        asker(None, screen).check("Apply this?", "--no-confirm")
     assert screen.getvalue() == ""
 
 

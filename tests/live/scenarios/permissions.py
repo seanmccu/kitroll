@@ -65,7 +65,7 @@ def check(world: World, results: Results) -> None:
 
     decide("accessibility", {VIEWER: REFUSED, EDITOR: REFUSED})
     record = look()
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     names = {f"permission accessibility {app}" for app in (VIEWER, EDITOR)}
     results.check("on a Mac where it isn't allowed, it waits for a person", waits(world) == names, str(waits(world)))
     listed = world.kitroll("checklist")
@@ -79,9 +79,9 @@ def check(world: World, results: Results) -> None:
     commits = world.commits()
     decide("accessibility", {VIEWER: ALLOWED, EDITOR: ALLOWED})
     world.kitroll("save", "--no-confirm")
-    world.kitroll("restore", "--no-confirm")
+    world.kitroll("apply", "--no-confirm")
     nothing = not waits(world) and not world.status()["to_save"] and world.commits() == commits
-    results.check("once a person has allowed it, a save and a restore find nothing to do", nothing)
+    results.check("once a person has allowed it, a save and an apply find nothing to do", nothing)
 
     decide("screen_recording", {VIEWER: REFUSED})
     shutil.rmtree(APPS[EDITOR])

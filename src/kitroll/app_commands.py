@@ -1,5 +1,5 @@
 """The settings of apps that only the app itself can read, such as those in its database. kitroll.toml has two commands
-for such an app: save has the app write its settings to a file, and restore has it read them from one. In a Mac's folder
+for such an app: save has the app write its settings to a file, and apply has it read them from one. In a Mac's folder
 the file is data/<identifier>/export. kitroll keeps it as it is, and knows nothing of what is in it.
 
 A command runs only once the user has seen and approved it on this Mac (approved.py). Neither a command nor a file is
@@ -26,10 +26,10 @@ SECONDS = 60  # how long a command may take
 NOT_HERE = "the app isn't in /Applications"
 NOT_APPROVED = (
     "its commands in kitroll.toml are new on this Mac or have changed, so they weren't run. kitroll save and kitroll "
-    f"restore show them in full and run them once you approve them, at a terminal or with {approved.OPTION}"
+    f"apply show them in full and run them once you approve them, at a terminal or with {approved.OPTION}"
 )
 
-NO_ERROR = "its restore command reported no error, but"
+NO_ERROR = "its apply command reported no error, but"
 
 _log = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class AppCommands:
         self._apps = {
             identifier: app
             for identifier, app in choices.apps.items()
-            if app.save and app.restore and _name(identifier) not in choices.skip
+            if app.save and app.apply and _name(identifier) not in choices.skip
         }
         self._unsure: dict[str, str] = {}  # what the last read couldn't get from its app, and why
         self._not_here: dict[str, str] = {}  # and what it couldn't, since the app isn't on this Mac
@@ -84,7 +84,7 @@ class AppCommands:
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()  # whether an app has to be closed for its commands, only the user knows
 
-    def restore(self, items: Sequence[Item]) -> Iterator[Result]:
+    def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         here, new = installed(), self._new()
         for item in items:
             identifier = _identifier(item)
@@ -103,7 +103,7 @@ class AppCommands:
         try:
             with files.throwaway(FILE) as file:  # a copy, so that no command can change the settings repo
                 file.write_bytes(_content(item))
-                self._run(item.name, "restore", app.restore, file)
+                self._run(item.name, "apply", app.apply, file)
             self._check(item.name, app)
         except KitrollError as e:
             raise KitrollError(f"{e}. {self._by_hand(_identifier(item))}", unlogged=e.unlogged) from None
@@ -148,7 +148,7 @@ class AppCommands:
         return [Item(item.name, self._exported[item.name]) for item in items]
 
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
-        """An import that failed fails again, so it is left to the user. The others only need a restore: once the app is
+        """An import that failed fails again, so it is left to the user. The others only need an apply: once the app is
         here, once its commands are approved, or because none has come to them yet."""
         here, new = installed(), self._new()
         return {
@@ -179,7 +179,7 @@ class AppCommands:
         """What kitroll.toml needs before kitroll can do something with what this app exported."""
         if identifier in self._apps:
             return None
-        return f"add save and restore under [app.{toml_file.quote_key(identifier)}]"
+        return f"add save and apply under [app.{toml_file.quote_key(identifier)}]"
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
         new = {_path(folder, _identifier(item)): _content(item) for item in items}
@@ -202,7 +202,7 @@ class AppCommands:
 
 
 def _pair(app: App) -> Commands:
-    return [(what, command) for what, command in (("save", app.save), ("restore", app.restore)) if command]
+    return [(what, command) for what, command in (("save", app.save), ("apply", app.apply)) if command]
 
 
 def _files(folder: Path) -> list[Path]:

@@ -85,12 +85,12 @@ def test_a_still_line_is_drawn_once_and_leaves_a_password_question_alone(
 ) -> None:
     monkeypatch.setattr(progress, "REDRAW_SECONDS", 0.001)
     terminal = Terminal()
-    with Progress(terminal).show("restoring", still=True):
+    with Progress(terminal).show("applying", still=True):
         terminal.write("Password:")
         time.sleep(0.05)
-        assert terminal.screen() == "kitroll: restoring... Password:"
+        assert terminal.screen() == "kitroll: applying... Password:"
         terminal.write("\n")
-    assert terminal.screen() == "kitroll: restoring... Password:"
+    assert terminal.screen() == "kitroll: applying... Password:"
 
 
 def test_it_is_gone_after_ctrl_c_too(at_once: None) -> None:

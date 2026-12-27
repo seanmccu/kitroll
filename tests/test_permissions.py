@@ -13,7 +13,7 @@ from shelf import keep_nothing
 from system import EXTENSIONS, System
 
 from kitroll import permissions, waiting
-from kitroll.compare import compare, gaps, protected, restore, still_waiting, store
+from kitroll.compare import apply, compare, gaps, protected, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.parts import Result, Step, pane
 from kitroll.permissions import PANES, Permissions
@@ -356,8 +356,8 @@ def test_on_a_mac_that_differs_it_waits_for_a_person(mac: Mac, folder: Path, tmp
     save(mac, folder)
     mac.allow(ACCESSIBILITY, VIEWER, REFUSED)
     mac.lists(listing())
-    restore(compare([part], folder, [], None), left, keep_nothing, results.append)
-    assert results == [] and list(part.restore([])) == []  # kitroll doesn't do these
+    apply(compare([part], folder, [], None), left, keep_nothing, results.append)
+    assert results == [] and list(part.apply([])) == []  # kitroll doesn't do these
     assert waiting.read(left) == {
         TUNNELS: (
             "allow the extension in System Settings > General > Login Items & Extensions > Network Extensions for "

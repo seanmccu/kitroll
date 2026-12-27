@@ -35,7 +35,7 @@ class Home:
 
     @property
     def waiting(self) -> Path:
-        """What still waits for a restore (waiting.py)."""
+        """What still waits for an apply (waiting.py)."""
         return self.root / "waiting.json"
 
     @property
@@ -45,7 +45,7 @@ class Home:
 
     @property
     def backup(self) -> Path:
-        """What each restore replaced on this Mac, in a folder for each."""
+        """What each apply replaced on this Mac, in a folder for each."""
         return self.root / "backup"
 
     @property
