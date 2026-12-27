@@ -77,7 +77,8 @@ error, standard output is empty. A script should ignore fields it doesn't know.
 A command that needs an answer asks on standard error, and reads the answer from standard input. It only asks when both
 are a terminal, and without `--quiet`, so it never waits for an answer in a script. Every question has an option to use
 instead, such as `--no-confirm`: with that one, a command goes ahead with what it lists, without asking. It is no answer
-to anything else, such as what this Mac is called. Only the questions of [`checklist`](#checklist) have no option, since
+to anything else, such as what this Mac is called, or [whether somebody is signed in to the App
+Store](apps.md#what-an-apply-does). Only the questions of [`checklist`](#checklist) have no option, since
 they decide nothing. `restore-mac` leaves them out with `--no-confirm`.
 
 | Question | Answers |
@@ -417,8 +418,9 @@ Apply this to this Mac? [y/N] y
   that this Mac has nothing there.
 - **If something fails, the rest goes on.** What failed is listed at the end, with why, and the exit code is 1. It waits
   for the next apply, and a save leaves it in the folder until then.
-- **Apps are installed by Homebrew,** which can take long and may ask for your password. [apps.md](apps.md) has the
-  details.
+- **Apps are installed by Homebrew,** which can take long and may ask for your password. If some are from the App Store,
+  kitroll first asks whether somebody is signed in there, and without a yes they wait.
+  [apps.md](apps.md#what-an-apply-does) has the details.
 - **macOS settings** are set together, and then the Dock, Finder and others that need it are restarted, once each. If
   one takes effect only after you sign out, the apply says so at its end, and names it.
   [macos-settings.md](macos-settings.md#when-a-setting-takes-effect) has the details.

@@ -26,11 +26,14 @@ asks for anything.
    and git. That needs an administrator's password.
 3. **It installs `gh`, `gitleaks`, `mas` and `uv`** with Homebrew.
 4. **It signs in to GitHub** with `gh`, if your settings repo is there: it shows a code, which you enter in a browser on
-   any device. git then signs in with `gh` too, which is a line in `.gitconfig`.
+   any device. git then signs in with `gh` too, which is a line in `.gitconfig`. `gh` asks about that first: take the
+   answer that it recommends.
 5. **It installs kitroll** with uv, at the version that the script names.
 6. **It runs `kitroll restore-mac`,** which has questions of its own: whether to run the commands in your
-   `kitroll.toml`, and whether to apply what it lists. It ends with [the checklist](checklist.md): what only you can do,
-   one step at a time. On a Mac that is set up already it runs `kitroll apply`.
+   `kitroll.toml`, whether to apply what it lists, and whether somebody is signed in to the App Store, if apps from
+   there are on the list. Sign in before you say yes to that, or say no and do it later. It ends with
+   [the checklist](checklist.md): what only you can do, one step at a time. On a Mac that is set up already it runs
+   `kitroll apply`.
 
 What is there already stays as it is. Each step says how long it took.
 

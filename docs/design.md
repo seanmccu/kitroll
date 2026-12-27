@@ -222,6 +222,9 @@ folder, such an item looks like one that was removed from the Mac, and the next 
 - **An apply puts everything it is about to do on the list before it starts,** and takes off what is done. So one that
   is stopped halfway leaves the rest on it. [`compare`](#taking-something-from-another-mac) does the same with what was
   chosen.
+- **What needs somebody first, and kitroll can't tell whether they did it, is asked.** That is the sign-in to the App
+  Store: `mas` can't say whether there is one, and without it opens a window and waits forever, also after a Cancel. So
+  without a yes its apps go on the list, and the apply does the rest. `--no-confirm` is no yes: nobody may be there.
 - **Without a list, everything in the folder that differs waits.** A new Mac that takes over the folder of an old one
   has none yet, so its first save can't empty that folder.
 - **An item leaves the list once the Mac has it,** however it got there.

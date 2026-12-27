@@ -55,6 +55,15 @@ NOT_KNOWN = Step("update kitroll", "since this version doesn't know the setting"
 
 
 @dataclass(frozen=True)
+class Need:
+    """What an apply needs from a person before it can get an item, if kitroll can't tell whether it is so. An apply
+    asks, and without a yes the item waits. It is logged, so it never has a value in it."""
+
+    question: str
+    why: str  # why the item waits without a yes, with what to do. It is also said of several items at once
+
+
+@dataclass(frozen=True)
 class Item:
     """One thing that a Mac has, or that its folder in the settings repo has."""
 
@@ -72,6 +81,7 @@ class Item:
     # Whether a save takes it out of the folder, also if it waits for an apply, and another Mac can't get it from there.
     # For what may never be in the settings repo, such as an address with a password in it
     to_remove: bool = False
+    need: Need | None = None  # what an apply asks before it gets this. All items with the same one share the question
 
     @property
     def to_set(self) -> str:
