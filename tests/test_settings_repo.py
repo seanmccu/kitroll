@@ -380,6 +380,22 @@ def test_what_finder_leaves_in_the_clone_is_nobodys_work(desktop: Mac) -> None:
     desktop.repo.pull("desktop")
 
 
+@pytest.mark.parametrize("name", ["files", "data/com.example.editor"])
+def test_a_folder_that_is_a_link_stops_a_pull(name: str, desktop: Mac, laptop: Mac) -> None:
+    """A save would write to the other Mac's folder."""
+    link = laptop.repo.folder("laptop") / name
+    link.parent.mkdir(exist_ok=True)
+    link.symlink_to(laptop.repo.folder("desktop"))
+    laptop.git("add", "--all")
+    laptop.git("commit", "--quiet", "--message=Share it")
+    with pytest.raises(KitrollError, match=f"machines/laptop/{name}: .* it is a link"):
+        laptop.repo.pull("laptop")
+    # What the error says to do works
+    laptop.git("rm", "--quiet", f"machines/laptop/{name}")
+    laptop.git("commit", "--quiet", "--message=Don't")
+    laptop.repo.pull("laptop")
+
+
 def test_a_clone_on_another_branch_is_left_alone(desktop: Mac) -> None:
     desktop.git("switch", "--quiet", "--create", "mine")
     desktop.put("settings.toml", "a = 2\n")
@@ -399,6 +415,27 @@ def test_a_commit_that_doesnt_fit_with_github_is_named_and_kept(desktop: Mac, tm
     with pytest.raises(KitrollError, match=r"changed both on this Mac and on GitHub:\n  machines/desktop/settings.tom"):
         desktop.repo.pull("desktop")
     assert desktop.state() == before
+
+
+def test_a_commit_that_cant_be_put_on_top_of_githubs_is_kept(desktop: Mac, laptop: Mac, github: Path) -> None:
+    """The clone's own settings count, also those somebody made there. Here git stops halfway, and nothing conflicts."""
+    desktop.put("settings.toml", "a = 2\n")
+    assert desktop.repo.commit("desktop", "desktop: 1 setting")
+    desktop.put("kitroll.toml", "edited")
+    desktop.git("config", "commit.gpgSign", "true")
+    desktop.git("config", "gpg.program", "no-such-program")
+    before = desktop.state()
+    with pytest.raises(CommandFailed, match="^git rebase .* failed") as error:
+        desktop.repo.pull("desktop")
+    assert "failed to write commit object" in error.value.unlogged
+    assert desktop.state() == before
+    assert desktop.git("symbolic-ref", "HEAD") == "refs/heads/main"
+    # It goes on once the reason is gone
+    desktop.git("config", "commit.gpgSign", "false")
+    desktop.repo.pull("desktop")
+    desktop.repo.push("desktop")
+    assert subjects(github)[:2] == ["desktop: 1 setting", "laptop: kitroll, settings"]
+    assert desktop.files() == {"kitroll.toml": "edited", "settings.toml": "a = 2\n"}
 
 
 def test_what_was_taken_out_of_githubs_history_isnt_pushed_again(github: Path, desktop: Mac, tmp_path: Path) -> None:
@@ -544,12 +581,26 @@ def test_a_scan_that_fails_doesnt_count_as_clean(answer: Completed, desktop: Mac
     assert desktop.git("status", "--short") == ""
 
 
+def test_the_users_own_gitleaks_config_isnt_used(desktop: Mac) -> None:
+    desktop.put("settings.toml", "a = 2\n")
+    assert desktop.repo.commit("desktop", "desktop: 1 setting")
+    env = [env for args, env, _ in desktop.programs.ran if args[0] == "gitleaks"][-1]
+    assert env["GITLEAKS_CONFIG"] == env["GITLEAKS_CONFIG_TOML"] == ""  # gitleaks takes that for not set
+
+
 @pytest.mark.skipif(not shutil.which("gitleaks"), reason="gitleaks isn't installed")
-def test_the_real_gitleaks_finds_a_secret_in_every_kind_of_file(desktop: Mac, logged: Logged) -> None:
+def test_the_real_gitleaks_finds_a_secret_in_every_kind_of_file(
+    desktop: Mac, logged: Logged, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     class Real(Programs):
         def _gitleaks(self, env: Mapping[str, str] | None, cwd: Path | None) -> Completed:
             return SubprocessRunner().run(self.ran[-1][0], env=env, cwd=cwd, check=False)
 
+    # A config for the user's own projects, with which it would find nothing here
+    rules = "[[rules]]\nid = 'mine'\nregex = 'nothing-like-it'\n"
+    (tmp_path / "mine.toml").write_text(rules)
+    monkeypatch.setenv("GITLEAKS_CONFIG", str(tmp_path / "mine.toml"))
+    monkeypatch.setenv("GITLEAKS_CONFIG_TOML", rules)
     repo = SettingsRepo(desktop.repo.path, Real(), lambda _: None)
     desktop.put("settings.toml", "a = 2\n")
     assert repo.commit("desktop", "desktop: 1 setting")

@@ -1,8 +1,8 @@
 """kitroll save saves the config files listed in kitroll.toml, and kitroll apply brings them back.
 
 One is changed after the save, one deleted, and one can't be run any more. In between, a secret in a listed file has to
-stop a save, with the real gitleaks. At the end, one is taken off the list, and links lead to files that kitroll doesn't
-take."""
+stop a save, with the real gitleaks, also if the user has a config of their own for it. At the end, one is taken off the
+list, and links lead to files that kitroll doesn't take."""
 
 from machines import MAC, TOKEN, Results, World
 
@@ -31,6 +31,11 @@ def run(world: World, results: Results) -> None:
     world.write(PROFILE, f"export TOKEN={TOKEN}\n")
     world.kitroll("save", "--no-confirm", fails=True)
     results.check("a secret in a listed file stops a save", world.commits() == commits)
+    rules = world.write(".gitleaks.toml", "[[rules]]\nid = 'made-up'\nregex = 'nothing-like-it'\n")
+    world.env["GITLEAKS_CONFIG"] = str(rules)
+    world.kitroll("save", "--no-confirm", fails=True)
+    results.check("also with the user's own config for gitleaks", world.commits() == commits)
+    del world.env["GITLEAKS_CONFIG"]
 
     world.write(PROFILE, CHANGED)
     (world.home / SETTINGS).unlink()

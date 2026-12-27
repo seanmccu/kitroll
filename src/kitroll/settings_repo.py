@@ -35,6 +35,8 @@ ALWAYS = {
 # The user's own git settings are for their projects: signing, line endings, and colors, with which gitleaks finds
 # nothing. Only what uses the network needs them, to sign in
 OWN_SETTINGS = {**ALWAYS, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# Nor is the user's own config for gitleaks for this repo: one with only their own rules would find nothing here
+NO_OWN_RULES = {"GITLEAKS_CONFIG": "", "GITLEAKS_CONFIG_TOML": ""}
 # git and ssh fail when they would have to ask for a password. The user's git has to be signed in already
 ASK_NOTHING = {**ALWAYS, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "SSH_ASKPASS_REQUIRE": "never"}
 
@@ -145,6 +147,7 @@ class SettingsRepo:
         if github != base:
             self._go_on_from_github(mac, base)
         self._unstage(folder)
+        self._stop_at_links(folder)
 
     def commit(self, mac: str, message: str) -> bool:
         """Commit this Mac's folder, unless gitleaks finds a secret in what changed. Returns whether there was anything
@@ -230,13 +233,22 @@ class SettingsRepo:
                 f"them:{_listed(others)}"
             )
 
+    def _stop_at_links(self, folder: str) -> None:
+        """An error if a folder in this Mac's folder is a link: a save would write where it leads, such as to another
+        Mac's folder."""
+        for path in sorted((self.path / folder).rglob("*")):
+            if path.is_symlink() and path.is_dir():
+                raise KitrollError(
+                    f"{path}: kitroll doesn't take this folder: it is a link. Remove it from the settings repo"
+                )
+
     def _stop_at_secrets(self) -> None:
         """An error if gitleaks finds a secret in what is staged."""
         scan = ["gitleaks", "git", "--staged", "--redact", "--no-banner", "--log-level=error", f"--exit-code={LEAKS}"]
         try:
             done = self._runner.run(
                 [*scan, "--report-format=json", "--report-path=-", "."],
-                env={**OWN_SETTINGS, **self._here},
+                env={**OWN_SETTINGS, **NO_OWN_RULES, **self._here},
                 cwd=self.path,
                 check=False,
             )
@@ -278,7 +290,9 @@ class SettingsRepo:
         if self._hash(mac_file) != self._id(f"HEAD:{mac_file}"):
             self._git("add", "--force", "--all", "--", _literal(mac_file))
         self._git("clean", "--quiet", "-ffdx", "--", _literal(folder))
-        self._git("checkout-index", "--quiet", "--force", "--all")
+        # Only this folder: the user can have changed something else in the clone since kitroll looked
+        names = self._git("ls-files", "-z", "--", _literal(folder))
+        self._git("checkout-index", "--quiet", "--force", "-z", "--stdin", input=os.fsencode(names))
 
     def _unstage(self, folder: str) -> None:
         self._git("reset", "--quiet", "--", _literal(folder))
