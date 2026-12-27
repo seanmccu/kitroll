@@ -220,15 +220,22 @@ set_up() {
 # What an apply brought can change these two: .gitconfig, and what sets the PATH
 check_the_rest() {
   ! on_github || let_git_in
+  local shell=${SHELL:-/bin/zsh} add_it=""
   # With the PATH that a new window starts from, and not the one from above
-  PATH=/usr/bin:/bin:/usr/sbin:/sbin "${SHELL:-/bin/zsh}" -lic 'command -v kitroll' </dev/null >/dev/null 2>&1 ||
-    warn "new windows don't find kitroll yet: run uv tool update-shell, which adds its folder to your PATH"
+  if ! PATH=/usr/bin:/bin:/usr/sbin:/sbin "$shell" -lic 'command -v kitroll' </dev/null >/dev/null 2>&1; then
+    add_it="$(command -v uv) tool update-shell && " # by its path, since this window may not find uv either
+  elif PATH=$WINDOW_PATH /bin/bash -c 'command -v kitroll' >/dev/null; then
+    return
+  fi
+  heading "kitroll isn't on your PATH yet. To go on in this window, run this first"
+  item "${add_it}exec $shell -l"
 }
 
 main() {
   arguments "$@"
   [ -t 0 ] && [ -t 2 ] || stop "it has questions for you, so run it in a terminal"
   supported_mac
+  WINDOW_PATH=$PATH # what the window goes on with once this script is done
   export PATH="$HOMEBREW/bin:$HOMEBREW/sbin:$HOME/.local/bin:$PATH"
   caffeinate -i -w $$ & # or the Mac goes to sleep while nobody is there
   full_disk_access

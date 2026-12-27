@@ -281,12 +281,23 @@ def test_git_stays_signed_in_when_the_apply_brings_another_gitconfig(mac: NewMac
     assert (mac.folder / "git-signs-in").exists()
 
 
-def test_it_says_so_if_new_windows_dont_find_kitroll(mac: NewMac) -> None:
+@pytest.mark.parametrize("arguments", [[], [URL]])
+def test_it_ends_with_what_to_run_if_its_window_doesnt_find_kitroll(mac: NewMac, arguments: list[str]) -> None:
     mac.with_full_disk_access()
-    assert "uv tool update-shell" not in mac.run(URL).stdout
-    (mac.folder / "on-the-path").unlink()
-    done = mac.run(URL)
-    assert done.returncode == 0 and "!! new windows don't find kitroll yet: run uv tool update-shell" in done.stdout
+    again = f"exec {mac.env['SHELL']} -l"
+    done = mac.run(*arguments)
+    assert done.returncode == 0 and done.stdout.endswith(f"run this first\n    {again}\n")
+
+    (mac.folder / "on-the-path").unlink()  # new windows don't find it either
+    done = mac.run(*arguments)
+    uv = mac.homebrew / "bin/uv"
+    assert done.returncode == 0 and done.stdout.endswith(f"run this first\n    {uv} tool update-shell && {again}\n")
+
+
+def test_it_says_nothing_about_a_window_that_finds_kitroll(mac: NewMac) -> None:
+    mac.with_full_disk_access()
+    done = mac.run(URL, PATH=f"{mac.env['PATH']}:{mac.home / '.local/bin'}")
+    assert done.returncode == 0 and "on your PATH" not in done.stdout
 
 
 @pytest.mark.parametrize(
