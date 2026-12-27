@@ -129,7 +129,7 @@ value:
 | Reason | What it is | Such as |
 |---|---|---|
 | the app's own state | where windows are and what is open or selected in them, dates and times, counters and versions, what the app did or showed once, and what macOS and Sparkle keep there by themselves | `NSWindow Frame Main`, `launchCount`, `didShowWelcome`, `lastUpdate` |
-| may be private | a name with a word for a secret, a purchase or a person, whatever its value is. Also binary data, e-mail addresses, a URL with a sign-in in it, and long random text | `apiToken`, `licenseKey`, `userEmail` |
+| may be private | a name with a word for a secret, a purchase or a person, whatever its value is. Also binary data, e-mail addresses, a URL with a sign-in in it, and long random text | `apiToken`, `proxyPass`, `licenseKey`, `registeredTo`, `userEmail` |
 
 - **If something in a dictionary or a list would be left out, all of it is.** The app may not work with half of it.
 - **A setting that is on or off is kept** if its name only has a word such as `Window`, `Selected` or `profile`:
@@ -144,6 +144,7 @@ No rule is right about every app. **Left out, though you may have chosen it.** S
   `windowStyle`, `selectedTheme` and `menuLevelWindowStream`, or with a name that ends in `Count` or `Version`, such as
   `maxItemCount`;
 - a switch with a word for a secret or a person in its name, such as `showAccountName` and `rememberPassword`;
+- anything with a name that ends in the word `pass`, also if it isn't short for a password, such as `highPass`;
 - colors, fonts and shortcuts that an app keeps as binary data;
 - whether an app looks for updates by itself, if it uses Sparkle for that, and macOS's own switches for one app, such
   as `ApplePressAndHoldEnabled`.
