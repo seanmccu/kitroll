@@ -36,10 +36,13 @@ def desktop(github: GitHub, capsys: Capture) -> Machine:
     return mac
 
 
-@pytest.fixture
-def with_mas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.fixture(autouse=True)
+def programs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Puts what Homebrew asks for its list on the PATH, whatever is installed on this computer. Without it, kitroll
+    can't tell what is gone."""
     (tmp_path / "bin").mkdir()
-    (tmp_path / "bin/mas").touch(0o755)
+    for name in ("mas", "uv"):
+        (tmp_path / "bin" / name).touch(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}")
 
 
@@ -147,7 +150,6 @@ def test_kitroll_itself_is_neither_saved_nor_installed(
     nothing_left(mac, capsys)
 
 
-@pytest.mark.usefixtures("with_mas")
 @pytest.mark.parametrize("listed", [[], ['mas "Other", id: 456']], ids=["nothing", "only another"])
 def test_an_app_store_app_that_mas_doesnt_list_yet_isnt_taken_for_gone(
     listed: list[str], github: GitHub, desktop: Machine, capsys: Capture
@@ -169,7 +171,6 @@ def test_an_app_store_app_that_mas_doesnt_list_yet_isnt_taken_for_gone(
     assert NOTES not in github.files("desktop").get("Brewfile", "")
 
 
-@pytest.mark.usefixtures("with_mas")
 def test_one_by_another_name_waits_if_mas_lists_nothing(github: GitHub, desktop: Machine) -> None:
     """One of Apple's own shows it too, since mas lists those."""
     install(desktop.applications, "Pages", "com.apple.pages", from_app_store=True)
