@@ -5,6 +5,7 @@ the file is data/<identifier>/export. kitroll keeps it as it is, and knows nothi
 A command runs only once the user has seen and approved it on this Mac (approved.py). Neither a command nor a file is
 ever logged."""
 
+import contextlib
 import logging
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
@@ -137,6 +138,14 @@ class AppCommands:
         if done.returncode != 0:
             # Only what it printed as an error: on standard output, there can be a part of the file
             raise CommandFailed(f"its {what} command", f"exit {done.returncode}", done.stderr)
+
+    def replaced(self, items: Sequence[Item]) -> list[Item]:
+        """Only of an app that could export before: the others have nothing to keep, or a command that fails."""
+        items = [item for item in items if item.name in self._exported]
+        for item in items:
+            with contextlib.suppress(KitrollError):  # what the last read got is better than nothing
+                self._exported[item.name] = self._export(item.name, self._apps[_identifier(item)])
+        return [Item(item.name, self._exported[item.name]) for item in items]
 
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         """An import that failed fails again, so it is left to the user. The others only need an apply: once the app is

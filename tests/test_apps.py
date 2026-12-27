@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from brew import Brew
 from bundles import install
+from shelf import keep_nothing
 
 from kitroll.apps import Apps
 from kitroll.casks import read_casks
@@ -137,7 +138,7 @@ def test_a_line_in_the_repo_that_homebrew_doesnt_write_is_left_to_a_person(
     assert refused.step and "line 2 isn't one that brew bundle dump writes" in refused.step.text
     assert line not in refused.step.text  # that is logged
     found = compare([part], tmp_path, [], {})
-    apply(found, tmp_path / "waiting.json", results.append)
+    apply(found, tmp_path / "waiting.json", keep_nothing, results.append)
     assert results == [Result("cask editor")] and brew.asked == ['cask "editor"']
     # Also for a Mac that has no waiting list with it
     store(compare([part], tmp_path, [], {}), tmp_path)
@@ -164,7 +165,7 @@ def test_homebrew_gets_only_what_is_missing(brew: Brew, tmp_path: Path) -> None:
     brew.here = ['cask "editor"', 'cask "only-here"']
     part = part_of(brew)
     part.store(folder, items("cask editor", "cask viewer", "tap you/tap"))
-    apply(compare([part], folder, [], None), tmp_path / "waiting.json", results.append)
+    apply(compare([part], folder, [], None), tmp_path / "waiting.json", keep_nothing, results.append)
     assert results == [Result("cask viewer"), Result("tap you/tap")]
     assert brew.asked == [LINES["cask viewer"], LINES["tap you/tap"]]
     (left,) = compare([part], folder, [], {})
@@ -293,7 +294,7 @@ def test_an_app_without_a_cask_is_a_download_left_to_a_person(brew: Brew, applic
 
     (applications / "Player 3.app").rename(tmp_path / "gone")
     results = list[Result]()
-    apply(compare([part], folder, [], None), tmp_path / "waiting.json", results.append)
+    apply(compare([part], folder, [], None), tmp_path / "waiting.json", keep_nothing, results.append)
     assert results == [] and brew.asked == []
     (comparison,) = compare([part], folder, [], {})
     store([comparison], folder)

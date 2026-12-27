@@ -391,15 +391,21 @@ $ kitroll apply
 ==> Only on this Mac, and not saved
     file .gitconfig
 Apply this to this Mac? [y/N] y
-==> What this replaces is in /Users/you/.kitroll/backup/20260102-090000
 ==> Applying
     ok file .vimrc
     ok file .zprofile
+==> What this replaced is in /Users/you/.kitroll/backup/20260102-090000
 ```
 
 - **It never removes what only this Mac has.** It lists it, and the next save adds it to the folder.
-- **What it replaces is kept** in `~/.kitroll/backup/<time>`, laid out as a Mac's folder in the settings repo is.
-  kitroll never deletes a backup.
+- **What it replaces is kept** in `~/.kitroll/backup/<time>`, laid out as a Mac's folder in the settings repo is. It is
+  read again right before it is replaced, so an edit that you made while the question was open is there too. kitroll
+  never deletes a backup. If it can't write one, it doesn't replace what would be in it.
+- **A backup can hold private values,** since it also has what a save leaves out, such as an app's setting with an
+  e-mail address in it. It stays on this Mac, in a folder that only you can open. Look at what is in it before you give
+  it to somebody.
+- **`changed` in the list can be about something that a save leaves out too,** or that macOS set by itself. `new` means
+  that this Mac has nothing there.
 - **If something fails, the rest goes on.** What failed is listed at the end, with why, and the exit code is 1. It waits
   for the next apply, and a save leaves it in the folder until then.
 - **Apps are installed by Homebrew,** which can take long and may ask for your password. [apps.md](apps.md) has the
@@ -472,11 +478,11 @@ $ kitroll compare desktop
     cask editor
 Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 1 3
 ==> Saved laptop: taken from desktop, 1 config file, 2 settings
-==> What this replaces is in /Users/you/.kitroll/backup/20260102-090000
 ==> Applying
     ok file .zprofile
     ok setting com.apple.dock autohide
     ok setting com.apple.dock tilesize
+==> What this replaced is in /Users/you/.kitroll/backup/20260102-090000
 ```
 
 A line with two values has this Mac's first, and then the other one's. Items that belong together also have one number
@@ -580,7 +586,7 @@ prints an error instead.
 | Field | What it has |
 |---|---|
 | `machine` | this Mac's name |
-| `last_saved` | when it was last saved, such as `2026-01-02T09:00:00-08:00`, or `null` |
+| `last_saved` | when it was last saved, in UTC, such as `2026-01-02T17:00:00Z`, or `null` |
 | `pushed` | `false` if the last save couldn't be pushed yet |
 | `to_save` | a list of `name` and `change`, which is `new`, `changed`, `gone` or `under skip` |
 | `waiting` | a list of `name` and `why`, which is empty if it was never tried. For what is left to a person, it is what they have to do, without the value |
@@ -655,7 +661,7 @@ The settings file is this Mac's own. It is never synced.
 | `config.toml` | the [settings](#settings) |
 | `repo/` | the clone of the [settings repo](settings-repo.md) |
 | `repo.new/` | the clone while `add-mac` or `restore-mac` is working on it |
-| `backup/` | what each [apply](#apply) and [compare](#compare) replaced, in a folder for each |
+| `backup/` | what each [apply](#apply) and [compare](#compare) replaced, in a folder for each. It can hold private values |
 | `approved.json` | which [commands in `kitroll.toml`](#commands-in-kitrolltoml) may run on this Mac: a hash of them for each app, and not their text |
 | `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |
 | `logs/` | the [logs](#the-log) |

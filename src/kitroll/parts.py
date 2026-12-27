@@ -125,6 +125,13 @@ class Part(Protocol):
         among them."""
         ...
 
+    def replaced(self, items: Sequence[Item]) -> Sequence[Item]:
+        """What this Mac has now that an apply of these items would replace, by the same names: read again, and as it
+        is. So it can be private, or what read doesn't understand. It is only for a backup on this Mac, which store
+        writes. It never gets in a Difference, where a save would take it, and it has no value to show. If something is
+        there and can't be read, an apply must not replace it: raise a KitrollError, or have the apply fail for it."""
+        ...
+
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         """What a person has to do for items that an apply couldn't get, by the names of those, such as closing an app.
         They are items without a step of their own that wait, each with why, as the waiting list has it. One that only

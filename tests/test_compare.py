@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
-from shelf import Shelf
+from shelf import Shelf, keep_nothing
 
 from kitroll import waiting
 from kitroll.compare import (
@@ -47,7 +47,7 @@ class Setup:
     def apply(self) -> dict[str, str | None]:
         """What came of each item, None for one that is done."""
         results: list[Result] = []
-        apply(self.compare(), self.list, results.append)
+        apply(self.compare(), self.list, keep_nothing, results.append)
         assert len({result.name for result in results}) == len(results)
         return {result.name: None if result.problem is None else str(result.problem) for result in results}
 
@@ -137,7 +137,7 @@ def test_an_apply_of_only_some_leaves_the_others_and_what_waits_of_them(listed: 
         waiting.write(setup.list, {"thing waits": "why", "thing done": "why"})
     wanted = {"thing done", "thing fails", "thing step"}
     results: list[Result] = []
-    left = apply(setup.compare(), setup.list, results.append, wanted.__contains__)
+    left = apply(setup.compare(), setup.list, keep_nothing, results.append, wanted.__contains__)
     (after,), (again,) = left, setup.compare()  # it is what another look finds
     assert (after.differences, after.waiting) == (again.differences, again.waiting)
     assert [result.name for result in results] == ["thing done", "thing fails"] == shelf.asked[0]
@@ -167,7 +167,7 @@ def test_the_waiting_list_is_written_before_anything_changes(tmp_path: Path) -> 
     setup = Setup(tmp_path, shelf)
     shelf.store(setup.folder, [Item("thing a", "x"), Item("thing b", "x")])
     seen = []
-    apply(setup.compare(), setup.list, lambda _: seen.append(waiting.read(setup.list)))
+    apply(setup.compare(), setup.list, keep_nothing, lambda _: seen.append(waiting.read(setup.list)))
     assert seen[0] == {"thing a": INTERRUPTED, "thing b": INTERRUPTED}
 
 

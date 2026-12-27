@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import system
+from shelf import keep_nothing
 from system import System, services
 
 from kitroll import waiting
@@ -191,7 +192,7 @@ def test_on_a_mac_that_differs_it_waits_for_a_person(mac: System, tmp_path: Path
     part.store(folder, part.read())
     mac.set(system.SERVICES, services())
     mac.set(system.POWER, "AC Power:\n displaysleep 10\n sleep 1\n")
-    apply(compare([part], folder, [], None), left, results.append)
+    apply(compare([part], folder, [], None), left, keep_nothing, results.append)
     assert results == [] and list(part.apply([])) == []  # kitroll doesn't do these
     steps = {
         "system power_ac_sleep": "run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never)",
