@@ -20,7 +20,7 @@ RESTART_SECONDS = 30  # how long macOS may take to start a process again
 ONE_MAC = "currentHost "
 SHOTS = "Kitroll Made Up Screenshots"
 SOUND = "Library/Sounds/Kitroll Made Up.aiff"
-FAILS, MADE_UP = "com.apple.screencapture", "KitrollMadeUp"  # a domain with a text that defaults can't export
+FAILS, MADE_UP = "com.apple.screencapture", "KitrollMadeUp"  # a domain that defaults can't export then
 # What the image of CI's VM sets on purpose: full keyboard navigation for its own setup, and no screen saver
 IMAGE = {("NSGlobalDomain", "AppleKeyboardUIMode"), ("currentHost com.apple.screensaver", "idleTime")}
 # What is chosen while a Mac is set up. It is always saved
@@ -117,7 +117,6 @@ def run(world: World, results: Results) -> None:
             check(world, results, round_, f"round {number}: ")
         one_that_fails(world, results)
     finally:
-        change(FAILS, {MADE_UP: None})
         for round_ in ROUNDS:
             for domain, settings in round_.wanted.items():
                 change(domain, {name: before[domain].get(name) for name in settings})
@@ -156,9 +155,26 @@ def check(world: World, results: Results, round_: Round, which: str) -> None:
 
 
 def one_that_fails(world: World, results: Results) -> None:
-    """A text with a NUL character, which an app can store and defaults can't export."""
-    content = plistlib.dumps({MADE_UP: "a\0b"}, fmt=plistlib.FMT_BINARY)
-    subprocess.run(["defaults", "import", FAILS, "-"], input=content, check=True)
+    """A domain with a null in its file, which a property list can have there and not in the XML of an export. defaults
+    doesn't write one, so this writes the file, and stops what has the settings in memory. macOS starts that again."""
+    path = Path.home() / f"Library/Preferences/{FAILS}.plist"
+    content, name = path.read_bytes(), MADE_UP.encode()
+    # Python doesn't write one either: 9 is true in the file, and 0 is null
+    null = plistlib.dumps({MADE_UP: True}, fmt=plistlib.FMT_BINARY).replace(name + b"\x09", name + b"\x00")
+    try:
+        put_file(path, null)
+        check_one_that_fails(world, results)
+    finally:
+        put_file(path, content)
+
+
+def put_file(path: Path, content: bytes) -> None:
+    subprocess.run(["killall", "cfprefsd"], capture_output=True)
+    path.write_bytes(content)
+    subprocess.run(["killall", "cfprefsd"], capture_output=True)
+
+
+def check_one_that_fails(world: World, results: Results) -> None:
     export = subprocess.run(["defaults", "export", FAILS, "-"], capture_output=True)
     results.check("a domain can't be exported", export.returncode != 0)
     before = tomllib.loads(world.saved("settings.toml"))

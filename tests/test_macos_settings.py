@@ -267,7 +267,7 @@ def test_each_domain_that_needs_full_disk_access_is_named_once(mac: Account, fol
 
 
 class OneFails(Account):
-    """defaults can't export a domain if a text in it has a NUL character."""
+    """defaults can't export a domain if its file has something that the XML of an export can't have, such as a null."""
 
     fails = "com.apple.finder"
 
