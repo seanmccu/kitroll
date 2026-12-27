@@ -86,7 +86,7 @@ def test_a_laptop_has_power_settings_for_each_source_each_with_its_own_defaults(
     }
 
 
-# As a Mac prints them that nobody has changed. On Apple silicon and Intel, from Apple's IOPMEnergyPrefs.c
+# As a Mac prints them that nobody has changed, from Apple's IOPMEnergyPrefs.c
 APPLE_SILICON = """\
 AC Power:
  autorestart 0\n autorestartatconnect 0\n disksleep 10\n displaysleep 10\n lessbright 0\n lowpowermode 0
@@ -102,7 +102,6 @@ UPS Power:
     "printed",
     [
         APPLE_SILICON,
-        APPLE_SILICON.replace(" sleep 1\n", " sleep 10\n").replace("powermode 0\n powernap 1", "powernap 0"),  # Intel
         APPLE_SILICON.replace(" sleep 1\n", " sleep 2147483647\n"),  # a VM
         APPLE_SILICON.replace("lessbright 1\n powernap 0", "lessbright 1\n powernap 1"),  # a UPS, as for a battery
     ],
@@ -114,6 +113,13 @@ def test_a_mac_that_nobody_changed_has_nothing_to_save(printed: str, mac: System
     assert part.read() == []
     store(compare([part], tmp_path, [], {}), tmp_path)
     assert not (tmp_path / "checklist.toml").exists()
+
+
+def test_what_is_a_default_only_on_intel_is_saved(mac: System) -> None:
+    """kitroll needs Apple silicon, so there somebody chose it."""
+    mac.set(system.SERVICES, services())
+    mac.set(system.POWER, "AC Power:\n powernap 1\n sleep 10\nBattery Power:\n powernap 0\n sleep 10\n")
+    assert values(mac) == {"power_ac_sleep": 10, "power_battery_powernap": 0, "power_battery_sleep": 10}
 
 
 def test_a_setting_that_is_put_back_leaves_the_folder(mac: System, tmp_path: Path) -> None:

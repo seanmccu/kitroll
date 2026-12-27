@@ -238,14 +238,12 @@ Settings, under Energy or Battery and under Lock Screen, but not always with the
 | `lessbright` | dim the display a little: 1 is on | `0` | `1` | `1` |
 | `lowpowermode` | Low Power Mode: 1 is on | `0` | `0` | `0` |
 | `powermode` | energy mode: 0 is automatic, 1 low power, 2 high power | `0` | `0` | `0` |
-| `powernap` | Power Nap: 1 is on | `1` | `1` or `0` | `0` or `1` |
-| `sleep` | minutes until the Mac sleeps: 0 is never | `1` or `10` or `2147483647` | `1` or `10` or `2147483647` | `1` or `10` or `2147483647` |
+| `powernap` | Power Nap: 1 is on | `1` | `1` | `0` or `1` |
+| `sleep` | minutes until the Mac sleeps: 0 is never | `1` or `2147483647` | `1` or `2147483647` | `1` or `2147483647` |
 | `womp` | wake for network access: 1 is on | `1` | `0` | `0` |
 
-- **Where there is more than one default,** none of them is saved. `sleep` is `1` with Apple silicon, and the long
-  number in a virtual Mac. For a UPS, macOS can take the `powernap` that it has for a battery. The `10` for `sleep` and
-  the `0` for `powernap` on a battery are from Macs with Intel. kitroll doesn't run on those, but doesn't save these
-  values either.
+- **Where there is more than one default,** none of them is saved. The long number for `sleep` is the one of a virtual
+  Mac. For a UPS, macOS can take the `powernap` that it has for a battery.
 - **A Mac has only the energy mode that its model knows:** `lowpowermode`, or `powermode` in its place.
 - **`pmset` has more,** such as `hibernatemode` and `standby`. They aren't saved: System Settings doesn't show them, and
   what is right depends on the model of the Mac.
