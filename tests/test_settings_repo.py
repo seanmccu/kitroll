@@ -417,6 +417,27 @@ def test_a_commit_that_doesnt_fit_with_github_is_named_and_kept(desktop: Mac, tm
     assert desktop.state() == before
 
 
+def test_a_commit_that_cant_be_put_on_top_of_githubs_is_kept(desktop: Mac, laptop: Mac, github: Path) -> None:
+    """The clone's own settings count, also those somebody made there. Here git stops halfway, and nothing conflicts."""
+    desktop.put("settings.toml", "a = 2\n")
+    assert desktop.repo.commit("desktop", "desktop: 1 setting")
+    desktop.put("kitroll.toml", "edited")
+    desktop.git("config", "commit.gpgSign", "true")
+    desktop.git("config", "gpg.program", "no-such-program")
+    before = desktop.state()
+    with pytest.raises(CommandFailed, match="^git rebase .* failed") as error:
+        desktop.repo.pull("desktop")
+    assert "no-such-program" in error.value.unlogged
+    assert desktop.state() == before
+    assert desktop.git("symbolic-ref", "HEAD") == "refs/heads/main"
+    # It goes on once the reason is gone
+    desktop.git("config", "commit.gpgSign", "false")
+    desktop.repo.pull("desktop")
+    desktop.repo.push("desktop")
+    assert subjects(github)[:2] == ["desktop: 1 setting", "laptop: kitroll, settings"]
+    assert desktop.files() == {"kitroll.toml": "edited", "settings.toml": "a = 2\n"}
+
+
 def test_what_was_taken_out_of_githubs_history_isnt_pushed_again(github: Path, desktop: Mac, tmp_path: Path) -> None:
     kept = git(github, "rev-parse", "main")
     desktop.save(settings="to be forgotten")
