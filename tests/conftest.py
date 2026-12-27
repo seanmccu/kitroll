@@ -84,7 +84,7 @@ def waits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A file that is there once kitroll waits for a program, so that the program can tell when to send it a signal."""
     waits, wait = tmp_path / "waits", subprocess.Popen.wait
 
-    def waiting(process: "subprocess.Popen[bytes]", timeout: float | None = None) -> int:
+    def waiting(process: subprocess.Popen[bytes], timeout: float | None = None) -> int:
         waits.touch()
         return wait(process, timeout)
 

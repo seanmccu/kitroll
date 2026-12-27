@@ -145,7 +145,7 @@ def _ignored(*signals: signal.Signals) -> Iterator[None]:
 
 def _run(
     args: Sequence[str], input: bytes, env: Mapping[str, str], cwd: Path | None, timeout: float | None
-) -> "subprocess.CompletedProcess[bytes]":
+) -> subprocess.CompletedProcess[bytes]:
     """What subprocess.run does. But that stops only the program itself after the timeout, and git leaves the network
     to another one, which would keep running."""
     if timeout is None:
@@ -163,7 +163,7 @@ def _run(
     return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
 
 
-def _stop(process: "subprocess.Popen[bytes]") -> None:
+def _stop(process: subprocess.Popen[bytes]) -> None:
     """Stop a program and what it started. It is asked first: git then takes away its lock files and a half clone."""
     for how in (signal.SIGTERM, signal.SIGKILL):
         with suppress(ProcessLookupError, PermissionError):  # they are all gone. A Mac says so with the second one

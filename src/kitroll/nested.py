@@ -43,7 +43,7 @@ def chosen(kind: str, value: Any, here: Mapping[str, Any]) -> object:
     all as macOS made it. here has all settings of its domain. Raises a KitrollError if that can't be told."""
     try:
         return KINDS[kind](value, here)
-    except (OSError, LookupError, TypeError, ValueError, AttributeError, ExpatError):
+    except OSError, LookupError, TypeError, ValueError, AttributeError, ExpatError:
         # Without the cause, which can quote a value
         raise KitrollError(
             "kitroll can't tell what was chosen here, since this Mac's value or Apple's own files aren't as this "

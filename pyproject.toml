@@ -6,7 +6,7 @@ description = "Save how a Mac is set up in a private git repo of your own, and s
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 classifiers = [
     "Development Status :: 1 - Planning",
     "Environment :: Console",
@@ -57,7 +57,7 @@ show_missing = true
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py314"
 src = ["src"]
 
 [tool.ruff.lint]

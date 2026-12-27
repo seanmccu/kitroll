@@ -38,7 +38,7 @@ real setting, and never install, update, remove, quit or start an app.
 
 ## Code
 
-- Python 3.12 or newer, fully typed: mypy runs in strict mode on `src/` and `tests/`.
+- Python 3.14 or newer, fully typed: mypy runs in strict mode on `src/` and `tests/`.
 - Every change in behavior comes with a test that fails without it.
 - Keep functions small and side effects at the edges: the command line in `cli.py`, logic elsewhere, so tests need no
   terminal and no network.

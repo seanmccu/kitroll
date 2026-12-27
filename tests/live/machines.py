@@ -133,7 +133,7 @@ class World:
         self._macs: list[World] = []  # this one, and every other one that the scenario made
         self._move_in(MAC, "home")
 
-    def another(self, name: str) -> "World":
+    def another(self, name: str) -> World:
         """Another Mac with the same settings repo, called name there. It is this same Mac with a home folder of its
         own, so it has its own files and its own kitroll, and shares the settings and apps. What is checked after the
         scenario covers it too."""

@@ -141,7 +141,7 @@ class ConfigFiles:
         for name in self._names:
             try:
                 items.append(_item(name, self._home / name))
-            except (FileNotFoundError, NotADirectoryError):
+            except FileNotFoundError, NotADirectoryError:
                 continue  # it isn't there. Any other error means that it is, and can't be read
         return items
 
