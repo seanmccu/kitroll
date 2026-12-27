@@ -51,7 +51,7 @@ branch = true
 
 [tool.coverage.report]
 # Of lines and branches
-fail_under = 95
+fail_under = 99
 skip_covered = true
 show_missing = true
 

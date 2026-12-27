@@ -13,7 +13,7 @@ uv run --locked mypy
 uv run --locked pytest
 ```
 
-`pytest` also fails below 95% coverage. Add `--no-cov` when you run only some of the tests.
+`pytest` also fails below 99% coverage. Add `--no-cov` when you run only some of the tests.
 
 A change isn't done until all of these pass. CI runs them on every pull request; run them before you push.
 

@@ -26,7 +26,7 @@ uv run --locked mypy                  # types
 
 `--locked` stops if `uv.lock` doesn't match `pyproject.toml`, as CI does.
 
-The tests fail if they cover less than 95% of the lines and branches. To run only some of them, add `--no-cov`:
+The tests fail if they cover less than 99% of the lines and branches. To run only some of them, add `--no-cov`:
 `uv run --locked pytest tests/test_cli.py --no-cov`. One test runs the real
 [gitleaks](https://github.com/gitleaks/gitleaks), and is skipped where that isn't installed.
 
