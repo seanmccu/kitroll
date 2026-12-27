@@ -26,7 +26,8 @@ pull request.
    any device. git then signs in with `gh` too, which is a line in `.gitconfig`.
 5. **It installs kitroll** with uv, at the version that the script names.
 6. **It runs `kitroll restore-mac`,** which has questions of its own: whether to run the commands in your
-   `kitroll.toml`, and whether to apply what it lists. On a Mac that is set up already it runs `kitroll apply`.
+   `kitroll.toml`, and whether to apply what it lists. It ends with [the checklist](checklist.md): what only you can do,
+   one step at a time. On a Mac that is set up already it runs `kitroll apply`.
 
 What is there already stays as it is. Each step says how long it took.
 
