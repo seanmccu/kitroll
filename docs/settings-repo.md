@@ -29,7 +29,7 @@ those files, change the Mac and save it: a save makes the folder match the Mac.
 
 | In a Mac's folder | What it is | Written by |
 |---|---|---|
-| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. `kitroll add-mac` makes it, with every key explained, and what you left out under `skip` |
+| `kitroll.toml` | what to save of this Mac beyond what kitroll finds, and what not to | you. `kitroll add` makes it, with every key explained, and what you left out under `skip` |
 | `files/` | the config files under `files` in `kitroll.toml` | kitroll |
 | `Brewfile` | apps and command-line tools, in Homebrew's own format | kitroll |
 | `settings.toml` | the settings that an apply sets | kitroll |
@@ -57,7 +57,7 @@ Mac's folder in it, and only uses the branch `main`.
 
 ## `kitroll.toml`
 
-It can stay as `kitroll add-mac` made it, with what you [deleted from its list](cli.md#the-list-in-your-editor) under
+It can stay as `kitroll add` made it, with what you [deleted from its list](cli.md#the-list-in-your-editor) under
 `skip`: every key is optional. Edit it in `~/.kitroll/repo/machines/<name>/`, and the next
 save commits it with the rest.
 

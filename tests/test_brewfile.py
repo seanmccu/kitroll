@@ -17,7 +17,7 @@ STEP = (
 @pytest.fixture
 def desktop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Capture) -> Machine:
     mac = Machine(GitHub(tmp_path, monkeypatch), "desktop")
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     capsys.readouterr()
     return mac
 

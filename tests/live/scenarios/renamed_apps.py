@@ -37,7 +37,7 @@ def run(world: World, results: Results) -> None:
 def check(world: World, results: Results) -> None:
     listed = world.brew("bundle", "dump", "--file=-")
     results.check("Homebrew lists kitroll itself", 'uv "kitroll"' in listed, listed)
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     itself = [line for line in saved(world) if line.startswith('uv "kitroll"')]
     results.check("kitroll itself isn't saved", not itself, str(itself))
 

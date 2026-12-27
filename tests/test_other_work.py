@@ -19,7 +19,7 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 def saved(github: GitHub, name: str) -> Machine:
     """A Mac with one config file, which is saved."""
     mac = Machine(github, name)
-    assert mac.run("add-mac", URL, "--name", name, "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", name, "--no-confirm") == 0
     mac.write(".zprofile", "export A=1\n")
     mac.keep(".zprofile")
     assert mac.run("save", "--no-confirm") == 0
@@ -51,7 +51,7 @@ def test_a_save_keeps_what_the_user_changes_elsewhere_while_it_asks(
 def test_a_save_doesnt_write_to_another_mac_through_a_link(github: GitHub, capsys: Capture) -> None:
     saved(github, "desktop")
     laptop = Machine(github, "laptop")
-    assert laptop.run("add-mac", URL, "--name", "laptop", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     laptop.keep(".zprofile")
     (laptop.folder / "files").symlink_to("../desktop/files")
     who = ["-c", "user.name=x", "-c", "user.email=x", "-c", "commit.gpgsign=false"]

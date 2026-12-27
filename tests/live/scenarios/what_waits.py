@@ -1,4 +1,4 @@
-"""kitroll restore-mac ends with the checklist, which has what to do for what waits: close an app that runs, import by
+"""kitroll restore ends with the checklist, which has what to do for what waits: close an app that runs, import by
 hand what an app's own command couldn't, sign in to the App Store, and then apply again. It quits and opens no app by
 itself, and Return opens the one that a step is about. A step is gone once it is done.
 
@@ -47,7 +47,7 @@ def check(world: World, results: Results) -> None:
     quit(IMPORTER, ITS_IDENTIFIER)
     change(IDENTIFIER, {"theme": "made-up-dark"})
     world.write(DATABASE, CHOSEN)
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     decide(world)
     world.kitroll("save", "--no-confirm", "--approve-commands")
 
@@ -62,13 +62,13 @@ def restore(wiped: World, results: Results) -> None:
     before = ids(APP)
     # A yes to the commands and to the apply, and then on to the next of the four steps without opening anything
     typed = "y\ny\n" + "n\n" * 4
-    shown = wiped.kitroll("restore-mac", wiped.url, "--name", MAC, typed=typed, all_on_screen=True, fails=True)
+    shown = wiped.kitroll("restore", wiped.url, "--name", MAC, typed=typed, all_on_screen=True, fails=True)
     waits = {item["name"] for item in wiped.status()["waiting"]}
     names = {f"setting {IDENTIFIER} theme", f"export {ITS_IDENTIFIER}"}
     results.check("what an apply couldn't get waits", waits == names, str(waits))
     listed = shown[shown.find("==> Step ") :]
     in_order = steps(shown) == 4 and are_in_order(listed, CLOSE, IMPORTER.stem, AGAIN, OWN)
-    results.check("restore-mac ends with the checklist, also after an apply that failed", in_order, shown)
+    results.check("restore ends with the checklist, also after an apply that failed", in_order, shown)
     time.sleep(NOTHING_SECONDS)
     results.check("the app to close still runs", bool(before) and ids(APP) == before, str(ids(APP)))
     results.check("nothing opens without Return", not ids(IMPORTER))
@@ -104,7 +104,7 @@ def wait_for_the_store(world: World, spare: World, results: Results) -> None:
 
     spare.write(DATABASE, CHOSEN)
     # A yes to the commands, and a no to the apply
-    shown = spare.kitroll("restore-mac", spare.url, "--name", MAC, typed="y\nn\n", all_on_screen=True)
+    shown = spare.kitroll("restore", spare.url, "--name", MAC, typed="y\nn\n", all_on_screen=True)
     results.check("after a no, there is no checklist", not steps(shown), shown)
     # mas would wait for a sign-in, so without one kitroll doesn't start it. A yes to the apply, and a no to that
     shown = spare.kitroll("apply", typed="y\nn\n", all_on_screen=True)

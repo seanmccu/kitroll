@@ -29,7 +29,7 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 @pytest.fixture
 def desktop(github: GitHub, capsys: Capture) -> Machine:
     mac = Machine(github, "desktop")
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     capsys.readouterr()
     return mac
 
@@ -194,7 +194,7 @@ def test_what_a_person_has_to_add_replaces_nothing_so_a_backup_isnt_asked_for_it
 
 def test_another_mac_doesnt_get_a_password_with_compare(github: GitHub, desktop: Machine, capsys: Capture) -> None:
     laptop = Machine(github, "laptop")
-    assert laptop.run("add-mac", URL, "--name", "laptop", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     github.edit(BREWFILE, f'cask "viewer"\n{SECRET}\n')
     capsys.readouterr()
     assert laptop.run("compare", "desktop") == 0

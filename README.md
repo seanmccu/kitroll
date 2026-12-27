@@ -48,7 +48,7 @@ where your repos are, and [gitleaks](https://github.com/gitleaks/gitleaks), whic
 **Add this Mac to the settings repo as a new one:**
 
 ```
-kitroll add-mac https://github.com/you/my-macs.git
+kitroll add https://github.com/you/my-macs.git
 ```
 
 It asks what this Mac is called, and opens a list of what is on it in your editor. Delete the lines of what it shouldn't
@@ -58,7 +58,7 @@ save. After a yes, the rest goes to a folder for this Mac in the repo. List the 
 **Restore a Mac from the repo,** after it was wiped, or on a new one in its place:
 
 ```
-kitroll restore-mac https://github.com/you/my-macs.git --name desktop
+kitroll restore https://github.com/you/my-macs.git --name desktop
 ```
 
 It takes over that Mac's name and folder, lists what that has, and brings it to this Mac after a yes. Then it goes

@@ -102,7 +102,7 @@ def run(world: World, results: Results) -> None:
 
 
 def check(world: World, results: Results, before: dict[tuple[str, str], Any]) -> None:
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     tiles, profiles = before[DOCK, "persistent-apps"], before[TERMINAL, "Window Settings"]
 
     # The first Mac: somebody took out the third app, and added a space and two apps

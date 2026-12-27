@@ -38,7 +38,7 @@ def run(world: World, results: Results) -> None:
 
 def check(world: World, results: Results) -> None:
     make()
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     commands(world, SAVE, APPLY)
     settings = world.write(DATABASE, CHOSEN)
     world.kitroll("save", "--no-confirm")

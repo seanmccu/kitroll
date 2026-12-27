@@ -40,7 +40,7 @@ LISTED = (f"brew {FORMULA}", CASK_ITEM, SIZE_ITEM, PATH_BAR_ITEM)
 def run(world: World, results: Results) -> None:
     give(world, CHANGED)
     save_only_what_this_gives_it(world)
-    world.kitroll("add-mac", world.url, "--name", MAC, typed="y\n")
+    world.kitroll("add", world.url, "--name", MAC, typed="y\n")
     world.keep(PROFILE)
     world.kitroll("save", "--no-confirm")
     results.check("the settings repo has a Mac to restore", saved(world) == CHANGED, str(saved(world)))
@@ -74,7 +74,7 @@ def run(world: World, results: Results) -> None:
 
 
 def save_only_what_this_gives_it(mac: World) -> None:
-    """Give this Mac's user an editor in which they delete all else from the list that add-mac opens. CI's Macs come
+    """Give this Mac's user an editor in which they delete all else from the list that add opens. CI's Macs come
     with many apps, and Homebrew can't always install all of them again, such as two versions of node."""
     editor = f"sed -i '' -E '/^({'|'.join(LISTED)})/!d'"
     subprocess.run(["git", "config", "--global", "core.editor", editor], env=mac.env, check=True)

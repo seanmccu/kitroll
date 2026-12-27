@@ -42,7 +42,7 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 def desktop(github: GitHub, capsys: Capture) -> Machine:
     """A Mac that saved a config file."""
     mac = Machine(github, "desktop")
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     mac.write(".zprofile", "export A=1\n")
     mac.keep(".zprofile")
     assert mac.run("save", "--no-confirm") == 0
@@ -74,7 +74,7 @@ def test_what_an_apply_did_before_it_was_stopped_doesnt_wait_any_more(
     desktop.brew.here = ['brew "gh"']
     assert desktop.run("save", "--no-confirm") == 0
     new = Machine(github, "new")
-    assert new.run("restore-mac", URL, "--name", "desktop", typed="n\n") == 0
+    assert new.run("restore", URL, "--name", "desktop", typed="n\n") == 0
     capsys.readouterr()
     with monkeypatch.context() as patch:
         # The long part. The config files are done

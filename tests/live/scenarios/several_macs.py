@@ -1,5 +1,5 @@
 """Two Macs use one settings repo and stay separate: a desktop and a laptop are added to it, each saves changes of its
-own, and kitroll compare takes over only what is asked for. kitroll restore-mac gives a desktop that was wiped all of it
+own, and kitroll compare takes over only what is asked for. kitroll restore gives a desktop that was wiped all of it
 back.
 
 This Mac plays all three, one after the other. Each has a home folder of its own, so the config file is really its own.
@@ -55,7 +55,7 @@ def run(world: World, results: Results) -> None:
 
 def check(desktop: World, results: Results) -> None:
     give(desktop, FIRST)
-    desktop.kitroll("add-mac", desktop.url, "--name", MAC, "--no-confirm")
+    desktop.kitroll("add", desktop.url, "--name", MAC, "--no-confirm")
     desktop.keep(PROFILE)
     desktop.kitroll("save", "--no-confirm")
     results.check("the desktop saves a file, a setting and an app", saved(desktop) == FIRST, str(saved(desktop)))
@@ -73,7 +73,7 @@ def check(desktop: World, results: Results) -> None:
 def add_the_laptop(laptop: World, desktop: World, results: Results) -> None:
     desktops = desktop.tree()
     give(laptop, LAPTOPS_OWN)
-    laptop.kitroll("add-mac", laptop.url, "--name", LAPTOP, "--no-confirm")
+    laptop.kitroll("add", laptop.url, "--name", LAPTOP, "--no-confirm")
     laptop.keep(PROFILE)
     laptop.kitroll("save", "--no-confirm")
     results.check("the laptop saves what it has", saved(laptop) == LAPTOPS_OWN, str(saved(laptop)))
@@ -96,7 +96,7 @@ def set_up_again(desktop: World, results: Results) -> None:
     """The desktop was wiped: nothing of its home folder is left."""
     tree, commits = desktop.tree(), desktop.commits()
     give(desktop, NEW)
-    desktop.kitroll("restore-mac", desktop.url, "--name", MAC, "--no-confirm")
+    desktop.kitroll("restore", desktop.url, "--name", MAC, "--no-confirm")
     results.check("one command gives a wiped desktop all of it back", has(desktop) == CHANGED, str(has(desktop)))
     results.check("its folder is as it was", desktop.tree() == tree and desktop.commits() == commits)
     nothing_to_do(desktop, "the wiped desktop", results)

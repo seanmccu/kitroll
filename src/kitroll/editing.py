@@ -1,4 +1,4 @@
-"""The list of what kitroll add-mac is going to save, for the user to edit: a text with a line for each item, by the
+"""The list of what kitroll add is going to save, for the user to edit: a text with a line for each item, by the
 name that skip in kitroll.toml takes. Deleting a line leaves that out."""
 
 import os
