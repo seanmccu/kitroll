@@ -63,7 +63,7 @@ def run(world: World, results: Results) -> None:
     installed = receipts()
     set_up(mac)
     results.check("one more run installs nothing again", receipts() == installed)
-    # mas, uv and kitroll are new in the settings repo
+    # mas and uv are new in the settings repo
     mac.kitroll("save", "--no-confirm")
     nothing_to_do(mac, "the new Mac", results)
 

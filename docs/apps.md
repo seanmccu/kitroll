@@ -21,6 +21,16 @@ A save writes down what Homebrew says is on this Mac (`brew bundle dump`):
 
 - **Homebrew says nothing if it can't ask one of those programs,** and its items are missing from the list. kitroll
   then doesn't take them for removed: they stay in the repo and wait, with the reason.
+- **`mas` can leave out an app that is there.** It asks Spotlight, which may not have indexed the app yet, such as after
+  an upgrade of macOS. So an app from the App Store waits too if `/Applications` has one by its name with a receipt of
+  the App Store. If `mas` lists none at all, one with any name is enough.
+- **An app can have another name by now.** Homebrew renames casks and tools, such as `docker` to `docker-desktop`, and
+  the name of an app in the App Store can change. The repo keeps the name that it has, and an apply installs it by that.
+  kitroll knows it again by its id in the App Store, or by the old names that Homebrew keeps on the disk. Homebrew has
+  none there for other people's taps, or for a cask that became a tool. Such an app is a new one to kitroll: save it by
+  its new name, and take the old one out of the `Brewfile`.
+- **kitroll itself isn't saved,** though it is a tool of uv. [`setup.sh`](new-mac.md) installs it on a new Mac, and an
+  apply there would put back the one that this Mac had. A line with it in a `Brewfile` doesn't count.
 
 In lists, what Homebrew is told about an item comes after its name, such as `trusted: true` or where a tap or a tool of
 uv is from: `tap you/tap: new: "https://example.com/you/tap.git", trusted: true`. A tap without an address is
