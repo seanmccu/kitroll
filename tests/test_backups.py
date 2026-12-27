@@ -1,4 +1,4 @@
-"""What an apply keeps of what it replaces."""
+"""What an apply keeps of what it replaces, and what is on the waiting list after a save."""
 
 import json
 from collections.abc import Callable, Mapping, Sequence
@@ -50,6 +50,14 @@ def saved(mac: Machine, capsys: Capture) -> Machine:
 
 def add(mac: Machine) -> None:
     assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+
+
+def replacement(github: GitHub) -> Machine:
+    """Another Mac that is the desktop from now on, after a no to the apply. So it has no waiting list yet."""
+    new = Machine(github, "new")
+    assert new.run("restore-mac", URL, "--name", "desktop", typed="n\n") == 0
+    new.folder = new.home.repo / "machines/desktop"
+    return new
 
 
 def in_backups(mac: Machine) -> dict[str, str]:
@@ -288,3 +296,31 @@ def test_an_app_whose_settings_cant_be_read_for_the_backup_is_left_alone(
     assert saved.run("apply") == 1
     assert f"    FAIL setting {VIEWER} theme: kitroll needs Full Disk Access" in capsys.readouterr().out
     assert saved.defaults.here(VIEWER) == {"theme": "light"} and not saved.home.backup.exists()
+
+
+# After a save that couldn't push
+
+
+def test_what_a_save_couldnt_push_doesnt_wait(github: GitHub, saved: Machine) -> None:
+    new = replacement(github)
+    new.write(".vimrc", "set number\n")
+    new.keep(".zprofile", ".vimrc")
+    github.why_not_private = ["no answer"]
+    assert new.run("save", "--no-confirm") == 1  # committed, and not pushed
+    new.write(".vimrc", "set nonumber\n")
+    assert new.run("save", "--no-confirm") == 0
+    assert github.files("desktop")["files/.vimrc"] == "set nonumber\n"
+    assert "file .zprofile" in (waiting.read(new.home.waiting) or {}), "this Mac never got that one"
+
+
+def test_what_this_mac_has_by_now_doesnt_wait_also_if_the_push_fails_again(github: GitHub, saved: Machine) -> None:
+    new = replacement(github)
+    new.write(".vimrc", "set number\n")
+    new.keep(".zprofile", ".vimrc")
+    github.why_not_private = ["no answer", "no answer"]
+    assert new.run("save", "--no-confirm") == 1
+    new.write(".zprofile", "export A=1\n")  # as the folder has it, so there is nothing to save
+    assert new.run("save", "--no-confirm") == 1
+    new.write(".zprofile", "export A=2\n")
+    assert new.run("save", "--no-confirm") == 0
+    assert github.files("desktop")["files/.zprofile"] == "export A=2\n"

@@ -279,14 +279,13 @@ def save(kitroll: Kitroll, *, no_confirm: bool, approve: bool) -> None:
         if not by_hand and not any(difference.for_save for c in found for difference in c.differences):
             kitroll.report.heading("Nothing to save")
             with kitroll.progress.show("pushing to the settings repo"):
+                waiting.write(kitroll.home.waiting, never_got(found))
                 repo.push(name)  # what an earlier save couldn't
-            waiting.write(kitroll.home.waiting, never_got(found))
             return
         if not (no_confirm or kitroll.asker.yes("Save this to the settings repo?", NO_CONFIRM)):
             kitroll.report.heading("Nothing was saved")
             return
-        _save(kitroll, repo, name, found, by_hand)
-        waiting.write(kitroll.home.waiting, never_got(found))
+        _save(kitroll, repo, name, found, by_hand, waits=never_got(found))
 
 
 def status(kitroll: Kitroll) -> None:
@@ -611,7 +610,13 @@ def _new_backup(home: Home) -> Path:
 
 
 def _save(
-    kitroll: Kitroll, repo: SettingsRepo, name: str, found: Sequence[Comparison], by_hand: Sequence[str], what: str = ""
+    kitroll: Kitroll,
+    repo: SettingsRepo,
+    name: str,
+    found: Sequence[Comparison],
+    by_hand: Sequence[str],
+    what: str = "",
+    waits: Mapping[str, str] | None = None,
 ) -> None:
     """Write what differs to this Mac's folder, commit it and push it, with what an earlier save couldn't push."""
     counted = ", ".join(filter(None, [what, compare.summary(found), MAC_FILE if EDITED in by_hand else ""]))
@@ -623,6 +628,8 @@ def _save(
         except BaseException:
             repo.put_back(name)  # or status would take what wasn't saved for what was
             raise
+        if waits is not None:  # before the push, which can fail: this Mac's folder has all of it already
+            waiting.write(kitroll.home.waiting, waits)
         kitroll.progress.step("pushing to the settings repo")
         repo.push(name)
     if committed:  # or the folder has all of it already, such as what another Mac has too
