@@ -39,9 +39,10 @@ In this order. Only the step to run `kitroll apply` again can come earlier:
 | set a [setting that needs an administrator](settings-repo.md#settings-that-need-an-administrator), with the value | a wrong one can lock you out of a Mac that you can't sit at, and they are few | its pane in System Settings. For a power setting it is a command, which you run yourself |
 | [your own steps](#your-own-steps) | only you know them | nothing |
 
-Two more are rare. If the settings repo has something that this kitroll doesn't know, the step is to update kitroll. And
-if it has [what an app exported](app-settings.md#a-pair-of-commands), and `kitroll.toml` no longer has the commands for
-it, the step says what to add there.
+Three more are rare. If the settings repo has something that this kitroll doesn't know, the step is to update kitroll.
+If its `Brewfile` has [a line that could run a command](apps.md#what-an-apply-does), the step is to correct that. And if
+it has [what an app exported](app-settings.md#a-pair-of-commands), and `kitroll.toml` no longer has the commands for it,
+the step says what to add there.
 
 - **What this Mac has already isn't on the list,** and neither is what `skip` names. Your own steps always are: kitroll
   can't see whether they are done.

@@ -788,7 +788,7 @@ def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
     if old is None:
         return f"{change.name}: new", new.shown
     if not (old.shown and new.shown):
-        return f"{change.name}: changed", ""
+        return f"{change.name}: changed", new.shown
     return change.name, f"{old.shown} -> {new.shown}"
 
 
