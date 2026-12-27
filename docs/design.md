@@ -406,7 +406,19 @@ to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the
 
 A command in `kitroll.toml` can do anything that the user can, and that file can come from another Mac, or from GitHub.
 So kitroll runs one only after it has shown it on the same Mac, and the user approved it. Everything else that it runs
-is its own.
+is its own, but for what Homebrew installs:
+
+- **A `Brewfile` can't run a command.** It is Ruby, so a line in it could be any code, and Homebrew runs that already
+  when it reads the file. kitroll gives Homebrew only lines of the form that `brew bundle dump` writes, with plain
+  values. Any other line is a step for a person, as a setting is that kitroll doesn't know: it stays in the repo, and
+  the rest goes on. An error would stop every command because of one line, and without the line a save would take it out
+  of the repo.
+- **An app or a tap is code of its own,** and an approval of commands doesn't cover it. A cask, a formula or a package
+  can run what it wants when it is installed, and a tap is somebody's own code for Homebrew. So whoever can change the
+  settings repo can have a Mac install something that does harm. What an apply installs is in its list, with what
+  Homebrew is told about it, such as the address of a tap and that it is trusted. With `--no-confirm` nobody is asked.
+
+About the commands in `kitroll.toml`:
 
 - **What was approved is a file of this Mac's,** `~/.kitroll/approved.json`, and never in the settings repo. Otherwise
   whoever can change the commands there could approve them too.

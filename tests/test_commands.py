@@ -564,7 +564,6 @@ skip = []
 [app."com.example.player"]
 download = "https://example.com/made-up-player\""""
 MINUTES = "1357924"  # so long that nothing else in a log is the same
-STEP = "run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never)"
 
 
 @pytest.fixture

@@ -7,7 +7,7 @@ from pathlib import Path
 import apples
 import pytest
 
-from kitroll import apps, full_disk_access, log, permissions, preferences
+from kitroll import apps, full_disk_access, log, permissions, preferences, progress
 from kitroll.home import Home
 
 
@@ -28,6 +28,13 @@ def started_by_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """So that no test depends on the app that it runs in, or on SSH."""
     monkeypatch.delenv(full_disk_access.STARTED_BY, raising=False)
     monkeypatch.delenv(full_disk_access.OVER_SSH, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def no_progress(monkeypatch: pytest.MonkeyPatch) -> None:
+    """So that no test depends on how fast the machine is: the line with the progress comes once a step takes a second,
+    also into a screen that a test compares. A test of that line sets its own delay."""
+    monkeypatch.setattr(progress, "DELAY_SECONDS", 3600)
 
 
 @pytest.fixture(scope="session")
