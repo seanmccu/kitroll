@@ -107,9 +107,10 @@ class MacosSettings:
         """The settings of a domain that somebody chose."""
         try:
             here = preferences.read(self._runner, _bare(domain), this_mac_only=domain.startswith(ONE_MAC))
-        except preferences.Protected as e:
+        except KitrollError as e:
             self._unsure[f"{KIND} {domain}"] = str(e)
-            self._protected.add(f"{KIND} {domain}")
+            if isinstance(e, preferences.Protected):
+                self._protected.add(f"{KIND} {domain}")
             return {}
         changed: dict[str, object] = {}
         for name, setting in self._names(domain, here):

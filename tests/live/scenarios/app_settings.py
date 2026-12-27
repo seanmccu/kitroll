@@ -43,13 +43,18 @@ PICTURES = "Pictures/Kitroll Made Up"
 CHOSEN = {"theme": "made-up-dark", "zoom": 1.5, "tabs": True, "folder": str(Path.home() / PICTURES)}
 IN_THE_FILE = CHOSEN | {"folder": f"~/{PICTURES}"}  # for an account with another name
 SHORTCUTS = {"Zoom In": "@~z"}
-LICENSE = "made-up-license-of-the-live-test"
-NOT_CHOSEN = {"licenseText": LICENSE, "launchCount": 7, "NSWindow Frame Main": "0 0 800 600 0 0 1920 1080 "}
+LICENSE, PASSWORD = "made-up-license-of-the-live-test", "made-up-horse"
+NOT_CHOSEN = {
+    "licenseText": LICENSE,
+    "proxyPass": PASSWORD,
+    "launchCount": 7,
+    "NSWindow Frame Main": "0 0 800 600 0 0 1920 1080 ",
+}
 
 
 def run(world: World, results: Results) -> None:
     world.values |= {PICTURES, "made-up-dark", "made-up-light"}
-    world.secrets.add(LICENSE)
+    world.secrets |= {LICENSE, PASSWORD}
     try:
         check(world, results)
     finally:
