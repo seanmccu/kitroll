@@ -586,7 +586,7 @@ prints an error instead.
 | Field | What it has |
 |---|---|
 | `machine` | this Mac's name |
-| `last_saved` | when it was last saved, such as `2026-01-02T09:00:00-08:00`, or `null` |
+| `last_saved` | when it was last saved, in UTC, such as `2026-01-02T17:00:00Z`, or `null` |
 | `pushed` | `false` if the last save couldn't be pushed yet |
 | `to_save` | a list of `name` and `change`, which is `new`, `changed`, `gone` or `under skip` |
 | `waiting` | a list of `name` and `why`, which is empty if it was never tried. For what is left to a person, it is what they have to do, without the value |

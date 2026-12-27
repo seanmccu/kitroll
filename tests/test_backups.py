@@ -1,6 +1,7 @@
 """What an apply keeps of what it replaces, and what is on the waiting list after a save."""
 
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -324,3 +325,12 @@ def test_what_this_mac_has_by_now_doesnt_wait_also_if_the_push_fails_again(githu
     new.write(".zprofile", "export A=2\n")
     assert new.run("save", "--no-confirm") == 0
     assert github.files("desktop")["files/.zprofile"] == "export A=2\n"
+
+
+# When it was last saved
+
+
+def test_scripts_get_the_time_of_the_last_save_in_utc(saved: Machine, capsys: Capture) -> None:
+    assert saved.run("status", "--json") == 0
+    last_saved = json.loads(capsys.readouterr().out)["last_saved"]
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", last_saved)

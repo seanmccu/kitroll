@@ -315,7 +315,7 @@ def status_json(kitroll: Kitroll) -> str:
     return json.dumps(
         {
             "machine": seen.name,
-            "last_saved": seen.last_saved.isoformat() if seen.last_saved else None,
+            "last_saved": seen.last_saved.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if seen.last_saved else None,
             "pushed": seen.pushed,
             "to_save": [{"name": MAC_FILE, "change": "changed"} for _ in seen.by_hand]
             + [{"name": change.name, "change": _kind(change)} for change in changes],
