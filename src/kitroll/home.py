@@ -30,7 +30,7 @@ class Home:
 
     @property
     def draft(self) -> Path:
-        """The clone while add-mac or restore-mac works on it. It becomes repo as the last step."""
+        """The clone while add or restore works on it. It becomes repo as the last step."""
         return self.root / "repo.new"
 
     @property

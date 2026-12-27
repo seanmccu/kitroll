@@ -11,8 +11,8 @@ and for the [keys of `kitroll.toml`](settings-repo.md#kitrolltoml).
 
 | Command | What it does | What it changes |
 |---|---|---|
-| [`kitroll add-mac`](#add-mac) | adds this Mac to the settings repo as a new one, and saves what is on it | the settings repo, `~/.kitroll` |
-| [`kitroll restore-mac`](#restore-mac) | makes this Mac one that the settings repo has, and applies what it has. For a Mac that was wiped, or a new one in its place | this Mac, `~/.kitroll` |
+| [`kitroll add`](#add) | adds this Mac to the settings repo as a new one, and saves what is on it | the settings repo, `~/.kitroll` |
+| [`kitroll restore`](#restore) | makes this Mac one that the settings repo has, and applies what it has. For a Mac that was wiped, or a new one in its place | this Mac, `~/.kitroll` |
 | [`kitroll save`](#save) | shows what changed on this Mac, asks, and saves it | this Mac's folder in the settings repo |
 | [`kitroll apply`](#apply) | shows what the settings repo has and this Mac doesn't, asks, and changes this Mac | this Mac |
 | [`kitroll compare`](#compare) | shows what differs from another Mac in the settings repo, asks what to take, and gets it | this Mac, and its folder in the settings repo |
@@ -79,7 +79,7 @@ are a terminal, and without `--quiet`, so it never waits for an answer in a scri
 instead, such as `--no-confirm`: with that one, a command goes ahead with what it lists, without asking. It is no answer
 to anything else, such as what this Mac is called, or [whether somebody is signed in to the App
 Store](apps.md#what-an-apply-does). Only the questions of [`checklist`](#checklist) have no option, since
-they decide nothing. `restore-mac` leaves them out with `--no-confirm`.
+they decide nothing. `restore` leaves them out with `--no-confirm`.
 
 | Question | Answers |
 |---|---|
@@ -88,7 +88,7 @@ they decide nothing. `restore-mac` leaves them out with `--no-confirm`.
 | `<question> [numbers such as 3 5-8, or Return for none]` | any numbers from the list above it, and ranges of them. Only Return picks none |
 | `<question> [Return opens it, n is the next step, q stops]` | only Return, or one of the letters. Ctrl+D stops too |
 
-An answer that doesn't fit is asked again, also if only a part of it is wrong. [`add-mac`](#the-list-in-your-editor)
+An answer that doesn't fit is asked again, also if only a part of it is wrong. [`add`](#the-list-in-your-editor)
 also opens a list in your editor.
 
 Without an answer, the command stops there and exits with 1, and the error names the option to use instead. Only
@@ -175,9 +175,9 @@ rest:
 ### Commands in `kitroll.toml`
 
 An app that only exports its settings itself has [two commands](app-settings.md#a-pair-of-commands) in this Mac's
-`kitroll.toml`. They run only once you have approved them on this Mac. `save` and `apply` are for that, and
-[`restore-mac`](#restore-mac), since it ends with an apply: they show in full those that are new here or have changed,
-and ask, before they look at the Mac:
+`kitroll.toml`. They run only once you have approved them on this Mac. `save`, `apply` and
+[`restore`](#restore), which ends with an apply, are for that. They show in full those that are new here or have
+changed, and ask, before they look at the Mac:
 
 ```
 ==> New or changed commands in kitroll.toml
@@ -186,8 +186,8 @@ and ask, before they look at the Mac:
 Run these on this Mac, now and from then on? [y/N]
 ```
 
-- **`--approve-commands` answers it,** in `save` and `apply`. The commands are shown all the same, also with `--quiet`,
-  and then run. It is only about the commands: `save` and `apply` still ask about their list.
+- **`--approve-commands` answers it,** in all three. The commands are shown all the same, also with `--quiet`,
+  and then run. It is only about the commands: all three still ask about their list.
 - **`--no-confirm` doesn't approve them.** It is about the list of changes. With only `--no-confirm` or `--quiet`, or
   without somebody to ask, as in a script, nothing new or changed runs. A line names the apps that this is about.
 - **An approval counts until one of the app's two commands changes.** Until then they run in every `save` and `apply`,
@@ -200,10 +200,10 @@ In a command, a character that can't be seen is written out, such as `\x1b`.
 
 ## The commands
 
-### add-mac
+### add
 
 ```
-kitroll add-mac <repo-url> [--name NAME] [--no-confirm]
+kitroll add <repo-url> [--name NAME] [--no-confirm]
 ```
 
 Adds this Mac to the settings repo as a new one, and saves what is on it. The settings repo is a private git repo of
@@ -222,7 +222,7 @@ your own. It can be empty: then this is the first Mac in it.
 6. It writes `repo.url` and `machine.name` to the settings file.
 
 ```
-$ kitroll add-mac https://github.com/you/my-macs.git --name laptop
+$ kitroll add https://github.com/you/my-macs.git --name laptop
 kitroll: waiting until you close the list in your editor
 ==> To save
     2 apps, 1 setting, 14 app settings
@@ -245,7 +245,7 @@ It refuses:
 - a repo that is public, or that it can't tell is private. That is checked again before every push;
 - a URL that isn't an HTTPS or SSH one, or that has a user name, password or token in it. git has to be signed in
   already: kitroll never asks for a password;
-- a name that the repo has. If this Mac is that one, use [`kitroll restore-mac`](#restore-mac);
+- a name that the repo has. If this Mac is that one, use [`kitroll restore`](#restore);
 - a Mac that is set up already.
 
 #### The list in your editor
@@ -280,19 +280,19 @@ setting com.example.viewer  # 212 app settings
   deletes a line, `:wq` saves the file and closes it. One with a window of its own has to wait until you close the file:
   `git config --global core.editor "code --wait"`.
 - **Only you can read the file,** and it is deleted once you close it. If the scan for secrets then stops the save, the
-  next `kitroll add-mac` starts with the whole list again.
+  next `kitroll add` starts with the whole list again.
 
-### restore-mac
+### restore
 
 ```
-kitroll restore-mac <repo-url> [--name NAME] [--no-confirm]
+kitroll restore <repo-url> [--name NAME] [--no-confirm] [--approve-commands]
 ```
 
 Makes this Mac one that the settings repo has, with its name and its folder, and applies what that has. It is for a Mac
 that was wiped, or a new one in its place. It doesn't undo an apply: what one replaced is in `~/.kitroll/backup`, and no
 command puts that back.
 
-1. It clones the repo, as [`add-mac`](#add-mac) does.
+1. It clones the repo, as [`add`](#add) does.
 2. `--name` says which Mac of the repo this one is, and so does `machine.name` in the [settings](#settings). Without
    either, it takes the only Mac in the repo, and says so. If there are several, it stops, and lists them with when each
    was last saved.
@@ -301,7 +301,7 @@ command puts that back.
 5. It ends with [the checklist](#checklist), for what is left to you.
 
 ```
-$ kitroll restore-mac https://github.com/you/my-macs.git --name desktop
+$ kitroll restore https://github.com/you/my-macs.git --name desktop
 ==> This Mac is set up as desktop
     to do the rest later, run kitroll apply
 ==> To apply
@@ -323,19 +323,18 @@ Go on? [Return or n is the next step, q stops]
   steps that has. Your own `steps` count here, unlike in the line of [`apply`](#apply): none of them is done on a Mac
   that was just restored.
 - **Nothing in the repo changes.** The folder stays as it is, and this Mac uses it from now on.
-- **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with
-  [`add-mac`](#add-mac).
+- **A name is for one Mac.** One that you keep using beside the other gets a name of its own, with [`add`](#add).
 - **After a no, or if the apply is stopped, this Mac is set up all the same.** What wasn't applied waits for
   [`kitroll apply`](#apply), and a save before that leaves it in the folder.
 - **With `--no-confirm` it applies what it lists without asking.** Without a terminal it needs that option, and says so
   before it does anything.
 - **[Commands](#commands-in-kitrolltoml) in the `kitroll.toml` that it gets are new on this Mac,** so it shows them and
-  asks. With `--no-confirm` they don't run, and it names them: `kitroll apply --approve-commands` runs them later.
+  asks. With only `--no-confirm` they don't run, and it names them: `kitroll apply --approve-commands` runs them later.
 - **The exit code is the one of the apply:** 1 if something failed there, although this Mac is set up.
 
 If it stops before it says that this Mac is set up, this Mac is as it was.
 
-It refuses the same repos, URLs and Macs as `add-mac`, and a name that the repo doesn't have.
+It refuses the same repos, URLs and Macs as `add`, and a name that the repo doesn't have.
 
 ### save
 
@@ -540,7 +539,7 @@ kitroll checklist
 Goes through what only you can do on this Mac, one step at a time: apps to download, what to allow an app, settings that
 need an administrator, what an apply waits for, such as an app to close, and your own `steps` from
 [`kitroll.toml`](settings-repo.md#kitrolltoml). [checklist.md](checklist.md) says what is on it, and why.
-[`restore-mac`](#restore-mac) ends with it. It changes nothing and doesn't use the network: like [`status`](#status), it
+[`restore`](#restore) ends with it. It changes nothing and doesn't use the network: like [`status`](#status), it
 goes by what the last save or apply got from the settings repo.
 
 ```
@@ -674,7 +673,7 @@ The settings file is this Mac's own. It is never synced.
 |---|---|
 | `config.toml` | the [settings](#settings) |
 | `repo/` | the clone of the [settings repo](settings-repo.md) |
-| `repo.new/` | the clone while `add-mac` or `restore-mac` is working on it |
+| `repo.new/` | the clone while `add` or `restore` is working on it |
 | `backup/` | what each [apply](#apply) and [compare](#compare) replaced, in a folder for each. It can hold private values |
 | `approved.json` | which [commands in `kitroll.toml`](#commands-in-kitrolltoml) may run on this Mac: a hash of them for each app, and not their text |
 | `waiting.json` | what the folder in the settings repo has and this Mac never got, with why: [what waits](design.md#what-waits) |

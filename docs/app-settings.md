@@ -155,7 +155,7 @@ No rule is right about every app. **Left out, though you may have chosen it.** S
   shows up as a change that you didn't make;
 - a secret with fewer than 20 characters, or a number, under a name that says nothing.
 
-So look at the list before the first save of an app. [`kitroll add-mac`](cli.md#the-list-in-your-editor) opens it in
+So look at the list before the first save of an app. [`kitroll add`](cli.md#the-list-in-your-editor) opens it in
 your editor, with the names of an app's settings under its line, and what you delete there is never saved. A later
 [`kitroll save`](cli.md#save) lists each new setting before it asks. Two more things stand behind the rules:
 [gitleaks](https://github.com/gitleaks/gitleaks) scans every save, and the settings repo has to be private.
@@ -253,8 +253,8 @@ $ kitroll save
 Run these on this Mac, now and from then on? [y/N]
 ```
 
-- **Only `save` and `apply` ask,** once for all that are new, before they look at this Mac.
-- **`--approve-commands` of `save` and `apply` is a yes without the question.** It shows the commands too, and then runs
+- **Only `save`, `apply` and `restore` ask,** once for all that are new, before they look at this Mac.
+- **`--approve-commands` of these three is a yes without the question.** It shows the commands too, and then runs
   them. `--no-confirm` isn't one: it is only about the list of changes.
 - **An approval counts until one of the app's commands changes.** Then both are shown again.
 - **Without an approval, the rest goes on.** What the app exports waits, and the next `save` or `apply` asks again. To

@@ -32,7 +32,7 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 def desktop(github: GitHub, capsys: Capture) -> Machine:
     """A Mac that is set up, with nothing of its own."""
     mac = Machine(github, "desktop")
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     capsys.readouterr()
     return mac
 
@@ -130,7 +130,7 @@ def test_compare_finds_what_another_mac_has_by_its_old_name(
     laptop = Machine(github, "laptop")
     laptop.brew.renames('cask "viewer"', 'cask "viewer-desktop"')
     laptop.brew.run([*"brew bundle check --install --no-upgrade --file=-".split()], input=b'cask "viewer"\n')
-    assert laptop.run("add-mac", URL, "--name", "laptop", "--no-confirm") == 0
+    assert laptop.run("add", URL, "--name", "laptop", "--no-confirm") == 0
     assert github.files("laptop")["Brewfile"] == 'cask "viewer-desktop"\n'
     capsys.readouterr()
     assert laptop.run("compare", "desktop") == 0

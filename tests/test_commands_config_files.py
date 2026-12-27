@@ -21,7 +21,7 @@ def github(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GitHub:
 def saved(github: GitHub, capsys: Capture) -> Machine:
     """A Mac that has saved .zprofile."""
     mac = Machine(github, "desktop")
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
     mac.write(".zprofile", "saved\n")
     mac.keep(".zprofile")
     assert mac.run("save", "--no-confirm") == 0
@@ -60,7 +60,7 @@ def test_a_restore_leaves_a_file_that_isnt_on_the_list(github: GitHub, saved: Ma
     saved.user.rename(saved.user.with_name("old"))
     new = Machine(github, "desktop")
     new.write(".zprofile", "from an installer\n")
-    assert new.run("restore-mac", URL, "--no-confirm") == 0
+    assert new.run("restore", URL, "--no-confirm") == 0
     assert (new.user / ".zprofile").read_text() == "from an installer\n"
     # The step is to list it, and then the apply gets it
     new.keep(".zprofile")

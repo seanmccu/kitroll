@@ -4,7 +4,7 @@ Some of what makes up a Mac only a person can set up. `kitroll checklist` has it
 time, and opens the right page or pane for it. This page says what is on the list, and why kitroll leaves it to you.
 [cli.md](cli.md#checklist) has the command.
 
-`kitroll restore-mac` ends with the list. `kitroll apply` ends with one line that says how many steps there are.
+`kitroll restore` ends with the list. `kitroll apply` ends with one line that says how many steps there are.
 
 ```
 $ kitroll checklist

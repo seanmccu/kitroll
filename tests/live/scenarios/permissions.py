@@ -52,7 +52,7 @@ def check(world: World, results: Results) -> None:
     decide("screen_recording", {VIEWER: ALLOWED, EDITOR: REFUSED})
     decide("input_monitoring", {VIEWER: REFUSED, GONE: ALLOWED})
     others = [line for line in look() if START not in line and line.endswith(f"|{ALLOWED}")]
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     both, viewer = {app: APPS[app].stem for app in (EDITOR, VIEWER)}, {VIEWER: APPS[VIEWER].stem}
     wanted = {"accessibility": both, "screen_recording": viewer}
     results.check("a save has what was allowed, and nothing else", saved(world) == wanted, str(saved(world)))

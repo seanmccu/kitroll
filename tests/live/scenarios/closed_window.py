@@ -28,7 +28,7 @@ def check(world: World, results: Results) -> None:
     started, went_on = world.home / "started", world.home / "went-on"
     slow = f"touch '{started}'; sleep 10; touch '{went_on}'; {APPLY}"
 
-    world.kitroll("add-mac", world.url, "--name", MAC, "--no-confirm")
+    world.kitroll("add", world.url, "--name", MAC, "--no-confirm")
     world.keep(PROFILE)
     commands(world, SAVE, slow)
     profile, settings = world.write(PROFILE, SAVED), world.write(DATABASE, CHOSEN)

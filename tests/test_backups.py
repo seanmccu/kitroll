@@ -50,13 +50,13 @@ def saved(mac: Machine, capsys: Capture) -> Machine:
 
 
 def add(mac: Machine) -> None:
-    assert mac.run("add-mac", URL, "--name", "desktop", "--no-confirm") == 0
+    assert mac.run("add", URL, "--name", "desktop", "--no-confirm") == 0
 
 
 def replacement(github: GitHub) -> Machine:
     """Another Mac that is the desktop from now on, after a no to the apply. So it has no waiting list yet."""
     new = Machine(github, "new")
-    assert new.run("restore-mac", URL, "--name", "desktop", typed="n\n") == 0
+    assert new.run("restore", URL, "--name", "desktop", typed="n\n") == 0
     new.folder = new.home.repo / "machines/desktop"
     return new
 

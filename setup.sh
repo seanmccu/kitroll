@@ -24,7 +24,7 @@ TOOLS=(gh gitleaks mas uv)
 
 USAGE="usage: setup [<repo-url> [--name NAME]]
 
-Installs Homebrew, gh, gitleaks, mas, uv and kitroll, and signs in to GitHub. Then it runs kitroll restore-mac with the
+Installs Homebrew, gh, gitleaks, mas, uv and kitroll, and signs in to GitHub. Then it runs kitroll restore with the
 URL of your settings repo, and the name of the Mac in there that this one is. If this Mac is set up already, it runs
 kitroll apply. Without a URL it stops after the install."
 
@@ -205,13 +205,13 @@ set_up() {
     heading "$command, since this Mac is set up already. kitroll config shows as which one"
     kitroll apply || code=$?
   elif [ -n "$url" ]; then
-    command="kitroll restore-mac"
+    command="kitroll restore"
     heading "$command"
-    kitroll restore-mac "$url" ${name:+--name "$name"} || code=$?
+    kitroll restore "$url" ${name:+--name "$name"} || code=$?
   else
     heading "Installed. Set this Mac up with one of these"
-    item "kitroll add-mac <repo-url>: adds it to your settings repo as a new one, such as your first Mac"
-    item "kitroll restore-mac <repo-url> --name <name>: makes it one that the repo has"
+    item "kitroll add <repo-url>: adds it to your settings repo as a new one, such as your first Mac"
+    item "kitroll restore <repo-url> --name <name>: makes it one that the repo has"
     return
   fi
   [ "$code" != 130 ] || exit 130 # Ctrl+C

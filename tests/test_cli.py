@@ -85,9 +85,9 @@ def test_version_prints_the_name_and_version(argv: list[str], capsys: Capture) -
     [
         (["--help"], "usage: kitroll [", "how a Mac is set up"),
         (["config", "--help"], "usage: kitroll config", "Changes nothing."),
-        (["add-mac", "--help"], "usage: kitroll add-mac", "Add this Mac to the settings repo as a new one"),
-        (["restore-mac", "--help"], "usage: kitroll restore-mac", "Make this Mac one that the settings repo has"),
-        (["restore-mac", "--help"], "usage: kitroll restore-mac", "Nothing in the repo changes"),
+        (["add", "--help"], "usage: kitroll add", "Add this Mac to the settings repo as a new one"),
+        (["restore", "--help"], "usage: kitroll restore", "Make this Mac one that the settings repo has"),
+        (["restore", "--help"], "usage: kitroll restore", "Nothing in the repo changes"),
     ],
 )
 def test_help_says_what_it_is_for(argv: list[str], start: str, says: str, capsys: Capture) -> None:
@@ -115,13 +115,12 @@ def test_no_arguments_prints_the_help(home: Home, capsys: Capture) -> None:
         ["--no"],
         ["compare", "--take", "cask viewer"],  # from which Mac?
         # Only save and apply can approve commands
-        ["add-mac", "https://example.com/m.git", "--approve-commands"],
-        ["restore-mac", "https://example.com/m.git", "--approve-commands"],
+        ["add", "https://example.com/m.git", "--approve-commands"],
         ["compare", "desktop", "--approve-commands"],
         ["status", "--approve-commands"],
         # It doesn't say what somebody agrees to: the option is --no-confirm
-        ["add-mac", "https://example.com/m.git", "--yes"],
-        ["restore-mac", "https://example.com/m.git", "--yes"],
+        ["add", "https://example.com/m.git", "--yes"],
+        ["restore", "https://example.com/m.git", "--yes"],
         ["save", "--yes"],
         ["apply", "--yes"],
     ],

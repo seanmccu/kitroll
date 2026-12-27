@@ -1,5 +1,5 @@
-"""kitroll add-mac opens a list of what it is going to save in the user's editor. What they delete there is never saved:
-not by add-mac, and not by a later save. If they delete all of it, nothing is saved and the Mac isn't set up.
+"""kitroll add opens a list of what it is going to save in the user's editor. What they delete there is never saved:
+not by add, and not by a later save. If they delete all of it, nothing is saved and the Mac isn't set up.
 
 The editor is sed, set in git's settings as a user does, and somebody at a terminal answers the question after it."""
 
@@ -30,12 +30,12 @@ def check(world: World, results: Results) -> None:
     change(FINDER, {PATH_BAR: True})
 
     delete_in_the_editor(world, "^[^#]")
-    world.kitroll("add-mac", world.url, "--name", MAC, typed="y\n")
+    world.kitroll("add", world.url, "--name", MAC, typed="y\n")
     unused = world.commits() == 0 and not (world.home / ".kitroll/repo").exists()
     results.check("an empty list saves nothing, and leaves a Mac that isn't set up", unused)
 
     delete_in_the_editor(world, f"^{LEFT_OUT}")
-    world.kitroll("add-mac", world.url, "--name", MAC, typed="y\n")
+    world.kitroll("add", world.url, "--name", MAC, typed="y\n")
     settings = tomllib.loads(world.saved("settings.toml"))
     results.check("what stays in the list is saved", settings.get(DOCK, {}).get(SIZE) == 71.5, str(settings))
     results.check("what the user deleted isn't", PATH_BAR not in settings.get(FINDER, {}), str(settings))

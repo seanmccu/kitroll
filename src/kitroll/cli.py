@@ -42,28 +42,28 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="kitroll", description=DESCRIPTION, allow_abbrev=False)
     _add_common_options(p)
     names = p.add_subparsers(title="commands", dest="command", metavar="<command>")
-    add_mac = _add_command(names, "add-mac", "add this Mac to the settings repo as a new one, and save what is on it")
-    restore_mac = _add_command(
+    add = _add_command(names, "add", "add this Mac to the settings repo as a new one, and save what is on it")
+    restore = _add_command(
         names,
-        "restore-mac",
+        "restore",
         "make this Mac one that the settings repo has, and apply what it has. For a Mac that was wiped, or a new one "
         "in its place",
     )
-    for p_url in (add_mac, restore_mac):
+    for p_url in (add, restore):
         p_url.add_argument("url", metavar="<repo-url>", help="an HTTPS or SSH URL of a private git repo of yours")
-    add_mac.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
-    restore_mac.add_argument(
+    add.add_argument("--name", help="what this Mac is called: the name of its folder in the repo")
+    restore.add_argument(
         "--name",
         help="which Mac in the repo this one is. Not needed if there is only one. Nothing in the repo changes",
     )
     save = _add_command(names, "save", "show what changed on this Mac, ask, and save it to the settings repo")
     apply = _add_command(names, "apply", "show what the settings repo would change on this Mac, ask, and do it")
-    add_mac.add_argument(
+    add.add_argument(
         "--no-confirm", action="store_true", help="save all of what it lists, without an editor to take something out"
     )
-    for p_no_confirm, what in ((restore_mac, "apply"), (save, "save"), (apply, "apply")):
+    for p_no_confirm, what in ((restore, "apply"), (save, "save"), (apply, "apply")):
         p_no_confirm.add_argument("--no-confirm", action="store_true", help=f"{what} what it lists without asking")
-    for p_runs in (save, apply):
+    for p_runs in (restore, save, apply):
         p_runs.add_argument(
             approved.OPTION,
             action="store_true",
@@ -245,10 +245,10 @@ def run(
         note=lambda text: None if args.quiet else _message(progress, text),
         on_terminal=_is_terminal(sys.stdout),
     )
-    if args.command == "add-mac":
-        commands.add_mac(kitroll, args.url, args.name, no_confirm=args.no_confirm)
-    elif args.command == "restore-mac":
-        commands.restore_mac(kitroll, args.url, args.name, no_confirm=args.no_confirm)
+    if args.command == "add":
+        commands.add(kitroll, args.url, args.name, no_confirm=args.no_confirm)
+    elif args.command == "restore":
+        commands.restore(kitroll, args.url, args.name, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "save":
         commands.save(kitroll, no_confirm=args.no_confirm, approve=args.approve_commands)
     elif args.command == "apply":
