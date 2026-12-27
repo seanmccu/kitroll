@@ -22,6 +22,10 @@ A save writes down what Homebrew says is on this Mac (`brew bundle dump`):
 - **Homebrew says nothing if it can't ask one of those programs,** and its items are missing from the list. kitroll
   then doesn't take them for removed: they stay in the repo and wait, with the reason.
 
+In lists, what Homebrew is told about an item comes after its name, such as `trusted: true` or where a tap or a tool of
+uv is from: `tap you/tap: new: "https://example.com/you/tap.git", trusted: true`. A tap without an address is
+`https://github.com/you/homebrew-tap`.
+
 To leave one out, add its name to `skip` in [`kitroll.toml`](settings-repo.md#kitrolltoml).
 
 ## Apps you installed by hand
@@ -60,6 +64,13 @@ yours, or add it to `skip`.
   unless a new one can't do without a newer version of it.
 - **It never uninstalls an app.** One that is here and not in the repo is listed as not saved. That is also so if
   Homebrew is set to clean up after an install: see [the design](design.md#homebrew-installs-the-apps).
+- **It takes only lines as `brew bundle dump` writes them.** A `Brewfile` is Ruby, so any other line could run a
+  command. Homebrew never gets such a line, also not one with an option that dump doesn't write, such as `greedy` or
+  `postinstall`. It stays in the repo, and is a step of [the checklist](checklist.md): `Brewfile line 3`, with the line
+  itself. Correct it or remove it there. The other apps are installed.
+- **An app, a package or a tap is code itself.** Homebrew runs it, and
+  [the approval of commands](design.md#a-command-is-shown-before-it-runs) doesn't cover it. So look at the list before
+  you say yes, above all at a tap that you don't know.
 - **One app that fails doesn't stop the others.** It waits for the next apply, and kitroll shows what Homebrew said.
 - **It may ask for the administrator's password.** Apps that come as an installer package need it, and so do apps from
   the App Store. Without a terminal nobody can answer, so those fail and wait.

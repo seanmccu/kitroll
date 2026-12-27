@@ -91,6 +91,11 @@ def on_screen(value: object) -> str:
     return ("on" if value else "off") if isinstance(value, bool) else str(value)
 
 
+def printable(text: str) -> str:
+    """On one line, with a character that can't be seen written out."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in text)
+
+
 class Part(Protocol):
     @property
     def noun(self) -> str:

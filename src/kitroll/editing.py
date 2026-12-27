@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from kitroll import files
 from kitroll.compare import Comparison, counted
 from kitroll.errors import KitrollError
+from kitroll.parts import printable
 from kitroll.runner import Hidden, TerminalRunner
 
 HEAD = """\
@@ -96,7 +97,7 @@ def _entries(found: Comparison) -> Iterator[Entry]:
 
 
 def _line(name: str, about: str) -> str:
-    return _printable(f"{name}  # {about}" if about else name).strip()
+    return printable(f"{name}  # {about}" if about else name).strip()
 
 
 def _ways(entry: Entry) -> tuple[str, str]:
@@ -114,10 +115,5 @@ def _lines(text: str) -> Iterator[tuple[int, str]]:
 def _comment(text: str) -> str:
     """Lines that don't count. Not one long line: vi shows only the start of one that doesn't fit on the screen."""
     margin = "#     "
-    lines = textwrap.wrap(_printable(text), WIDTH, initial_indent=margin, subsequent_indent=margin)
+    lines = textwrap.wrap(printable(text), WIDTH, initial_indent=margin, subsequent_indent=margin)
     return "".join(f"{line}\n" for line in lines)
-
-
-def _printable(text: str) -> str:
-    """On one line, with a character that can't be seen written out."""
-    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in text)
