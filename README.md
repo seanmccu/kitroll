@@ -93,8 +93,9 @@ By design, and `kitroll status` can't point these out to you:
 - **Documents, photos and other files of your own.** That is what a backup is for.
 - **Config files you didn't list.** `kitroll status` names the usual ones it sees, not every file there is.
 - **macOS settings that aren't on kitroll's list.**
-  [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is. Those
-  of Apple's other apps come later, but for Safari's.
+  [macos-settings.md](https://github.com/seanmccu/kitroll/blob/main/docs/macos-settings.md) has every one that is.
+- **Settings of Apple's other apps,** such as Mail and Calendar. The list has those of Finder and Terminal, and one of
+  TextEdit's.
 - **Safari's settings, and which of its extensions are on.** The settings are few and quick to set by hand. Between Macs
   with one Apple Account, iCloud syncs bookmarks, tabs, history and profiles, and "Share across devices" in Safari's
   Extensions settings turns on the same extensions.
