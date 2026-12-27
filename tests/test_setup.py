@@ -25,6 +25,8 @@ MACS_OWN = {
     "open": "",
     "sleep": "exec /bin/sleep 0.1",
     "sudo": "",
+    "sw_vers": 'echo "${MACOS:-26.6.2}"',
+    "uname": 'echo "${SYSTEM:-Darwin arm64}"',
     "a-shell": '[ -e "$MAC/on-the-path" ] && [ "$PATH" = /usr/bin:/bin:/usr/sbin:/sbin ]',
 }
 LATER = {
@@ -52,8 +54,8 @@ if [ -e "$MAC/cut-off" ]; then
 fi
 [ ! -e "$MAC/broken-installer" ] && /bin/mkdir -p "$BREW" && /bin/cp "$LATER/brew" "$BREW"
 """
-# What the script starts again and again, or in the background
-UNCOUNTED = ("sudo -n", "sleep", "caffeinate")
+# What the script starts again and again, or in the background, and what only looks at the Mac
+UNCOUNTED = ("sudo -n", "sleep", "caffeinate", "sw_vers", "uname")
 
 
 class NewMac:
@@ -300,6 +302,28 @@ def test_wrong_usage_is_said_before_anything_runs(mac: NewMac, arguments: list[s
     done = mac.run(*arguments)
     assert done.returncode == 2 and f"setup: error: {why}" in done.stderr
     assert mac.called() == []
+
+
+@pytest.mark.parametrize(
+    ("made_up", "why"),
+    [
+        ({"SYSTEM": "Darwin x86_64"}, "kitroll needs a Mac with Apple silicon, and this is Darwin x86_64"),
+        ({"SYSTEM": "Linux aarch64"}, "kitroll needs a Mac with Apple silicon, and this is Linux aarch64"),
+        ({"MACOS": "15.7.3"}, "kitroll needs macOS 26 or newer, and this Mac has 15.7.3"),
+    ],
+)
+def test_a_mac_that_isnt_supported_is_told_so_before_anything_runs(
+    mac: NewMac, made_up: dict[str, str], why: str
+) -> None:
+    done = mac.run(URL, **made_up)
+    assert done.returncode == 1 and f"setup: error: {why}" in done.stderr
+    assert mac.called() == [] and done.stdout == ""
+
+
+@pytest.mark.parametrize("macos", ["26", "27.2.1", "28.0", "100.1"])
+def test_a_newer_macos_doesnt_stop_it(mac: NewMac, macos: str) -> None:
+    mac.with_full_disk_access()
+    assert mac.run(URL, MACOS=macos).returncode == 0
 
 
 def test_without_a_terminal_it_changes_nothing(mac: NewMac) -> None:

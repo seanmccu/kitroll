@@ -22,6 +22,8 @@ you choose it.
 
 **Nothing runs by itself.** You start each save and each apply, and both show what would change and ask first.
 
+**What it needs:** a Mac with Apple silicon, and macOS 26 or newer.
+
 **What it's not for:** Windows and Linux, documents and photos, and passwords, licenses or any other secret.
 
 ## Set up a new Mac

@@ -100,8 +100,9 @@ Never write a secret there, such as the license itself: the file is in the setti
 - **The addresses are for macOS 27.** The panes for the settings that need an administrator were each opened there once.
   So were the four for permissions and, of the lists of extensions, the one for network extensions. Those for camera,
   driver and endpoint security extensions are made the same way, and nobody has opened them yet. The address of the App
-  Store is from macOS's own files. The one for the firewall opens Network, with Firewall one click away. On another
-  macOS a pane can have another name, or a step can open another pane. The text says where to go.
+  Store is from macOS's own files. The one for the firewall opens Network, with Firewall one click away. Nobody has
+  tried them on macOS 26. There, and on a macOS after 27, a pane can have another name, or a step can open another
+  pane. The text says where to go.
 - **Accessibility can have another name,** so the step has both. macOS 27.2 calls it Device Control and Data Access.
   The [notes for 27.3](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes)
   split that into System & App Protection Override, and Accessibility.
