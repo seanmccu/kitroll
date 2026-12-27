@@ -69,9 +69,12 @@ def _compare(part: Part, folder: Path, skip: Collection[str], waiting: Mapping[s
     saved = {item.name: item for item in part.load(folder)}
     skipped = {name for name, item in saved.items() if is_named(item, skip)}
     why = {name: (waiting or {}).get(name, "") for name in saved if waiting is None or name in waiting}
-    # What kitroll.toml doesn't ask for is no more waited for than what is under skip: a save takes it out of the folder
+    # What may never be in the folder isn't waited for, and what kitroll.toml doesn't ask for is no more waited for than
+    # what is under skip: a save takes it out of the folder
     may_wait = {
-        name: reason for name, reason in why.items() if name not in skipped and not part.needs_first(saved[name])
+        name: reason
+        for name, reason in why.items()
+        if name not in skipped and not saved[name].to_remove and not part.needs_first(saved[name])
     }
     try:
         here = {item.name: item for item in part.read() if not is_named(item, skip)}
@@ -100,7 +103,7 @@ def compare_folders(parts: Sequence[Part], other: Path, folder: Path, skip: Coll
 
 def _compare_folders(part: Part, other: Path, folder: Path, skip: Collection[str]) -> Comparison:
     saved = {item.name: item for item in part.load(folder)}
-    there = {item.name: item for item in part.load(other) if not is_named(item, skip)}
+    there = {item.name: item for item in part.load(other) if not is_named(item, skip) and not item.to_remove}
     differences = tuple(
         Difference(name, there[name], saved.get(name))
         for name in sorted(there)
