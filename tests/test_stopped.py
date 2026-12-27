@@ -127,17 +127,17 @@ def test_a_signal_that_is_ignored_already_stops_nothing(monkeypatch: pytest.Monk
 
 
 def test_a_program_that_has_the_terminal_is_stopped_with_kitroll(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    waits: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """kill reaches only kitroll, and an editor would stay on the screen."""
     stopped = tmp_path / "stopped"
     code = (
-        "import os, signal, sys, time; "
-        "signal.signal(signal.SIGTERM, lambda *_: (open(sys.argv[1], 'w').close(), sys.exit())); "
-        "time.sleep(0.5); "  # until kitroll waits
+        "import os, signal, sys, time\n"
+        "signal.signal(signal.SIGTERM, lambda *_: (open(sys.argv[1], 'w').close(), sys.exit()))\n"
+        "while not os.path.exists(sys.argv[2]) and os.getppid() != 1: time.sleep(0.05)\n"  # until kitroll waits
         "os.kill(os.getppid(), signal.SIGTERM); time.sleep(30)"
     )
-    edit = [sys.executable, "-c", code, str(stopped)]
+    edit = [sys.executable, "-c", code, str(stopped), str(waits)]
     monkeypatch.setattr(cli, "run", lambda *_: SubprocessRunner().hand_over(edit))
     assert cli.main(["config"]) == 130
     eventually(stopped.exists)
