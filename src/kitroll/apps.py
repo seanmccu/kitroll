@@ -14,7 +14,7 @@ from kitroll import files, toml_file
 from kitroll.casks import Cask, apps_in, find_cask, read_tap_casks
 from kitroll.errors import KitrollError
 from kitroll.machine_file import MachineFile
-from kitroll.parts import Commands, Item, Place, Result, Step
+from kitroll.parts import Commands, Item, Place, Result, Step, printable
 from kitroll.runner import Runner
 
 FILE = "Brewfile"
@@ -23,8 +23,7 @@ CHECKLIST, DOWNLOAD = "checklist.toml", "download"  # the file, and the table in
 APPLICATIONS = Path("/Applications")
 # Where tools with an installer of their own go, and where those are that uv put there
 TOOLS, UVS_OWN = Path(".local/bin"), Path(".local/share/uv")
-# A kind, a name and perhaps options, as in: cask "you/tap/viewer", trusted: true
-LINE = re.compile(r'([a-z]+) "((?:[^"\\]|\\.)+)"(?:, .+)?')
+REFUSED = "Brewfile line"  # how the name of a line that kitroll doesn't take starts
 WEB_PAGE = re.compile(r"https?://[^/\s]\S*", re.IGNORECASE)
 # As macOS's own notification about updates has it, in macOS 27.2.1. The window has the sign-in too
 APP_STORE = Place("the App Store", "macappstore://showUpdatesPage")
@@ -40,6 +39,43 @@ ASKED = {
     "uv": ("uv",),
     "vscode": ("code", "codium", "cursor", "code-insiders"),
 }
+
+# A Brewfile is Ruby, so a line can be code. These are the lines that brew bundle dump writes on a Mac, as of Homebrew
+# 7.0.22 (dump in its bundle folder), and kitroll takes no other.
+# What a text can have in it: no #{...}, #$ or #@, which Ruby fills in
+IN_TEXT = r'[^"\\#]|\\.|#(?![{$@])'
+TEXT = f'"(?:{IN_TEXT})*"'
+TEXTS = rf"\[{TEXT}(?:, {TEXT})*\]"
+# Homebrew writes this in the place of the token itself, if a tap's address has it
+TOKEN = r'#\{ENV\.fetch\("HOMEBREW_GITHUB_API_TOKEN"\)\}'
+
+
+def _options(*options: str) -> str:
+    return f"(?:, (?:{'|'.join(options)}))*"
+
+
+def _table(entry: str) -> str:
+    return rf"\{{ {entry}(?:, {entry})* \}}"
+
+
+# What comes after the name, by the kind of line
+AFTER = {
+    "brew": _options(
+        f"args: {TEXTS}", "restart_service: :changed", "link: (?:true|false)", "pin: true", "trusted: true"
+    ),
+    "cargo": _options(f"source: {TEXT}"),
+    "cask": _options(f"args: {_table(f'(?:[a-z0-9_]+dir|language): {TEXT}')}", "pin: true", "trusted: true"),
+    "go": "",
+    "krew": "",
+    "mas": ", id: [1-9][0-9]*",  # without it, Homebrew takes none of the lines
+    "npm": "",
+    "tap": f'(?:, "(?:{IN_TEXT}|{TOKEN})*")?'
+    + _options("trusted: true", f"trusted: {_table(f'(?:formulae|casks|commands): {TEXTS}')}"),
+    "uv": _options(f"with: {TEXTS}", f"source: {TEXT}"),
+    "vscode": "",
+}
+LINES = {kind: re.compile(f'{kind} "((?:{IN_TEXT})+)"({after})') for kind, after in AFTER.items()}
+
 REASONS = 3  # how many lines of what Homebrew printed say why it didn't install something
 
 
@@ -59,7 +95,13 @@ class Apps:
         dump = ["brew", "bundle", "dump", "--no-describe", "--file=-"]
         # An update of Homebrew takes long, and status doesn't use the network
         done = self._runner.run(dump, env={"HOMEBREW_NO_AUTO_UPDATE": "1"})
-        listed = _items(done.stdout.decode("utf-8", "replace"), "what brew bundle dump printed")
+        listed = []
+        for number, line in _lines(done.stdout.decode("utf-8", "replace")):
+            item = _item(line)
+            if item is None:  # to leave it out would look like it is gone
+                where = "what brew bundle dump printed"
+                raise KitrollError(f"{where}: kitroll doesn't understand line {number}", unlogged=f": {line}")
+            listed.append(item)
         by_hand = list(self._by_hand([_name(item) for item in listed if _kind(item) == "cask"]))
         self._find_tools()
         return listed + by_hand
@@ -145,7 +187,8 @@ class Apps:
 
     def load(self, folder: Path) -> list[Item]:
         path, checklist = folder / FILE, folder / CHECKLIST
-        items = _items(path.read_text(encoding="utf-8"), str(path)) if path.exists() else []
+        lines = _lines(path.read_text(encoding="utf-8")) if path.exists() else ()
+        items = [_item(line) or _refused(number, line) for number, line in lines]
         downloads = (toml_file.read(checklist) or {}).get(DOWNLOAD, {})
         if not isinstance(downloads, dict) or not all(isinstance(name, str) for name in downloads.values()):
             raise KitrollError(f"{checklist}: {DOWNLOAD} must be a table with a name for each app")
@@ -165,6 +208,8 @@ class Apps:
         return ()
 
     def why_unsure(self, item: Item) -> str | None:
+        if item.name.startswith(REFUSED) and item.step:
+            return item.step.text  # or a save would take the line out of the folder
         programs = ASKED.get(_kind(item), ())
         if not programs or any(shutil.which(program) for program in programs):
             return None
@@ -181,18 +226,30 @@ def _web_page(address: str) -> Place | None:
     return Place("this page", address) if WEB_PAGE.fullmatch(address) and address.isprintable() else None
 
 
-def _items(text: str, where: str) -> list[Item]:
-    """The items of a Brewfile."""
-    items = []
+def _lines(text: str) -> Iterator[tuple[int, str]]:
+    """The lines of a Brewfile that count, each with its number."""
     for number, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
-        found = LINE.fullmatch(line.strip())
-        if found is None:
-            raise KitrollError(f"{where}: kitroll doesn't understand line {number}", unlogged=f": {line}")
-        name = re.sub(r"\\(.)", r"\1", found[2])
-        items.append(Item(f"{found[1]} {name}", line.strip()))
-    return items
+        if line.strip() and not line.strip().startswith("#"):
+            yield number, line.strip()
+
+
+def _item(line: str) -> Item | None:
+    """The item of a line, with what Homebrew is told about it, such as a tap's address. None if brew bundle dump
+    writes no such line."""
+    kind = line.partition(" ")[0]
+    found = LINES[kind].fullmatch(line) if kind in LINES else None
+    if found is None:
+        return None
+    name = re.sub(r"\\(.)", r"\1", found[1])
+    return Item(f"{kind} {name}", line, printable(found[2].removeprefix(", ")))
+
+
+def _refused(number: int, line: str) -> Item:
+    """A line in the settings repo that kitroll doesn't take. It is left to a person and never gets to Homebrew, and
+    the rest goes on without it."""
+    why = f"since a Brewfile can run commands, and line {number} isn't one that brew bundle dump writes"
+    step = Step("fix the Brewfile in the settings repo", why)
+    return Item(f"{REFUSED} {number}", line, printable(line), step=step)
 
 
 def _text(items: Sequence[Item]) -> str:

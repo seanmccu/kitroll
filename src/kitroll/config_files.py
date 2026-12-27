@@ -3,7 +3,7 @@ folder they are in files/, laid out as in the home folder."""
 
 import os
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
@@ -15,7 +15,7 @@ FOLDER = "files"
 FINDERS_OWN = ".DS_Store"  # Finder leaves one in every folder that somebody opens
 
 # Names that kitroll never takes, with why. A * stands for any text, also with a / in it, and upper and lower case are
-# the same, as they are on a Mac's disk
+# the same, as they are on a Mac's disk: here they are lower case
 SECRET = "it may hold a secret"
 MEMLOFT = "memloft syncs it, and two tools can't both write one file"
 REFUSED = {
@@ -29,9 +29,26 @@ REFUSED = {
         ".netrc",
         ".npmrc",
         ".pypirc",
+        ".pgpass",
+        ".my*.cnf",
+        ".curlrc",
+        ".wgetrc",
+        ".terraformrc",
+        ".m2/settings*.xml",
+        ".gradle/gradle.properties",
         ".git-credentials",
         ".config/gh/hosts.yml",
+        "*glab-cli/config.yml",
+        "*rclone.conf",
+        ".config/gcloud/*",
         ".config/1password/*",
+        ".config/op/*",
+        "library/keychains/*",
+        "library/cookies/*",
+        "*sh_history",
+        "*.history",
+        ".histfile",
+        ".zhistory",
         ".claude.json*",
         ".parsec/user.bin",
         "*.pem",
@@ -43,6 +60,7 @@ REFUSED = {
         "*id_ecdsa*",
         "*.env",
         "*.env.*",
+        "*.envrc",
         "*secret*",
         "*token*",
         "*credential*",
@@ -152,7 +170,11 @@ class ConfigFiles:
             why = "it is a link" if path.is_symlink() else _refused(name)
             if why:
                 raise KitrollError(f"{path}: kitroll doesn't take this file: {why}. Remove it from the settings repo")
-            items.append(_item(name, path))
+            item = _item(name, path)
+            if first := self.needs_first(item):  # read doesn't look at it, so an apply would replace it unseen
+                about = "to keep it. Otherwise the next save takes it out of the settings repo"
+                item = replace(item, step=Step(f"{first} in kitroll.toml", about))
+            items.append(item)
         return items
 
     def store(self, folder: Path, items: Sequence[Item]) -> None:
@@ -194,7 +216,11 @@ def _problem(home: Path, name: str) -> str | None:
         return "write it as a path in the home folder, such as .zprofile or .config/git/config"
     if (home / name).is_dir():
         return "it is a folder. List the files in it that you want to keep"
-    return _refused(name)
+    if why := _refused(name):
+        return why
+    home, real = home.resolve(), (home / name).resolve()
+    where = real.relative_to(home).as_posix() if real.is_relative_to(home) else real.name
+    return f"it leads to {where}: {why}" if (why := _refused(where)) else None
 
 
 def _refused(name: str) -> str | None:

@@ -91,6 +91,11 @@ def on_screen(value: object) -> str:
     return ("on" if value else "off") if isinstance(value, bool) else str(value)
 
 
+def printable(text: str) -> str:
+    """On one line, with a character that can't be seen written out."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in text)
+
+
 class Part(Protocol):
     @property
     def noun(self) -> str:
@@ -150,7 +155,8 @@ class Part(Protocol):
         ...
 
     def needs_first(self, item: Item) -> str | None:
-        """What the user has to change in this Mac's kitroll.toml before the part can take an item from another Mac's
-        folder, such as: add ".zprofile" to files. None if there is nothing. kitroll never writes that file. It is
-        logged, so it never has a value in it."""
+        """What the user has to change in this Mac's kitroll.toml before the part can take an item from a Mac's folder,
+        such as: add ".zprofile" to files. None if there is nothing. An item in this Mac's own folder that needs it
+        never waits, so the next save takes it out. kitroll never writes kitroll.toml. This is logged, so it never has a
+        value in it."""
         ...

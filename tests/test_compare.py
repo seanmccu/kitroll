@@ -351,3 +351,16 @@ def test_what_is_skipped_isnt_taken_from_another_mac(skip: str, left: list[str],
 
 def test_an_item_never_shows_its_value_by_accident() -> None:
     assert SECRET not in repr(Item("setting com.example.viewer key", SECRET, SECRET))
+
+
+@pytest.mark.parametrize("waits", [None, {"cup": "a step for a person"}])
+def test_what_kitroll_toml_doesnt_ask_for_never_waits(waits: dict[str, str] | None, tmp_path: Path) -> None:
+    shelf = Shelf({}, steps={"cup": "ask for it"})
+    shelf.first = {"cup": "ask for it"}
+    setup = Setup(tmp_path, shelf)
+    shelf.store(setup.folder, [Item("cup", "blue"), Item("plate", "white")])
+    waiting.write(setup.list, waits)
+    assert "cup" not in still_waiting(setup.compare())
+    assert setup.apply() == {"plate": None}
+    assert setup.save() == "1 thing" and saved(setup, shelf) == {"plate": "white"}
+    assert waiting.read(setup.list) == {}
