@@ -2,6 +2,7 @@
 With a stand-in for defaults and killall, so that nothing of this Mac's is read or changed."""
 
 import re
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from kitroll.errors import KitrollError
 from kitroll.macos_settings import MacosSettings, known
 from kitroll.nested import KINDS
 from kitroll.parts import NOT_KNOWN
+from kitroll.runner import CommandFailed, Completed
 
 DOCK, GLOBAL, SAVER = "com.apple.dock", "NSGlobalDomain", "com.apple.screensaver"
 BLUETOOTH = "com.apple.driver.AppleBluetoothMultitouch"
@@ -259,6 +261,37 @@ def test_each_domain_that_needs_full_disk_access_is_named_once(mac: Account, fol
         f"setting {accessibility}",
         f"setting currentHost {SAVER}",
     ]
+
+
+# A domain that can't be read
+
+
+class OneFails(Account):
+    """defaults can't export a domain if a text in it has a NUL character."""
+
+    fails = "com.apple.finder"
+
+    def run(self, args: Sequence[str], **more: Any) -> Completed:
+        if args[0] == "defaults" and "export" in args and self.fails in args:
+            raise CommandFailed("defaults export", "exit 1", "Error: Could not export domain")
+        return super().run(args, **more)
+
+
+def test_a_domain_that_cant_be_exported_waits_and_the_others_go_on(tmp_path: Path, folder: Path) -> None:
+    finder = f"setting {OneFails.fails}"
+    before = Account(tmp_path)
+    before.set(OneFails.fails, {"ShowPathbar": True})
+    save(before, folder)
+    mac = OneFails(tmp_path)
+    mac.set(DOCK, {"autohide": True})
+    waiting = save(mac, folder)
+    text = (folder / "settings.toml").read_text()
+    assert "ShowPathbar = true" in text and "autohide = true" in text
+    assert waiting == {f"{finder} ShowPathbar": "defaults export failed (exit 1)"}
+    found = compare([MacosSettings(mac)], folder, [], waiting)
+    assert gaps(found, []).keys() == {finder} and gaps(found, [finder]) == {}
+    # Full Disk Access wouldn't help
+    assert found[0].part.protected([]) == []
 
 
 # Apply
