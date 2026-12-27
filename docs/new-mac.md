@@ -48,8 +48,20 @@ dropped.
 **On a new Mac, something often waits at the end,** such as the settings of an app that its installer has just started:
 kitroll never quits an app. That is no error. kitroll says what waits and why, and `kitroll apply` goes on with it.
 
-**If new windows don't find `kitroll`,** the script says so. `uv tool update-shell` adds its folder to your `PATH`. The
-script doesn't do that itself, since it changes a file in your home folder that you may keep in the settings repo.
+## If the window doesn't find `kitroll`
+
+On a new Mac, the window that you ran the script in doesn't know yet where kitroll is. Then the script ends with the
+line to run first:
+
+```
+==> kitroll isn't on your PATH yet. To go on in this window, run this first
+    /opt/homebrew/bin/uv tool update-shell && exec /bin/zsh -l
+```
+
+- **The first half adds kitroll's folder to your `PATH`,** for every new window. The script doesn't do that itself,
+  since it changes a file in your home folder that you may keep in the settings repo. It is left out if new windows find
+  kitroll already.
+- **The second half starts your shell again,** in the same window. Opening a new window does the same.
 
 ## Over SSH
 
