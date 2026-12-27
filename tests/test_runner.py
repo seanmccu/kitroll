@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from kitroll import runner
 from kitroll.errors import KitrollError
 from kitroll.runner import CommandFailed, Completed, Hidden, NotInstalled, SubprocessRunner
 
@@ -88,19 +89,29 @@ def test_what_signs_in_to_a_host_is_hidden_in_a_url(logged: Logged) -> None:
     assert SECRET not in logged()
 
 
+def stopped(code: str, *args: str, ready: Path) -> None:
+    """Run it until it takes too long, which has to be after it is ready: it makes that file. On a slow machine it gets
+    more time for that."""
+    for seconds in (1, 5, 25):
+        with pytest.raises(CommandFailed, match=rf"no answer after {seconds} s\)$"):
+            SubprocessRunner().run(python(code, str(ready), *args), timeout=seconds)
+        if ready.exists():
+            return
+    raise AssertionError("it was never ready")
+
+
 def test_a_program_that_takes_too_long_is_stopped_with_what_it_started(tmp_path: Path) -> None:
     """The one it started holds a lock on a file for as long as it runs."""
     held = tmp_path / "held"
     held.touch()
     child = "import fcntl, sys, time; f = open(sys.argv[1], 'w'); fcntl.flock(f, 2); print('on', flush=True); "
     code = (
-        "import subprocess; child = subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2]], stdout=-1); "
-        "child.stdout.readline(); time.sleep(30)"
+        "import subprocess; child = subprocess.Popen([sys.executable, '-c', sys.argv[2], sys.argv[3]], stdout=-1); "
+        "child.stdout.readline(); open(sys.argv[1], 'w').close(); time.sleep(60)"
     )
-    with pytest.raises(CommandFailed, match=r"no answer after 3 s\)$"):
-        SubprocessRunner().run(python(code, f"{child}time.sleep(30)", str(held)), timeout=3)
+    stopped(code, f"{child}time.sleep(60)", str(held), ready=tmp_path / "ready")
     # It was killed, but the system can take a moment to end it. Left alone, it would run much longer than this waits
-    late = time.monotonic() + 10
+    late = time.monotonic() + 20
     with held.open() as file:
         while True:
             try:
@@ -111,13 +122,13 @@ def test_a_program_that_takes_too_long_is_stopped_with_what_it_started(tmp_path:
                 time.sleep(0.05)
 
 
-def test_a_program_that_is_stopped_can_clean_up_first(tmp_path: Path) -> None:
+def test_a_program_that_is_stopped_can_clean_up_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner, "STOP_SECONDS", 30)  # it is done much sooner, but not on every machine within 2
     code = (
-        "import signal; signal.signal(signal.SIGTERM, lambda *_: (open(sys.argv[1], 'w').close(), sys.exit())); "
-        "time.sleep(30)"
+        "import signal; signal.signal(signal.SIGTERM, lambda *_: (open(sys.argv[2], 'w').close(), sys.exit())); "
+        "open(sys.argv[1], 'w').close(); time.sleep(60)"
     )
-    with pytest.raises(CommandFailed):
-        SubprocessRunner().run(python(code, str(tmp_path / "cleaned")), timeout=3)
+    stopped(code, str(tmp_path / "cleaned"), ready=tmp_path / "ready")
     assert (tmp_path / "cleaned").exists()
 
 
@@ -131,15 +142,16 @@ def test_what_a_program_with_the_terminal_prints_isnt_in_kitrolls_output(
     assert "***: exit 3 after" in logged() and SECRET not in logged()
 
 
-def test_ctrl_c_is_for_the_program_that_has_the_terminal() -> None:
+def test_ctrl_c_is_for_the_program_that_has_the_terminal(waits: Path) -> None:
     """And so is the signal that the connection dropped: kitroll goes on, and takes away what it left."""
     before = [signal.getsignal(each) for each in (signal.SIGINT, signal.SIGHUP)]
     code = (
-        "import signal; time.sleep(0.5); "  # until kitroll waits
+        "import signal\n"
+        "while not os.path.exists(sys.argv[1]) and os.getppid() != 1: time.sleep(0.05)\n"  # until kitroll waits
         "os.kill(os.getppid(), signal.SIGINT); os.kill(os.getppid(), signal.SIGHUP); "
         "sys.exit(signal.getsignal(signal.SIGHUP) != signal.SIG_DFL)"
     )
-    assert SubprocessRunner().hand_over(python(code)) == 0
+    assert SubprocessRunner().hand_over(python(code, str(waits))) == 0
     assert [signal.getsignal(each) for each in (signal.SIGINT, signal.SIGHUP)] == before
 
 

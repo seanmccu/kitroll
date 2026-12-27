@@ -121,26 +121,31 @@ class SubprocessRunner:
         shown, started = _shown(args), time.monotonic()
         # What it prints goes where errors do, which is the terminal: kitroll's own output can go to a file.
         # Ctrl+C is for the program. And if the connection drops, it ends by that, and kitroll can clean up after it
-        with subprocess.Popen(args, stdout=2) as process, _ignored(signal.SIGINT, signal.SIGHUP):
-            code = process.wait()
+        with subprocess.Popen(args, stdout=2) as process:
+            try:
+                with _ignored(signal.SIGINT, signal.SIGHUP):
+                    code = process.wait()
+            except BaseException:  # kitroll was told to stop, and the program wasn't
+                process.terminate()
+                raise
         _ran(shown, f"exit {code}", started)
         return code
 
 
 @contextmanager
 def _ignored(*signals: signal.Signals) -> Iterator[None]:
-    """For kitroll only. A program that starts in here would ignore them too, so it has to run already."""
+    """For kitroll only. A program that starts in here would ignore them too, so it has to run already.
+
+    After an error they stay ignored: kitroll was stopped, and nothing may stop its cleanup (cli.py)."""
     before = {each: signal.signal(each, signal.SIG_IGN) for each in signals}
-    try:
-        yield
-    finally:
-        for each, handler in before.items():
-            signal.signal(each, handler)
+    yield
+    for each, handler in before.items():
+        signal.signal(each, handler)
 
 
 def _run(
     args: Sequence[str], input: bytes, env: Mapping[str, str], cwd: Path | None, timeout: float | None
-) -> "subprocess.CompletedProcess[bytes]":
+) -> subprocess.CompletedProcess[bytes]:
     """What subprocess.run does. But that stops only the program itself after the timeout, and git leaves the network
     to another one, which would keep running."""
     if timeout is None:
@@ -158,7 +163,7 @@ def _run(
     return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
 
 
-def _stop(process: "subprocess.Popen[bytes]") -> None:
+def _stop(process: subprocess.Popen[bytes]) -> None:
     """Stop a program and what it started. It is asked first: git then takes away its lock files and a half clone."""
     for how in (signal.SIGTERM, signal.SIGKILL):
         with suppress(ProcessLookupError, PermissionError):  # they are all gone. A Mac says so with the second one

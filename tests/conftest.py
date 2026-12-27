@@ -1,13 +1,14 @@
 import io
 import logging
 import os
+import subprocess
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import apples
 import pytest
 
-from kitroll import apps, full_disk_access, log, permissions, preferences
+from kitroll import apps, full_disk_access, log, permissions, preferences, progress
 from kitroll.home import Home
 
 
@@ -28,6 +29,13 @@ def started_by_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """So that no test depends on the app that it runs in, or on SSH."""
     monkeypatch.delenv(full_disk_access.STARTED_BY, raising=False)
     monkeypatch.delenv(full_disk_access.OVER_SSH, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def no_progress(monkeypatch: pytest.MonkeyPatch) -> None:
+    """So that no test depends on how fast the machine is: the line with the progress comes once a step takes a second,
+    also into a screen that a test compares. A test of that line sets its own delay."""
+    monkeypatch.setattr(progress, "DELAY_SECONDS", 3600)
 
 
 @pytest.fixture(scope="session")
@@ -69,6 +77,19 @@ def no_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def apples_files(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
     """Small versions of Apple's own files, so that no test depends on the macOS it runs on."""
     apples.install(tmp_path_factory.mktemp("Apple"), monkeypatch)
+
+
+@pytest.fixture
+def waits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A file that is there once kitroll waits for a program, so that the program can tell when to send it a signal."""
+    waits, wait = tmp_path / "waits", subprocess.Popen.wait
+
+    def waiting(process: subprocess.Popen[bytes], timeout: float | None = None) -> int:
+        waits.touch()
+        return wait(process, timeout)
+
+    monkeypatch.setattr(subprocess.Popen, "wait", waiting)
+    return waits
 
 
 @pytest.fixture

@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 from kitroll.errors import KitrollError
-from kitroll.parts import Commands, Item, Result, Step
+from kitroll.parts import Commands, Item, Part, Result, Step
 
 
 class Shelf:
@@ -63,6 +63,10 @@ class Shelf:
                 self.mac[item.name] = str(item.value)
                 yield Result(item.name)
 
+    def replaced(self, items: Sequence[Item]) -> list[Item]:
+        here = [(item, self.mac.get(item.name)) for item in items]
+        return [Item(item.name, value) for item, value in here if value is not None]
+
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> dict[str, Step]:
         self.told = [(item.name, why) for item, why in waits]
         return {name: self.by_hand[name] for name, _ in self.told if name in self.by_hand}
@@ -86,3 +90,7 @@ class Shelf:
 
     def needs_first(self, item: Item) -> str | None:
         return self.first.get(item.name)
+
+
+def keep_nothing(part: Part, items: Sequence[Item]) -> None:
+    """For an apply in a test that isn't about the backup."""

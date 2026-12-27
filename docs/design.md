@@ -173,7 +173,8 @@ it stays in the history. kitroll saves nothing without gitleaks, and doesn't cou
 
 gitleaks asks git what changed, and some git settings hide that from it: with colors in every output it finds
 nothing, and it skips what git calls binary. So git and gitleaks run without the user's own git settings in the clone,
-but for what reaches the network.
+but for what reaches the network. gitleaks also runs without a config that the user has in the environment: one with
+only their own rules would find nothing here.
 
 It can only scan what git has already stored. So after a save that found a secret, git keeps a copy of the file in the
 clone on this Mac, in no commit, until it cleans up by itself. A push never sends it.
@@ -193,18 +194,40 @@ The command says it: a save makes the folder match the Mac, and an apply makes t
 There is no comparison of three versions, and nothing to merge. What a save or an apply replaces is in git's history,
 or in a backup.
 
+### What a backup has
+
+An apply keeps what this Mac has in the place of each item, as it is. The part reads that again for the backup
+(`replaced`), and doesn't take it from the look before the question:
+
+- **A look leaves things out,** such as a value that may be private, or a Dock with a web page in it. An apply replaces
+  those too.
+- **A look gets old.** Somebody can edit a file while the question is open, and some apps store a change only as they
+  quit, which kitroll asks for at that point.
+- **Each part's backup comes right before that part starts,** and not all of them at the start: Homebrew can install for
+  minutes before the settings come.
+- **Without a backup, nothing is replaced.** If a part's backup fails, its items fail and wait, and the next part goes
+  on. An app export is the exception: an app that can't export
+  [gets its import all the same](#an-app-can-export-its-settings-itself).
+- **It never gets into what is compared,** where a save would put it in the settings repo. The list before the question
+  only takes the names, to say `changed` and not `new`.
+
 ### What waits
 
 An item waits if the folder has something this Mac never got: a new Mac before its first apply, or an app that couldn't
 be installed because nobody was signed in to the App Store. Without the waiting list, `waiting.json` in kitroll's home
 folder, such an item looks like one that was removed from the Mac, and the next save would take it out of the folder.
 
+- **What may never be in the repo goes with the next save,** also if it waits: for now, only what has
+  [a sign-in in an address](apps.md#what-is-saved). An apply leaves it to a person, and another Mac can't take it.
 - **An apply puts everything it is about to do on the list before it starts,** and takes off what is done. So one that
   is stopped halfway leaves the rest on it. [`compare`](#taking-something-from-another-mac) does the same with what was
   chosen.
 - **Without a list, everything in the folder that differs waits.** A new Mac that takes over the folder of an old one
   has none yet, so its first save can't empty that folder.
 - **An item leaves the list once the Mac has it,** however it got there.
+- **What `kitroll.toml` doesn't ask for never waits,** such as a config file that was taken off `files`. It is left to a
+  person, in case they want it back, and the next save takes it out of the folder, also after an apply. The apply
+  doesn't write it: a part reads only what is listed, so it would replace what it never saw, without a backup.
 - **What a part can't tell waits too.** Homebrew doesn't list App Store apps without the program `mas`, for example, and
   says nothing about it. Those would look like removed ones. But a save doesn't put them on the list: this Mac had them.
   Once kitroll can tell again, the next save takes what the Mac has by then. On the list, they would wait for an apply,
@@ -223,12 +246,12 @@ the rest, without knowing any part by name:
    step is logged as the reason, so it never has the value in it: the screen adds that after it. The part also says what
    somebody has to do first for an item that an apply couldn't get (`to_do`), such as to close an app.
 
-It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
-can [take one from another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get
-items, [what needs Full Disk Access](#full-disk-access-is-said-once), and
-[which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps:
-what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose,
-so it isn't one.
+It also gives [what an apply is about to replace](#what-a-backup-has), and says why it can't tell whether this Mac has
+an item, if that is so, what `kitroll.toml` needs before this Mac can [take one from
+another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get items, [what needs
+Full Disk Access](#full-disk-access-is-said-once), and [which commands from
+`kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps: what it sees on the Mac and
+doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose, so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
   at once, so an interface for one item at a time would only fit config files and settings.
@@ -322,8 +345,8 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
 - **`data/` has one file for each setting, and not one for each profile.** So no file is named after a profile, where a
   slash, or two names that differ only in case, would need rules. It is written with `plutil`, which sorts it and keeps
   the control characters in Terminal's keys. Python can't read or write those in XML.
-- **What kitroll can't read waits,** as for every part: a domain that macOS protects, or a value that makes no sense.
-  The other settings go on, and `status` names it.
+- **What kitroll can't read waits,** as for every part: a domain that macOS protects or that `defaults` can't export, or
+  a value that makes no sense. The other settings go on, and `status` names it.
 - **An apply never restarts an app that somebody works in,** also if a setting shows only after that. The list names the
   process for each setting, and a test keeps it to those that macOS starts again by itself.
 - **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
@@ -403,7 +426,19 @@ to kitroll either. [app-settings.md](app-settings.md#a-pair-of-commands) has the
 
 A command in `kitroll.toml` can do anything that the user can, and that file can come from another Mac, or from GitHub.
 So kitroll runs one only after it has shown it on the same Mac, and the user approved it. Everything else that it runs
-is its own.
+is its own, but for what Homebrew installs:
+
+- **A `Brewfile` can't run a command.** It is Ruby, so a line in it could be any code, and Homebrew runs that already
+  when it reads the file. kitroll gives Homebrew only lines of the form that `brew bundle dump` writes, with plain
+  values. Any other line is a step for a person, as a setting is that kitroll doesn't know: it stays in the repo, and
+  the rest goes on. An error would stop every command because of one line, and without the line a save would take it out
+  of the repo.
+- **An app or a tap is code of its own,** and an approval of commands doesn't cover it. A cask, a formula or a package
+  can run what it wants when it is installed, and a tap is somebody's own code for Homebrew. So whoever can change the
+  settings repo can have a Mac install something that does harm. What an apply installs is in its list, with what
+  Homebrew is told about it, such as the address of a tap and that it is trusted. With `--no-confirm` nobody is asked.
+
+About the commands in `kitroll.toml`:
 
 - **What was approved is a file of this Mac's,** `~/.kitroll/approved.json`, and never in the settings repo. Otherwise
   whoever can change the commands there could approve them too.

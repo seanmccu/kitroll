@@ -46,9 +46,11 @@ Mac's folder in it, and only uses the branch `main`.
 | it both here and on GitHub | stops. Put what you want to keep in the one here, and undo the change on GitHub |
 | another file in this Mac's folder | puts it back at the next save, apply or compare |
 | anything else, such as a README, `.gitleaksignore` or another Mac's folder | stops until you commit and push it, or undo it |
+| a folder in this Mac's folder into a link, such as `files/` | stops until you remove the link and commit and push that. A save would write where it leads, such as to another Mac's folder |
 
 - **Your git settings only count for reaching the repo,** such as how you sign in. Hooks, signing, line endings and
-  ignored files don't, also not those in a `.gitignore` or `.gitattributes` in the repo.
+  ignored files don't, also not those in a `.gitignore` or `.gitattributes` in the repo. A config for gitleaks that you
+  have in `GITLEAKS_CONFIG` or `GITLEAKS_CONFIG_TOML` doesn't count either.
 - **Each commit of kitroll's is by the Mac,** with its name and the address `kitroll@localhost`.
 - **What you commit yourself isn't scanned for secrets.** kitroll scans what it commits.
 
@@ -107,19 +109,24 @@ These are errors, and all of them are shown at once, by the name of the key and 
 The files under `files` in `kitroll.toml` are copied as they are, to `files/` and back. So is whether a file can be run.
 A file that is a link is saved as what it links to, and an apply changes that and leaves the link.
 
+**A file in `files/` that isn't under `files` any more is never written to the Mac.** The next save takes it out of the
+folder. Until then, it is a step of [the checklist](checklist.md), in case you want to list it again.
+
 kitroll doesn't take these. They are errors that say why:
 
 | Name | Why |
 |---|---|
-| anything in `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube` or `.config/1Password` | it may hold a secret |
-| `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials`, `.docker/config.json`, `.config/gh/hosts.yml`, `.claude.json`, `.parsec/user.bin` | it may hold a secret |
-| a key or certificate, such as `*.pem`, `*.key` or `*id_ed25519*`, an `.env` file, and a name with `secret`, `token`, `credential` or `password` in it | it may hold a secret |
+| anything in `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.config/1Password`, `.config/op`, `.config/gcloud`, `Library/Keychains` or `Library/Cookies` | it may hold a secret |
+| `.netrc`, `.npmrc`, `.pypirc`, `.pgpass`, `.my.cnf`, `.curlrc`, `.wgetrc`, `.terraformrc`, `.git-credentials`, `.docker/config.json`, `.config/gh/hosts.yml`, glab's `config.yml`, `rclone.conf`, `.m2/settings.xml`, `.gradle/gradle.properties`, `.claude.json`, `.parsec/user.bin` | it may hold a secret |
+| the history of a shell, such as `.zsh_history` | it may hold a secret |
+| a key or certificate, such as `*.pem`, `*.key` or `*id_ed25519*`, an `.env` or `.envrc` file, and a name with `secret`, `token`, `credential` or `password` in it | it may hold a secret |
 | `CLAUDE.md`, rules, skills and project memories in `.claude` | [memloft](https://github.com/seanmccu/memloft) syncs them, and two tools can't both write one file. Claude Code's `settings.json` can be listed |
 | anything in `.kitroll` | each Mac has its own |
 | a folder | list the files in it that you want to keep |
+| a link to any of these, or into the clone of the settings repo | what holds for where it leads. A save or an apply puts back what is in the clone, and would undo what you changed through the link. Put a copy of the file there in its place |
 
-A name can't tell what is in a file, so gitleaks scans what is in it too. Neither finds everything: read a file before
-you list it.
+A name can't tell what is in a file, so gitleaks scans what is in it too. Neither finds everything, and
+[gitleaks skips some files and lines](#what-gitleaks-skips): read a file before you list it.
 
 ## The files kitroll writes
 
@@ -272,6 +279,21 @@ first four.
   stays as it is. The extensions need no access.
 - **kitroll saves nothing else that apps may use,** such as the camera, the microphone or your calendar. Most apps ask
   for that by themselves.
+
+## What gitleaks skips
+
+[gitleaks](https://github.com/gitleaks/gitleaks) scans every save, but not all of it. A secret in one of these is saved,
+and nothing says so:
+
+- **A line with `gitleaks:allow` in it,** such as in a comment that you wrote for another repo.
+- **Some files, by their name,** whatever is in them: images, fonts, PDFs, Word and Excel files, files that end in
+  `.bin` or `.exe`, `package-lock.json` and some other lock files, `go.mod`, `gitleaks.toml`, and anything in a
+  `node_modules` folder. The whole list is in
+  [gitleaks' own config](https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml), in `paths` under
+  `[allowlist]`.
+
+**A `.gitleaks.toml` at the top of the settings repo** takes the place of gitleaks' own rules in every save. Without
+`useDefault = true` under `[extend]` in it, gitleaks looks for nothing but what the file names.
 
 ## When gitleaks takes something harmless for a secret
 

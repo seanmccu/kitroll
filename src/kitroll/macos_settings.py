@@ -107,9 +107,10 @@ class MacosSettings:
         """The settings of a domain that somebody chose."""
         try:
             here = preferences.read(self._runner, _bare(domain), this_mac_only=domain.startswith(ONE_MAC))
-        except preferences.Protected as e:
+        except KitrollError as e:
             self._unsure[f"{KIND} {domain}"] = str(e)
-            self._protected.add(f"{KIND} {domain}")
+            if isinstance(e, preferences.Protected):
+                self._protected.add(f"{KIND} {domain}")
             return {}
         changed: dict[str, object] = {}
         for name, setting in self._names(domain, here):
@@ -145,21 +146,20 @@ class MacosSettings:
         kinds = (setting for shape, setting in settings.items() if "*" in shape and fnmatch.fnmatchcase(name, shape))
         return settings.get(name) or next(kinds, None)
 
+    def _settings(self, domain: str, items: Sequence[Item]) -> dict[str, Setting]:
+        """What the list says about the settings that these items of a domain are of."""
+        return {name: setting for _, name in map(_split, items) if (setting := self._setting(domain, name))}
+
     def to_close(self, items: Sequence[Item]) -> Sequence[str]:
         return ()
 
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
-        domains: dict[str, list[Item]] = {}
-        for item in items:
-            domains.setdefault(_split(item)[0], []).append(item)
         restart = set()
-        for domain, wanted in domains.items():
+        for domain, wanted in _by_domain(items).items():
             one_mac = domain.startswith(ONE_MAC)
             try:
                 here = preferences.read(self._runner, _bare(domain), this_mac_only=one_mac)
-                settings = {
-                    name: setting for _, name in map(_split, wanted) if (setting := self._setting(domain, name))
-                }
+                settings = self._settings(domain, wanted)
                 new, missing = _with_items(settings, here, wanted)
                 values = {name: value for name, value in new.items() if name not in here or here[name] != value}
                 if values:
@@ -175,6 +175,22 @@ class MacosSettings:
         # Once each, at the end. killall fails if there is no such process, which is fine: it gets them when it starts
         for process in sorted(restart - {""}):
             self._runner.run(["killall", process], check=False)
+
+    def replaced(self, items: Sequence[Item]) -> list[Item]:
+        replaced = []
+        for domain, wanted in _by_domain(items).items():
+            try:
+                here = preferences.read(self._runner, _bare(domain), this_mac_only=domain.startswith(ONE_MAC))
+            except KitrollError:
+                continue  # an apply reads it first too, so it replaces nothing
+            settings = self._settings(domain, wanted)
+            new, _ = _with_items(settings, here, wanted)
+            for item in wanted:
+                kind = settings[_split(item)[1]].kind
+                old = _there(kind, here, item)
+                if old is not None and old != _there(kind, new, item):
+                    replaced.append(_as_it_is(item, old))
+        return replaced
 
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         return {}
@@ -258,6 +274,13 @@ def _split(item: Item) -> tuple[str, str]:
     return item.group.removeprefix(f"{KIND} "), name
 
 
+def _by_domain(items: Sequence[Item]) -> dict[str, list[Item]]:
+    domains: dict[str, list[Item]] = {}
+    for item in items:
+        domains.setdefault(_split(item)[0], []).append(item)
+    return domains
+
+
 def _path(item: Item) -> list[str]:
     """Where an item is in its domain. In a name on the list, what is after a / is in the dictionary before it."""
     name = _split(item)[1]
@@ -270,6 +293,28 @@ def _at(here: Mapping[str, Any], name: str) -> Any:
     for key in name.split("/"):
         value = value.get(key) if isinstance(value, dict) else None
     return value
+
+
+def _there(kind: str, here: Mapping[str, Any], item: Item) -> Any:
+    """What is in the place of an item, as it is. None if nothing is."""
+    value: Any = here
+    for key in _path(item):
+        if isinstance(value, list) and kind in nested.LISTED:
+            return nested.one(kind, value, key)
+        if not isinstance(value, dict):
+            return value  # something that isn't as kitroll knows it, and that the item replaces as a whole
+        value = value.get(key)
+    return value
+
+
+def _as_it_is(item: Item, value: object) -> Item:
+    """An item for a backup. What doesn't fit in settings.toml goes in a property list."""
+    if isinstance(item.value, Entry):
+        value = Entry(item.value.setting, item.value.key, value, None)
+    elif not toml_file.fits(value):
+        name = _split(item)[1]
+        value = Entry(name, name, value, None)
+    return Item(item.name, value, group=item.group)
 
 
 def _with_items(

@@ -26,7 +26,7 @@ with hold(Path(sys.argv[1])):
 
 
 @contextmanager
-def another_kitroll(lock: Path, done: Path) -> Iterator["subprocess.Popen[str]"]:
+def another_kitroll(lock: Path, done: Path) -> Iterator[subprocess.Popen[str]]:
     """Another process, from when it has the lock."""
     args = [sys.executable, "-c", FIRST, str(lock), str(done)]
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:

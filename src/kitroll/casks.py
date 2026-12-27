@@ -65,12 +65,28 @@ def apps_in(folder: Path) -> list[App]:
     return [app for app in apps if not (app.identifier or "").startswith(APPLES_OWN)]
 
 
+def app_store_apps_in(folder: Path) -> set[str]:
+    """The names of the apps there that have a receipt of the App Store, also of Apple's own."""
+    return {path.stem for path in _bundles(folder) if _has_receipt(path)}
+
+
+def read_renames(runner: Runner) -> dict[str, str]:
+    """What casks and formulae are called now, by their old names, both with the kind: cask docker is cask
+    docker-desktop. Empty if Homebrew has no such data: a new Mac gets it with the first install."""
+    try:
+        data = _data(_file(runner))
+        renames = {"brew": data["formula_renames"], "cask": data["cask_renames"]}
+        return {f"{kind} {old}": f"{kind} {new}" for kind, names in renames.items() for old, new in names.items()}
+    except (KitrollError, ValueError, KeyError, TypeError, AttributeError) as e:
+        _log.debug(f"no new names of casks and formulae: {type(e).__name__}")
+        return {}
+
+
 def read_casks(runner: Runner) -> list[Cask]:
     """All of Homebrew's casks. Raises a KitrollError if its file isn't there, or isn't in the format known here."""
-    path = _newest(Path(runner.run(["brew", "--cache"]).stdout.decode().strip()))
+    path = _file(runner)
     try:
-        # The first line is a header, with a signature. The rest is the data
-        data = json.loads(path.read_bytes().partition(b"\n")[2])
+        data = _data(path)
         casks = [_cask(token, cask) for token, cask in data["casks"].items()]
         if not any(cask.apps for cask in casks) or not any(cask.removes for cask in casks):
             raise ValueError("no cask has an app, or none has steps to remove it")
@@ -114,9 +130,7 @@ def _bundles(folder: Path) -> Iterator[Path]:
 
 
 def _app(path: Path) -> App:
-    contents = path / "Contents"
-    # os.path.isdir, since Path.is_dir can raise an error for an app that can't be read
-    return App(path, path.stem, _identifier(contents / "Info.plist"), os.path.isdir(contents / "_MASReceipt"))
+    return App(path, path.stem, _identifier(path / "Contents/Info.plist"), _has_receipt(path))
 
 
 def _identifier(plist: Path) -> str | None:
@@ -128,8 +142,19 @@ def _identifier(plist: Path) -> str | None:
     return identifier if isinstance(identifier, str) and identifier else None
 
 
-def _newest(cache: Path) -> Path:
+def _has_receipt(app: Path) -> bool:
+    # os.path.isdir, since Path.is_dir can raise an error for an app that can't be read
+    return os.path.isdir(app / "Contents/_MASReceipt")
+
+
+def _data(path: Path) -> Any:
+    # The first line is a header, with a signature. The rest is the data
+    return json.loads(path.read_bytes().partition(b"\n")[2])
+
+
+def _file(runner: Runner) -> Path:
     """The file that Homebrew uses now. After an upgrade of macOS it starts a new one, and the old one can stay."""
+    cache = Path(runner.run(["brew", "--cache"]).stdout.decode().strip())
     files = sorted(cache.glob(DATA), key=lambda path: path.stat().st_mtime)
     if not files:
         raise KitrollError(f"Homebrew has no list of its casks in {cache} yet. To make it fetch one, run {FETCH}")
