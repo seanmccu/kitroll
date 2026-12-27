@@ -17,10 +17,11 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # a merge doesn't stop the run of the one before
 
 env:
   # gitleaks: to update, change both lines (the checksum is in the release's gitleaks_<version>_checksums.txt)
+  # renovate: datasource=github-releases depName=gitleaks/gitleaks
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
@@ -31,17 +32,13 @@ jobs:
 
   python:
     # kitroll is for Macs. Its tests run on Linux too, since they use no real setting or app. With the Python in
-    # .python-version, and on Linux also with 3.12, the oldest pyproject.toml allows. Then the package is built and run
-    # from its wheel, outside the checkout, as a user would install it.
-    name: "Python ${{ matrix.python || 'from .python-version' }} (${{ matrix.system }})"
+    # .python-version, the oldest pyproject.toml allows. Then the package is built and run from its wheel, outside the
+    # checkout, as a user would install it.
+    name: "Python from .python-version (${{ matrix.system }})"
     strategy:
       fail-fast: false
       matrix:
         system: [linux, macos]
-        python: [""]
-        include:
-          - system: linux
-            python: "3.12"
     runs-on: [self-hosted, "runshed-${{ matrix.system }}"]
     timeout-minutes: 15
     defaults:
@@ -55,13 +52,10 @@ jobs:
         with:
           version: 0.13.10
           enable-cache: false
-      # uv installs the Python in .python-version (or UV_PYTHON) and the tools in uv.lock; --locked fails if uv.lock
+      # uv installs the Python in .python-version and the tools in uv.lock; --locked fails if uv.lock
       # is out of date
       - name: ruff, mypy and pytest
-        env:
-          PYTHON: ${{ matrix.python }}
         run: |
-          if [ -n "$PYTHON" ]; then export UV_PYTHON="$PYTHON"; fi
           uv sync --locked
           uv run --locked python --version
           uv run --locked ruff check
@@ -69,10 +63,7 @@ jobs:
           uv run --locked mypy
           uv run --locked pytest
       - name: Installed from its wheel, outside the checkout
-        env:
-          PYTHON: ${{ matrix.python }}
         run: |
-          if [ -n "$PYTHON" ]; then export UV_PYTHON="$PYTHON"; fi
           uv build --wheel -o "$RUNNER_TEMP/wheels"
           cd "$RUNNER_TEMP"
           uvx --isolated --from wheels/kitroll-*.whl kitroll --version | tee version.txt
@@ -91,7 +82,7 @@ jobs:
       - name: gitleaks (whole history)
         run: |
           tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSL -o "$RUNNER_TEMP/$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/${tarball}" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .
