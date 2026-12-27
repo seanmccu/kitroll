@@ -4,6 +4,7 @@ docs/design.md. It works on any Part, prints nothing and knows nothing of git.""
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import MappingProxyType
 
 from kitroll import waiting as waiting_list
 from kitroll.errors import KitrollError
@@ -188,10 +189,11 @@ def apply(
     keep: Callable[[Part, Sequence[Item]], None],
     on_result: Callable[[Result], None],
     wanted: Callable[[str], bool] = lambda _: True,
+    held: Mapping[str, str] = MappingProxyType({}),
 ) -> list[Comparison]:
     """Make this Mac match its folder, but for what only this Mac has. waiting is the file of the waiting list, which
     has what is left after it. With wanted, only those items are done, by name. The others stay as they are, and what
-    of them waits still does, for the same reason.
+    of them waits still does, for the same reason. What is held isn't done either, and waits, each with why.
 
     keep gets the items that a part is about to do, to back up what they replace. If it raises an error, the part does
     none of them. on_result gets what came of each item that kitroll can do.
@@ -202,8 +204,8 @@ def apply(
     todo: list[tuple[Part, list[Item]]] = []
     for comparison in comparisons:
         items = [d.saved for d in comparison.differences if d.for_apply and d.saved is not None and wanted(d.name)]
-        left |= {item.name: item.step.text if item.step else INTERRUPTED for item in items}
-        todo.append((comparison.part, [item for item in items if not item.step]))
+        left |= {item.name: item.step.text if item.step else held.get(item.name, INTERRUPTED) for item in items}
+        todo.append((comparison.part, [item for item in items if not item.step and item.name not in held]))
     # Before anything changes: if this is stopped halfway, a save must not take the rest for something that is gone
     waiting_list.write(waiting, left)
     try:

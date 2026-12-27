@@ -1,20 +1,22 @@
 """Apps: what Homebrew's list says, what it is asked to install, what was installed without it, and what is in the
 files. With a stand-in for Homebrew, so that nothing is installed."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 from brew import Brew
 from bundles import install
 from shelf import keep_nothing
 
-from kitroll.apps import Apps
+from kitroll.apps import SIGNED_IN, Apps
 from kitroll.casks import read_casks
 from kitroll.compare import apply, compare, still_waiting, store
 from kitroll.errors import KitrollError
 from kitroll.machine_file import App, MachineFile
 from kitroll.parts import Item, Place, Result, Step
+from kitroll.runner import Completed
 
 # One of each form that Homebrew writes
 LINES = {
@@ -40,7 +42,10 @@ def part_of(brew: Brew, choices: MachineFile | None = None) -> Apps:
 
 def items(*names: str) -> list[Item]:
     lines = [LINES.get(name, '{} "{}"'.format(*name.split(" ", 1))) for name in names]
-    return [Item(name, line, line.partition('", ')[2]) for name, line in zip(names, lines, strict=True)]
+    return [
+        Item(name, line, line.partition('", ')[2], need=SIGNED_IN if name.startswith("mas ") else None)
+        for name, line in zip(names, lines, strict=True)
+    ]
 
 
 def test_what_homebrew_lists_is_saved_in_its_own_format(brew: Brew, tmp_path: Path) -> None:
@@ -189,6 +194,21 @@ def test_one_that_fails_doesnt_stop_the_others_and_says_why(brew: Brew) -> None:
     # Nothing names this one, so it gets the errors there are
     assert str(third.problem) == "Homebrew didn't install it (is somebody signed in to the App Store?)"
     assert third.problem and third.problem.unlogged.count("Error: ") == 2
+
+
+def test_the_app_store_comes_last_and_by_itself(brew: Brew, monkeypatch: pytest.MonkeyPatch) -> None:
+    """mas can wait there forever. What is stopped with Ctrl+C then has the others already."""
+
+    def run(args: Sequence[str], *, input: bytes = b"", **options: Any) -> Completed:
+        if b"mas " in input:
+            raise KeyboardInterrupt
+        return Brew.run(brew, args, input=input, **options)
+
+    monkeypatch.setattr(brew, "run", run)
+    results = part_of(brew).apply(items("cask viewer", "mas App", "uv tool"))
+    assert [next(results), next(results)] == [Result("cask viewer"), Result("uv tool")]
+    with pytest.raises(KeyboardInterrupt):
+        next(results)
 
 
 def test_one_that_fails_without_a_word(brew: Brew) -> None:

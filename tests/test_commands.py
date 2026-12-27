@@ -1581,7 +1581,7 @@ def test_a_save_after_a_compare_that_was_stopped_takes_nothing_out(
 ) -> None:
     """With Ctrl+C after the folder has it, and before this Mac does."""
 
-    def stop(*_: object) -> None:
+    def stop(*_: object, **__: object) -> None:
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
@@ -2618,8 +2618,8 @@ PRIVACY = "System Settings > Privacy & Security"
 
 @pytest.fixture
 def wiped(github: GitHub, exported: Machine, capsys: Capture) -> Machine:
-    """A Mac that isn't set up again yet after it was wiped. What it had can't all come back with one apply: nobody is
-    signed in to the App Store, the editor runs, and what the viewer exported can't be imported."""
+    """A Mac that isn't set up again yet after it was wiped. What it had can't all come back with one apply: the App
+    Store doesn't give its app, the editor runs, and what the viewer exported can't be imported."""
     exported.brew.here = ['cask "editor"', 'cask "viewer"', 'mas "broken-notes", id: 1']
     with_apps(exported, viewer={}, editor={"theme": "dark", "width": 4})
     exported.brew.here = [*exported.brew.here, 'mas "broken-notes", id: 1']
@@ -2639,8 +2639,8 @@ def wiped(github: GitHub, exported: Machine, capsys: Capture) -> Machine:
 
 
 def restore(mac: Machine, *options: str, typed: str, all_on_screen: bool = True) -> int:
-    """Run restore-mac with a yes to its commands and to its apply, and then type this."""
-    return mac.run("restore-mac", URL, *options, typed=f"y\ny\n{typed}", all_on_screen=all_on_screen)
+    """Run restore-mac with a yes to its commands, to its apply and to the App Store, and then type this."""
+    return mac.run("restore-mac", URL, *options, typed=f"y\ny\ny\n{typed}", all_on_screen=all_on_screen)
 
 
 def test_restore_mac_ends_with_the_checklist_and_what_waits_is_on_it(wiped: Machine) -> None:
@@ -2700,6 +2700,66 @@ def test_what_waits_leaves_the_checklist_once_this_mac_has_it(wiped: Machine, ca
     assert capsys.readouterr().out == "==> Nothing to apply\n"
 
 
+NOTES = 'mas "Notes", id: 1'
+SIGNED_IN = "Is somebody signed in to the App Store on this Mac? If not, its apps wait, and the rest goes on. [y/N] "
+NOT_APPLIED = "    !! not applied: mas Notes. For that, somebody has to sign in to the App Store first. "
+
+
+@pytest.fixture
+def with_store_app(saved: Machine, new: Machine, capsys: Capture) -> Machine:
+    """A new Mac that is set up, and that nothing was applied to yet. It should get two apps, one from the App Store."""
+    saved.brew.here = ['cask "viewer"', NOTES]
+    assert saved.run("save", "--no-confirm") == 0
+    assert new.run("restore-mac", URL, typed="n\n") == 0
+    capsys.readouterr()
+    return new
+
+
+def test_without_a_sign_in_the_apps_from_the_app_store_wait_and_the_rest_goes_on(
+    with_store_app: Machine, github: GitHub, capsys: Capture
+) -> None:
+    """mas would wait for the sign-in, and everything after it too."""
+    mac = with_store_app
+    assert mac.run("apply", typed="y\nn\n") == 0
+    out = capsys.readouterr().out
+    assert SIGNED_IN in mac.screen.getvalue() and NOT_APPLIED in out and "FAIL" not in out
+    assert "    ok cask viewer\n" in out and "    ok file .zprofile\n" in out
+    assert mac.brew.asked == ['cask "viewer"']
+    # It isn't taken for removed, and the checklist has the sign-in
+    assert mac.run("save", "--no-confirm") == 0 and NOTES in github.files("desktop")["Brewfile"]
+    assert mac.run("checklist") == 0
+    assert "sign in to the App Store\n    to get Notes\n" in capsys.readouterr().out
+    # Once somebody is
+    assert mac.run("apply", typed="y\ny\n") == 0
+    assert mac.brew.asked == ['cask "viewer"', NOTES] and waiting.read(mac.home.waiting) == {}
+
+
+@pytest.mark.parametrize("typed", [None, "y\ny\n"], ids=["in a script", "at a terminal"])
+def test_no_confirm_doesnt_say_that_somebody_is_signed_in(
+    typed: str | None, with_store_app: Machine, capsys: Capture
+) -> None:
+    mac = with_store_app
+    assert mac.run("apply", "--no-confirm", typed=typed) == 0
+    assert NOT_APPLIED in capsys.readouterr().out and SIGNED_IN not in mac.screen.getvalue()
+    assert mac.brew.asked == ['cask "viewer"']
+
+
+def test_nothing_is_applied_without_an_answer_about_the_app_store(with_store_app: Machine) -> None:
+    """After Ctrl+D."""
+    assert with_store_app.run("apply", typed="y\n") == 1
+    assert "needs an answer" in with_store_app.screen.getvalue() and with_store_app.brew.asked == []
+
+
+@pytest.mark.parametrize(("typed", "asked"), [("y\n", [NOTES]), ("n\n", []), (None, [])])
+def test_what_is_taken_from_another_mac_asks_about_the_app_store_too(
+    typed: str | None, asked: list[str], saved: Machine, laptop: Machine
+) -> None:
+    saved.brew.here = [NOTES]
+    assert saved.run("save", "--no-confirm") == 0
+    assert laptop.run("compare", "desktop", "--take", "mas Notes", typed=typed) == 0
+    assert laptop.brew.asked == asked and ("mas Notes" in (waiting.read(laptop.home.waiting) or {})) != bool(asked)
+
+
 def test_another_kitroll_can_run_while_the_checklist_of_restore_mac_is_open(
     wiped: Machine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2753,7 +2813,7 @@ def test_there_is_no_checklist_after_a_no_to_the_apply(typed: str, code: int, wi
     [
         (["--no-confirm"], None, False),
         (["--no-confirm"], "", True),
-        ([], "y\ny\n", False),  # the output goes to a file, so nobody sees a step to answer the question about it
+        ([], "y\ny\ny\n", False),  # the output goes to a file, so nobody sees a step to answer the question about it
     ],
 )
 def test_restore_mac_ends_with_a_line_if_nobody_can_go_through_the_checklist(

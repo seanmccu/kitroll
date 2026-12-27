@@ -99,9 +99,15 @@ yours, or add it to `skip`.
   you say yes, above all at a tap that you don't know.
 - **One app that fails doesn't stop the others.** It waits for the next apply, and kitroll shows what Homebrew said.
 - **It may ask for the administrator's password.** Apps that come as an installer package need it, and so do apps from
-  the App Store. Without a terminal nobody can answer, so those fail and wait.
-- **For the App Store, somebody has to be signed in.** If not, its apps wait, and the rest goes on. As long as one
-  waits, to sign in is the first step of [the checklist](checklist.md), which opens the App Store.
+  the App Store. Without a terminal nobody can answer, so they fail and wait.
+- **For the App Store, somebody has to be signed in.** Nothing tells kitroll whether that is so, and without it `mas`
+  would wait for a sign-in and hold up all the rest. So an apply with apps from there asks. After a no they wait, and
+  the rest goes on. As long as one waits, to sign in is the first step of [the checklist](checklist.md), which opens the
+  App Store.
+- **With `--no-confirm` or without a terminal nobody is asked,** so apps from the App Store always wait then. Run
+  `kitroll apply` at a terminal for them.
+- **Apps from the App Store come after the other apps.** If you said yes and it hangs there all the same, such as after
+  a Cancel in the window for the sign-in, press Ctrl+C, run `kitroll apply` again and answer no.
 
 ## Versions aren't pinned
 
