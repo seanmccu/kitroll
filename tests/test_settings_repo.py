@@ -380,6 +380,22 @@ def test_what_finder_leaves_in_the_clone_is_nobodys_work(desktop: Mac) -> None:
     desktop.repo.pull("desktop")
 
 
+@pytest.mark.parametrize("name", ["files", "data/com.example.editor"])
+def test_a_folder_that_is_a_link_stops_a_pull(name: str, desktop: Mac, laptop: Mac) -> None:
+    """A save would write to the other Mac's folder."""
+    link = laptop.repo.folder("laptop") / name
+    link.parent.mkdir(exist_ok=True)
+    link.symlink_to(laptop.repo.folder("desktop"))
+    laptop.git("add", "--all")
+    laptop.git("commit", "--quiet", "--message=Share it")
+    with pytest.raises(KitrollError, match=f"machines/laptop/{name}: .* it is a link"):
+        laptop.repo.pull("laptop")
+    # What the error says to do works
+    laptop.git("rm", "--quiet", f"machines/laptop/{name}")
+    laptop.git("commit", "--quiet", "--message=Don't")
+    laptop.repo.pull("laptop")
+
+
 def test_a_clone_on_another_branch_is_left_alone(desktop: Mac) -> None:
     desktop.git("switch", "--quiet", "--create", "mine")
     desktop.put("settings.toml", "a = 2\n")
