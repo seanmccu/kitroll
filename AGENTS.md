@@ -75,6 +75,8 @@ real setting, and never install, update, remove, quit or start an app.
 ## Commits and pull requests
 
 - One logical change per commit. The subject says what changed; the body says why and how it was checked.
+- No credit to an AI tool: no `Co-Authored-By` trailer on a commit and no "Generated with" line in a pull request or an
+  issue. A squash merge copies both into `main`. `.claude/settings.json` turns Claude Code's own lines off.
 - Update `README.md`, `CONTRIBUTING.md` and the pages in `docs/` in the same change when commands, layout or behavior
   they describe change. The README links to files by their full URL, since PyPI shows it too.
 - Write docs and messages in plain, direct language.

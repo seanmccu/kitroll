@@ -72,6 +72,7 @@ only there once that line names a commit that has it, in a pull request after it
 | `tests/` | its tests (pytest); `check_skills.py` checks the skills for coding agents |
 | `tests/live/` | the live test, on a Mac in a VM; `test_live.py` tests its own parts |
 | `.agents/skills/`, `.claude/skills/` | skills for coding agents working here: `live-test` |
+| `.claude/settings.json` | keeps Claude Code from adding credit to itself in commits and pull requests |
 | `README.md` | what kitroll is; PyPI shows it too |
 | `docs/cli.md` | the command-line interface |
 | `docs/settings-repo.md` | the files in a user's settings repo |
