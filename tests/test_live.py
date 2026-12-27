@@ -167,21 +167,35 @@ def test_the_script_for_a_new_mac_installs_the_kitroll_under_test(tmp_path: Path
 
 
 def test_a_scenario_can_close_the_window_that_something_runs_in(tmp_path: Path) -> None:
-    here, late = tmp_path / "here", tmp_path / "late"
-    # The one that it started goes too
-    command = ["/bin/sh", "-c", f'(sleep 3; touch "{late}") & touch "{here}"; echo shown >&2; wait']
+    pid = tmp_path / "pid"
+    command = ["/bin/sh", "-c", f'sleep 60 & echo shown >&2; echo $! > "{pid}"; wait']
     started = time.monotonic()
-    done = at_a_terminal(command, "", env=os.environ, cwd=tmp_path, until=here.exists)
+    done = at_a_terminal(
+        command, "", env=os.environ, cwd=tmp_path, until=lambda: pid.exists() and pid.read_text().endswith("\n")
+    )
     assert done.returncode == -signal.SIGHUP and "shown" in done.stderr
-    assert time.monotonic() - started < 3 and not late.exists()
+    # The one that it started goes too, but the system can take a moment to end it
+    with pytest.raises(ProcessLookupError):
+        while time.monotonic() - started < 30:
+            os.kill(int(pid.read_text()), 0)
+            time.sleep(0.05)
 
 
 def test_what_a_program_left_running_doesnt_hold_up_a_scenario(tmp_path: Path) -> None:
-    command = ["/bin/sh", "-c", "echo shown >&2; sleep 3 & exit 4"]
+    command = ["/bin/sh", "-c", "echo shown >&2; sleep 60 & exit 4"]
     started = time.monotonic()
     done = at_a_terminal(command, "", env=os.environ, cwd=tmp_path)
     assert done.returncode == 4 and "shown" in done.stderr
-    assert time.monotonic() - started < 2
+    assert time.monotonic() - started < 30
+
+
+def test_the_last_words_of_a_program_arrive_on_a_busy_mac(tmp_path: Path) -> None:
+    def busy() -> bool:
+        time.sleep(2)  # macOS keeps what nobody read for about a second after the program is done
+        return False
+
+    done = at_a_terminal(["/bin/sh", "-c", "echo shown >&2"], "", env=os.environ, cwd=tmp_path, until=busy)
+    assert "shown" in done.stderr
 
 
 def test_the_settings_repo_is_private_and_git_is_signed_in_to_it(
