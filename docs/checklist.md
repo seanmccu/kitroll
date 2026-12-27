@@ -39,9 +39,12 @@ In this order. Only the step to run `kitroll apply` again can come earlier:
 | set a [setting that needs an administrator](settings-repo.md#settings-that-need-an-administrator), with the value | a wrong one can lock you out of a Mac that you can't sit at, and they are few | its pane in System Settings. For a power setting it is a command, which you run yourself |
 | [your own steps](#your-own-steps) | only you know them | nothing |
 
-Two more are rare. If the settings repo has something that this kitroll doesn't know, the step is to update kitroll. And
-if it has [what an app exported](app-settings.md#a-pair-of-commands), and `kitroll.toml` no longer has the commands for
-it, the step says what to add there.
+Four more are rare. If the settings repo has something that this kitroll doesn't know, the step is to update kitroll. If
+its `Brewfile` has [a line that could run a command](apps.md#what-an-apply-does), the step is to correct that. If it has
+[a tap or a tool with a sign-in in its address](apps.md#what-is-saved), the step is to add that yourself. And if the
+repo has something that `kitroll.toml` no longer asks for, the step says what to add there, in case you want it back.
+That is a [config file](settings-repo.md#config-files) that isn't under `files` any more, or
+[what an app exported](app-settings.md#a-pair-of-commands) without the commands for it. The next save takes either out.
 
 - **What this Mac has already isn't on the list,** and neither is what `skip` names. Your own steps always are: kitroll
   can't see whether they are done.
@@ -100,8 +103,9 @@ Never write a secret there, such as the license itself: the file is in the setti
 - **The addresses are for macOS 27.** The panes for the settings that need an administrator were each opened there once.
   So were the four for permissions and, of the lists of extensions, the one for network extensions. Those for camera,
   driver and endpoint security extensions are made the same way, and nobody has opened them yet. The address of the App
-  Store is from macOS's own files. The one for the firewall opens Network, with Firewall one click away. On another
-  macOS a pane can have another name, or a step can open another pane. The text says where to go.
+  Store is from macOS's own files. The one for the firewall opens Network, with Firewall one click away. Nobody has
+  tried them on macOS 26. There, and on a macOS after 27, a pane can have another name, or a step can open another
+  pane. The text says where to go.
 - **Accessibility can have another name,** so the step has both. macOS 27.2 calls it Device Control and Data Access.
   The [notes for 27.3](https://developer.apple.com/documentation/macos-release-notes/macos-27_3-release-notes)
   split that into System & App Protection Override, and Accessibility.

@@ -14,7 +14,8 @@ set -euo pipefail
 # The kitroll that it installs: a commit on main, until there is a release. The tests put their own in this line
 KITROLL="git+https://github.com/seanmccu/kitroll@0c0cf08dc7522da7eef7cf0c81e5611375750bed"
 PYTHON=3.14 # as in .python-version
-HOMEBREW=/opt/homebrew
+OLDEST_MACOS=26 # what CI's Macs have, so the live test runs on it
+HOMEBREW=/opt/homebrew # where it is with Apple silicon
 # Every user may read this file, but macOS lets only an app with Full Disk Access do it
 PROTECTED=/Library/Preferences/com.apple.TimeMachine.plist
 HOMEBREW_INSTALLER=https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
@@ -70,6 +71,17 @@ arguments() {
 wrong_usage() {
   printf '%s\n\nsetup: error: %s\n' "$USAGE" "$1" >&2
   exit 2
+}
+
+# A newer macOS than kitroll knows is fine: what it can't do there, it says itself
+supported_mac() {
+  local system macos
+  system=$(uname -sm)
+  [ "$system" = "Darwin arm64" ] || stop "kitroll needs a Mac with Apple silicon, and this is $system"
+  macos=$(sw_vers -productVersion)
+  [ "${macos%%.*}" -ge "$OLDEST_MACOS" ] ||
+    stop "kitroll needs macOS $OLDEST_MACOS or newer, and this Mac has $macos. Update it in System Settings > General" \
+      "> Software Update, and run the same command again"
 }
 
 # macOS never asks for this one, and gives it only to an app that was started after somebody turned it on. So it comes
@@ -216,6 +228,7 @@ check_the_rest() {
 main() {
   arguments "$@"
   [ -t 0 ] && [ -t 2 ] || stop "it has questions for you, so run it in a terminal"
+  supported_mac
   export PATH="$HOMEBREW/bin:$HOMEBREW/sbin:$HOME/.local/bin:$PATH"
   caffeinate -i -w $$ & # or the Mac goes to sleep while nobody is there
   full_disk_access

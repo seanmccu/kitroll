@@ -129,7 +129,7 @@ value:
 | Reason | What it is | Such as |
 |---|---|---|
 | the app's own state | where windows are and what is open or selected in them, dates and times, counters and versions, what the app did or showed once, and what macOS and Sparkle keep there by themselves | `NSWindow Frame Main`, `launchCount`, `didShowWelcome`, `lastUpdate` |
-| may be private | a name with a word for a secret, a purchase or a person, whatever its value is. Also binary data, e-mail addresses, a URL with a sign-in in it, and long random text | `apiToken`, `licenseKey`, `userEmail` |
+| may be private | a name with a word for a secret, a purchase or a person, whatever its value is. Also binary data, e-mail addresses, a URL with a sign-in in it, and long random text | `apiToken`, `proxyPass`, `licenseKey`, `registeredTo`, `userEmail` |
 
 - **If something in a dictionary or a list would be left out, all of it is.** The app may not work with half of it.
 - **A setting that is on or off is kept** if its name only has a word such as `Window`, `Selected` or `profile`:
@@ -144,6 +144,7 @@ No rule is right about every app. **Left out, though you may have chosen it.** S
   `windowStyle`, `selectedTheme` and `menuLevelWindowStream`, or with a name that ends in `Count` or `Version`, such as
   `maxItemCount`;
 - a switch with a word for a secret or a person in its name, such as `showAccountName` and `rememberPassword`;
+- anything with a name that ends in the word `pass`, also if it isn't short for a password, such as `highPass`;
 - colors, fonts and shortcuts that an app keeps as binary data;
 - whether an app looks for updates by itself, if it uses Sparkle for that, and macOS's own switches for one app, such
   as `ApplePressAndHoldEnabled`.
@@ -233,8 +234,8 @@ apply = '''viewer --import "$KITROLL_FILE"'''
 - **The file is in a new folder that only you can read,** and that is deleted afterwards with all that is in it. So a
   command can put other files next to it, such as one with the ending that the app wants:
   `cp "$KITROLL_FILE" "$KITROLL_FILE.json" && viewer --import "$KITROLL_FILE.json"`.
-- **`save` runs each time that kitroll looks at this Mac:** in `status`, `save`, `apply` and `compare`, and once more
-  after each import. So it should only read the app's settings.
+- **`save` runs each time that kitroll looks at this Mac:** in `status`, `save`, `apply`, `compare` and `checklist`. It
+  also runs right before each import, for the backup, and right after it. So it should only read the app's settings.
 - **kitroll never quits or starts the app for it.** Whether the app has to be open or closed for its export and its
   import depends on the app. kitroll doesn't check it, so look in the app's own documentation, and write it in a comment
   at the pair.
@@ -258,8 +259,8 @@ Run these on this Mac, now and from then on? [y/N]
 - **An approval counts until one of the app's commands changes.** Then both are shown again.
 - **Without an approval, the rest goes on.** What the app exports waits, and the next `save` or `apply` asks again. To
   end that, take the commands out, or add the item to `skip`.
-- **`status` and `compare` never ask.** They run what was approved. `status` names an app whose commands weren't, and
-  `compare` can take what another Mac has of it, which then waits for an apply.
+- **`status`, `compare` and `checklist` never ask.** They run what was approved. `status` names an app whose commands
+  weren't, and `compare` can take what another Mac has of it, which then waits for an apply.
 
 ### When a command fails
 
@@ -331,8 +332,8 @@ PATH="/Applications/BetterTouchTool.app/Contents/SharedSupport/bin:$PATH"
 bttcli import_preset path="$KITROLL_FILE"'''
 ```
 
-- **The app has to be open,** also for `status` and `compare`. While it is closed, `save` fails, and what the settings
-  repo has of it stays.
+- **The app has to be open,** also for `status`, `compare` and `checklist`. While it is closed, `save` fails, and what
+  the settings repo has of it stays.
 - **Turn `bttcli` on first, on each Mac:** in the app's settings, under Scripting > Command Line. Then quit the app, and
   open it again.
 - **An import needs somebody at the screen once,** which can be over a remote desktop. The app asks "Import Preset?".

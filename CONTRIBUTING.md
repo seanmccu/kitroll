@@ -26,7 +26,7 @@ uv run --locked mypy                  # types
 
 `--locked` stops if `uv.lock` doesn't match `pyproject.toml`, as CI does.
 
-The tests fail if they cover less than 95% of the lines and branches. To run only some of them, add `--no-cov`:
+The tests fail if they cover less than 99% of the lines and branches. To run only some of them, add `--no-cov`:
 `uv run --locked pytest tests/test_cli.py --no-cov`. One test runs the real
 [gitleaks](https://github.com/gitleaks/gitleaks), and is skipped where that isn't installed.
 
@@ -52,7 +52,8 @@ versions at least 14 days old.
 ## Docs
 
 PyPI shows the README too, where a link to a file in this repo doesn't work. So the README links to files by their full
-URL, `https://github.com/seanmccu/kitroll/blob/main/<path>`. The other pages use relative links.
+URL, `https://github.com/seanmccu/kitroll/blob/main/<path>`. The other pages use relative links. `tests/test_docs.py`
+checks the links to this repo, and that `docs/cli.md` has the commands, options and settings that the code has.
 
 ## Releases
 
@@ -72,6 +73,7 @@ only there once that line names a commit that has it, in a pull request after it
 | `tests/` | its tests (pytest); `check_skills.py` checks the skills for coding agents |
 | `tests/live/` | the live test, on a Mac in a VM; `test_live.py` tests its own parts |
 | `.agents/skills/`, `.claude/skills/` | skills for coding agents working here: `live-test` |
+| `.claude/settings.json` | keeps Claude Code from adding credit to itself in commits and pull requests |
 | `README.md` | what kitroll is; PyPI shows it too |
 | `docs/cli.md` | the command-line interface |
 | `docs/settings-repo.md` | the files in a user's settings repo |

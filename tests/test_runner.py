@@ -2,7 +2,6 @@
 
 import fcntl
 import signal
-import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -143,15 +142,8 @@ def test_what_a_program_with_the_terminal_prints_isnt_in_kitrolls_output(
     assert "***: exit 3 after" in logged() and SECRET not in logged()
 
 
-def test_ctrl_c_is_for_the_program_that_has_the_terminal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ctrl_c_is_for_the_program_that_has_the_terminal(waits: Path) -> None:
     """And so is the signal that the connection dropped: kitroll goes on, and takes away what it left."""
-    waits, wait = tmp_path / "waits", subprocess.Popen.wait
-
-    def waiting(process: "subprocess.Popen[bytes]", timeout: float | None = None) -> int:
-        waits.touch()
-        return wait(process, timeout)
-
-    monkeypatch.setattr(subprocess.Popen, "wait", waiting)
     before = [signal.getsignal(each) for each in (signal.SIGINT, signal.SIGHUP)]
     code = (
         "import signal\n"

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from brew import Brew
 from bundles import install
+from shelf import keep_nothing
 
 from kitroll.apps import Apps
 from kitroll.casks import read_casks
@@ -21,6 +22,7 @@ LINES = {
     "cask viewer": 'cask "viewer"',
     "cask you/tap/editor": 'cask "you/tap/editor", trusted: true',
     'mas A "good" App': 'mas "A \\"good\\" App", id: 123',
+    "mas App": 'mas "App", id: 456',
     "tap you/tap": 'tap "you/tap", "https://example.com/you/tap.git"',
     "uv tool[extra]": 'uv "tool[extra]", with: ["one", "two"]',
     "vscode you.extension": 'vscode "you.extension"',
@@ -37,7 +39,8 @@ def part_of(brew: Brew, choices: MachineFile | None = None) -> Apps:
 
 
 def items(*names: str) -> list[Item]:
-    return [Item(name, LINES.get(name, '{} "{}"'.format(*name.split(" ", 1)))) for name in names]
+    lines = [LINES.get(name, '{} "{}"'.format(*name.split(" ", 1))) for name in names]
+    return [Item(name, line, line.partition('", ')[2]) for name, line in zip(names, lines, strict=True)]
 
 
 def test_what_homebrew_lists_is_saved_in_its_own_format(brew: Brew, tmp_path: Path) -> None:
@@ -60,16 +63,101 @@ def test_the_brewfile_goes_when_nothing_is_left(brew: Brew, tmp_path: Path) -> N
     assert not (tmp_path / "Brewfile").exists()
 
 
-@pytest.mark.parametrize("line", ["cask viewer", 'cask "viewer" if true', 'system "x"; y', 'cask ""'])
-def test_a_line_kitroll_doesnt_understand_is_an_error(line: str, brew: Brew, tmp_path: Path) -> None:
+TOKEN = '#{ENV.fetch("HOMEBREW_GITHUB_API_TOKEN")}'
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'brew "tool", args: ["with-x", "HEAD"], restart_service: :changed, link: false, pin: true, trusted: true',
+        'cargo "ripgrep", source: "https://example.com/you/ripgrep.git"',
+        'cask "you/tap/editor", args: { appdir: "~/Applications", language: "en,de" }, pin: true, trusted: true',
+        'cask "editor", args: { language: "" }',
+        'go "example.com/you/tool"',
+        'krew "ctx"',
+        'mas "Tabs\\t, \\"quotes\\", \\#{braces}, #1 and \\\\", id: 123',
+        'npm "@you/tool"',
+        'tap "you/tap"',
+        'tap "you/tap", trusted: true',
+        'tap "you/tap", "git@example.com:you/tap.git", trusted: true',
+        'tap "you/tap", "ssh://git@example.com/~you/tap#1"',
+        'tap "you/tap", trusted: { formulae: ["one", "two"], casks: ["three"], commands: ["four"] }',
+        f'tap "you/tap", "https://you:{TOKEN}@github.com/you/homebrew-tap", trusted: true',
+        'uv "tool[extra]", with: ["one", "two @ https://example.com/two.zip"], source: "git+https://example.com/tool"',
+        'vscode "you.extension"',
+    ],
+)
+def test_every_line_that_homebrew_writes_is_taken(line: str, brew: Brew, tmp_path: Path) -> None:
+    """All that dump can write on a Mac, by its source in Homebrew 7.0.22 (Library/Homebrew/bundle)."""
+    brew.here = [line]
+    part = part_of(brew)
+    (item,) = part.read()
+    assert item.value == line and item.step is None
+    (tmp_path / "Brewfile").write_text(f"{line}\n")
+    assert part.load(tmp_path) == [item]
+
+
+NOT_HOMEBREWS = [
+    "cask viewer",
+    'cask ""',
+    'cask "viewer" if true',
+    'system "touch /tmp/x"',
+    'cask "viewer"; system "touch /tmp/x"',
+    'brew "gh", postinstall: "touch /tmp/x"',
+    'brew "gh", args: [system("touch /tmp/x").to_s]',
+    'brew "gh", args: ["#{`touch /tmp/x`}"]',
+    'brew "gh#{`touch /tmp/x`}"',
+    r'brew "gh\\#{`touch /tmp/x`}"',
+    'brew "gh#$0"',
+    'brew "gh#@x"',
+    'brew "gh", link: `touch /tmp/x`',
+    'cask "viewer", args: { appdir: "#{`touch /tmp/x`}" }',
+    'cask "viewer", args: { require_sha: "x" }',
+    'cask "viewer", greedy: true',
+    'mas "Viewer"',
+    'mas "Viewer", id: `touch /tmp/x`.to_i',
+    'tap "you/tap", "#{`touch /tmp/x`}"',
+    'tap "you/tap", "#{ENV.fetch("SECRET")}"',
+    'tap "you/tap", trusted: { formulae: [`touch /tmp/x`] }',
+    f'uv "tool", source: "{TOKEN}"',
+    'vscode "you.extension", with: ["x"]',
+    'whalebrew "you/tool"',
+]
+
+
+@pytest.mark.parametrize("line", NOT_HOMEBREWS)
+def test_a_line_in_the_repo_that_homebrew_doesnt_write_is_left_to_a_person(
+    line: str, brew: Brew, tmp_path: Path
+) -> None:
+    """A Brewfile is Ruby, so it could run any command. The rest goes on, and the line stays where it is."""
+    (tmp_path / "Brewfile").write_text(f'# by hand\n{line}\ncask "editor"\n')
+    brew.here = ['cask "viewer"']
+    part, results = part_of(brew), list[Result]()
+    refused, editor = part.load(tmp_path)
+    assert (refused.name, refused.shown, editor.name) == ("Brewfile line 2", line, "cask editor")
+    assert refused.step and "line 2 isn't one that brew bundle dump writes" in refused.step.text
+    assert line not in refused.step.text  # that is logged
+    found = compare([part], tmp_path, [], {})
+    apply(found, tmp_path / "waiting.json", keep_nothing, results.append)
+    assert results == [Result("cask editor")] and brew.asked == ['cask "editor"']
+    # Also for a Mac that has no waiting list with it
+    store(compare([part], tmp_path, [], {}), tmp_path)
+    assert (tmp_path / "Brewfile").read_text() == f'{line}\ncask "editor"\ncask "viewer"\n'
+
+
+def test_a_character_that_cant_be_seen_is_written_out(brew: Brew, tmp_path: Path) -> None:
+    """Or it could hide what a line does, or what a tap's address is."""
+    (tmp_path / "Brewfile").write_text('system "x" \x1b[2K\ntap "you/tap", "https://example.com/\u202egnp"\n')
+    refused, tap = part_of(brew).load(tmp_path)
+    assert refused.shown == 'system "x" \\x1b[2K' and tap.shown == '"https://example.com/\\u202egnp"'
+
+
+def test_a_line_from_homebrew_that_kitroll_doesnt_understand_is_an_error(brew: Brew) -> None:
     """Or a save would take the item out of the folder. The error has the line, and the log doesn't."""
-    brew.here = ['cask "editor"', line]
+    brew.here = ['cask "editor"', 'cask "viewer", new: true']
     with pytest.raises(KitrollError, match=r"brew bundle dump printed: kitroll doesn't understand line 2$") as error:
         part_of(brew).read()
-    assert error.value.unlogged == f": {line}"
-    (tmp_path / "Brewfile").write_text(f"{line}\n")
-    with pytest.raises(KitrollError, match="Brewfile: kitroll doesn't understand line 1$"):
-        part_of(brew).load(tmp_path)
+    assert error.value.unlogged == ': cask "viewer", new: true'
 
 
 def test_homebrew_gets_only_what_is_missing(brew: Brew, tmp_path: Path) -> None:
@@ -77,7 +165,7 @@ def test_homebrew_gets_only_what_is_missing(brew: Brew, tmp_path: Path) -> None:
     brew.here = ['cask "editor"', 'cask "only-here"']
     part = part_of(brew)
     part.store(folder, items("cask editor", "cask viewer", "tap you/tap"))
-    apply(compare([part], folder, [], None), tmp_path / "waiting.json", results.append)
+    apply(compare([part], folder, [], None), tmp_path / "waiting.json", keep_nothing, results.append)
     assert results == [Result("cask viewer"), Result("tap you/tap")]
     assert brew.asked == [LINES["cask viewer"], LINES["tap you/tap"]]
     (left,) = compare([part], folder, [], {})
@@ -206,7 +294,7 @@ def test_an_app_without_a_cask_is_a_download_left_to_a_person(brew: Brew, applic
 
     (applications / "Player 3.app").rename(tmp_path / "gone")
     results = list[Result]()
-    apply(compare([part], folder, [], None), tmp_path / "waiting.json", results.append)
+    apply(compare([part], folder, [], None), tmp_path / "waiting.json", keep_nothing, results.append)
     assert results == [] and brew.asked == []
     (comparison,) = compare([part], folder, [], {})
     store([comparison], folder)
