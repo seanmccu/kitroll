@@ -40,7 +40,10 @@ can't be shortened: `--quie` is an error.
 | 0 | done |
 | 1 | something failed, or [a question](#questions) got no answer: a `FAIL` line or `kitroll: error: ...` says what |
 | 2 | wrong usage, such as an unknown command or option |
-| 130 | stopped with Ctrl+C |
+| 130 | stopped: with Ctrl+C, because its terminal was closed or the connection dropped (SIGHUP), or with `kill` (SIGTERM) |
+
+A kitroll that is stopped cleans up first: it stops the program it was running, deletes its temporary files, and notes
+what still waits. Under `nohup` it goes on after the connection has dropped.
 
 ## Output
 
