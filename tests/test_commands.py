@@ -564,7 +564,6 @@ skip = []
 [app."com.example.player"]
 download = "https://example.com/made-up-player\""""
 MINUTES = "1357924"  # so long that nothing else in a log is the same
-STEP = "run sudo pmset -c sleep with this value (minutes until the Mac sleeps: 0 is never)"
 
 
 @pytest.fixture
@@ -721,7 +720,7 @@ def test_two_kitrolls_never_change_something_at_once(
     if argv[0] not in ("add-mac", "restore-mac"):
         request.getfixturevalue("saved")
     if argv[0] != "add-mac":
-        desktop.github.edit("machines/attic/kitroll.toml", "")
+        desktop.github.edit("machines/attic/kitroll.toml", 'files = [".zprofile"]\n')
         desktop.github.edit("machines/attic/files/.zprofile", "the attic's")
     held = []
 
@@ -857,10 +856,10 @@ def test_apply_keeps_what_it_replaces_and_leaves_what_only_this_mac_has(
         "    file .zprofile: changed\n"
         "==> Only on this Mac, and not saved\n"
         "    file .profile\n"
-        f"==> What this replaces is in {backup}\n"
         "==> Applying\n"
         "    ok file .vimrc\n"
         "    ok file .zprofile\n"
+        f"==> What this replaced is in {backup}\n"
     )
     assert (saved.user / ".zprofile").read_text() == "export A=1\n" and (saved.user / ".vimrc").read_text() == "saved"
     assert (saved.user / ".profile").read_text() == "only here"
@@ -1065,8 +1064,9 @@ def test_settings_that_were_changed_come_back_on_another_mac_and_their_values_ar
         "==> Only on this Mac, and not saved\n"
         "    setting com.apple.dock magnification\n"
         f"{needs_access('setting com.apple.screencapture')}"
-        f"==> What this replaces is in {backup}\n"
+        "==> Applying\n"
     )
+    assert f"==> What this replaced is in {backup}\n==> Failed" in out
     assert "    FAIL setting com.apple.screencapture location: kitroll needs Full Disk Access to read it\n" in out
     # Once, at the end, and only for what was set now
     assert out.endswith(
@@ -1274,12 +1274,12 @@ def test_what_is_taken_is_on_this_mac_and_in_its_folder(
         "==> On this Mac, and not on desktop\n"
         "    cask editor\n"
         "==> Saved laptop: taken from desktop, 2 config files, 1 app, 1 setting, kitroll.toml\n"
-        f"==> What this replaces is in {backup}\n"
         "==> Applying\n"
         "    ok file .local/bin/tidy\n"
         "    ok file .zprofile\n"
         "    ok cask viewer\n"
-        "    ok setting com.apple.dock tilesize\n",
+        "    ok setting com.apple.dock tilesize\n"
+        f"==> What this replaced is in {backup}\n",
         "",
     )
     # On this Mac, with what it replaced in the backup, and nothing else
@@ -1470,7 +1470,7 @@ def test_what_the_folder_has_already_is_only_applied(github: GitHub, laptop: Mac
     capsys.readouterr()
     assert laptop.run("compare", "desktop", "--take", "file .zprofile") == 0
     out = capsys.readouterr().out
-    assert "Saved" not in out and out.endswith("==> Applying\n    ok file .zprofile\n")
+    assert "Saved" not in out and "==> Applying\n    ok file .zprofile\n" in out
     assert github.commits() == commits and (laptop.user / ".zprofile").read_text() == "export A=1\n"
 
 
@@ -2089,7 +2089,7 @@ def test_an_apply_says_once_what_needs_full_disk_access_and_applies_the_rest(gua
     assert guarded.run("apply", "--no-confirm") == 1
     out = capsys.readouterr().out
     names = [f"setting {domain}" for domain in (TEXTEDIT, ACCESSIBILITY, VIEWER)]
-    assert out.count("Privacy & Security") == 1 and f"{needs_access(*names)}==> What this replaces is in " in out
+    assert out.count("Privacy & Security") == 1 and f"{needs_access(*names)}==> Applying\n" in out
     assert out.endswith(
         "==> Failed, and waiting for the next apply\n"
         f"    FAIL setting {TEXTEDIT} RichText: {READ}\n"
@@ -2217,13 +2217,15 @@ def test_a_made_up_part_is_applied_and_what_is_left_to_a_person_is_said(
     shelf.steps = {"setting dock color": "choose the color in System Settings"}
     assert saved.run("apply", "--no-confirm") == 0
     out = capsys.readouterr().out
-    assert out.startswith("==> To apply\n    setting dock size: 45 -> 64\n==> What this replaces is in ")
-    assert out.endswith(f"    ok setting dock size\n{left_to_you(1)}")
+    (backup,) = saved.home.backup.iterdir()
+    assert out == (
+        "==> To apply\n    setting dock size: 45 -> 64\n==> Applying\n    ok setting dock size\n"
+        f"==> What this replaced is in {backup}\n{left_to_you(1)}"
+    )
     assert saved.run("status") == 0
     line = "    setting dock color: choose the color in System Settings: "
     assert f"{line}red\n" in capsys.readouterr().out and f"{line}***\n" in saved.log()
     assert shelf.mac == {"setting dock size": "64", "setting dock color": "blue"} and "45 -> 64" not in saved.log()
-    (backup,) = saved.home.backup.iterdir()
     assert json.loads((backup / "setting.json").read_text()) == {"setting dock size": "45"}
     assert backup.stat().st_mode & 0o777 == 0o700
     # It waits until the Mac has it, so a save leaves it in the folder
@@ -2278,7 +2280,7 @@ def test_a_part_is_asked_what_to_close_only_for_what_it_gets(shelf: Shelf, saved
     shelf.mac = {"setting dock vase": "red", "setting dock color": "red"}
     capsys.readouterr()
     assert saved.run("apply", "--no-confirm") == 0
-    assert f"{CLOSE}    !! setting dock vase: its box is open\n==> What this" in capsys.readouterr().out
+    assert f"{CLOSE}    !! setting dock vase: its box is open\n==> Applying" in capsys.readouterr().out
     assert shelf.wanted == ["setting dock vase"]
 
 

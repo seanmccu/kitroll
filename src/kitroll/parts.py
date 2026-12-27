@@ -91,6 +91,11 @@ def on_screen(value: object) -> str:
     return ("on" if value else "off") if isinstance(value, bool) else str(value)
 
 
+def printable(text: str) -> str:
+    """On one line, with a character that can't be seen written out."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in text)
+
+
 class Part(Protocol):
     @property
     def noun(self) -> str:
@@ -118,6 +123,13 @@ class Part(Protocol):
         """Get these items on this Mac, and say what came of each as soon as it's known. They come from load, all in one
         call, since some programs do them all at once. One that fails doesn't stop the others. Items with a step aren't
         among them."""
+        ...
+
+    def replaced(self, items: Sequence[Item]) -> Sequence[Item]:
+        """What this Mac has now that an apply of these items would replace, by the same names: read again, and as it
+        is. So it can be private, or what read doesn't understand. It is only for a backup on this Mac, which store
+        writes. It never gets in a Difference, where a save would take it, and it has no value to show. If something is
+        there and can't be read, an apply must not replace it: raise a KitrollError, or have the apply fail for it."""
         ...
 
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
@@ -150,7 +162,8 @@ class Part(Protocol):
         ...
 
     def needs_first(self, item: Item) -> str | None:
-        """What the user has to change in this Mac's kitroll.toml before the part can take an item from another Mac's
-        folder, such as: add ".zprofile" to files. None if there is nothing. kitroll never writes that file. It is
-        logged, so it never has a value in it."""
+        """What the user has to change in this Mac's kitroll.toml before the part can take an item from a Mac's folder,
+        such as: add ".zprofile" to files. None if there is nothing. An item in this Mac's own folder that needs it
+        never waits, so the next save takes it out. kitroll never writes kitroll.toml. This is logged, so it never has a
+        value in it."""
         ...

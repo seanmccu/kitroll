@@ -64,6 +64,7 @@ DESKTOP = {"iconSize": 48.0, "showItemInfo": True}
 LIST = {"textSize": 15.0, "calculateAllSizes": True}
 PROFILE, COMMAND = "Kitroll / Made ~ Up é", "bin/kitroll-made-up --start"
 FOLDER = Path.home() / "Kitroll Made Up Folder"
+DISK = "/"  # the startup disk
 GERMAN = {"InputSourceKind": "Keyboard Layout", "KeyboardLayout ID": 3, "KeyboardLayout Name": "German"}
 CAPS_LOCK, CONTROL, COMMAND_KEY = 30064771129, 30064771300, 30064771299
 CAPS_AS_CONTROL = {"HIDKeyboardModifierMappingSrc": CAPS_LOCK, "HIDKeyboardModifierMappingDst": CONTROL}
@@ -127,7 +128,7 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     put(TERMINAL, {"Window Settings": profiles | {PROFILE: mine, "Clear Dark": dark}})
     sources, stack = before[SOURCES, "AppleEnabledInputSources"], before[DOCK, "persistent-others"]
     FOLDER.mkdir()
-    set_right([*stack, {**tile(str(FOLDER)), "tile-type": "directory-tile"}])
+    set_right([*stack, *({**tile(place), "tile-type": "directory-tile"} for place in (str(FOLDER), DISK))])
     put(SOURCES, {"AppleEnabledInputSources": [*sources, GERMAN]})
     put(ONE_MAC, {KEYBOARD: [CAPS_AS_CONTROL]})
     put(GLOBAL, {"AppleFirstWeekday": {"gregorian": 2}})
@@ -152,7 +153,7 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     results.check("a profile has no place on this disk", "BackgroundImageBookmark" not in own)
 
     in_right = saved.get(DOCK, {}).get("persistent-others")
-    there_too = [*(place.replace(str(Path.home()), "~", 1) for place in places(stack)), f"~/{FOLDER.name}"]
+    there_too = [*(place.replace(str(Path.home()), "~", 1) for place in places(stack)), f"~/{FOLDER.name}", DISK]
     results.check("a save has the folders on the Dock's right side", in_right == there_too, str(in_right))
     keyboards = data(world, SOURCES, "AppleEnabledInputSources")
     results.check("a save has the input sources", keyboards.get("German") == GERMAN, str(keyboards.keys()))
@@ -201,7 +202,7 @@ def check(world: World, results: Results, before: dict[tuple[str, str], Any]) ->
     others = before[FINDER, "StandardViewSettings"].keys() - finder["StandardViewSettings"].keys()
     results.check("Finder's other views are still there", not others, str(others))
     now = places(settled_right())
-    results.check("the Dock has the folders, and the old ones", now == [*places(stack), str(FOLDER)], str(now))
+    results.check("the Dock has the folders, and the old ones", now == [*places(stack), str(FOLDER), DISK], str(now))
     now_on = read(SOURCES)["AppleEnabledInputSources"]
     results.check("the input sources are added", now_on == [*sources, FRENCH, GERMAN], str(now_on))
     keys = {name: read(ONE_MAC).get(name) for name in (KEYBOARD, OTHER_KEYBOARD)}
@@ -287,7 +288,7 @@ def set_dock(tiles: list[dict[str, Any]]) -> None:
 def places(tiles: list[dict[str, Any]]) -> list[str]:
     """Where the folders on the Dock's right side are."""
     urls = [tile["tile-data"]["file-data"]["_CFURLString"] for tile in tiles]
-    return [unquote(url.removeprefix("file://")).rstrip("/") for url in urls]
+    return [unquote(url.removeprefix("file://")).rstrip("/") or "/" for url in urls]
 
 
 def set_right(tiles: list[dict[str, Any]]) -> None:
