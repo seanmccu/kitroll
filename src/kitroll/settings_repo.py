@@ -35,6 +35,8 @@ ALWAYS = {
 # The user's own git settings are for their projects: signing, line endings, and colors, with which gitleaks finds
 # nothing. Only what uses the network needs them, to sign in
 OWN_SETTINGS = {**ALWAYS, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# Nor is the user's own config for gitleaks for this repo: one with only their own rules would find nothing here
+NO_OWN_RULES = {"GITLEAKS_CONFIG": "", "GITLEAKS_CONFIG_TOML": ""}
 # git and ssh fail when they would have to ask for a password. The user's git has to be signed in already
 ASK_NOTHING = {**ALWAYS, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "SSH_ASKPASS_REQUIRE": "never"}
 
@@ -246,7 +248,7 @@ class SettingsRepo:
         try:
             done = self._runner.run(
                 [*scan, "--report-format=json", "--report-path=-", "."],
-                env={**OWN_SETTINGS, **self._here},
+                env={**OWN_SETTINGS, **NO_OWN_RULES, **self._here},
                 cwd=self.path,
                 check=False,
             )

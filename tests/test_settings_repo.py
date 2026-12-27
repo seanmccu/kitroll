@@ -560,12 +560,26 @@ def test_a_scan_that_fails_doesnt_count_as_clean(answer: Completed, desktop: Mac
     assert desktop.git("status", "--short") == ""
 
 
+def test_the_users_own_gitleaks_config_isnt_used(desktop: Mac) -> None:
+    desktop.put("settings.toml", "a = 2\n")
+    assert desktop.repo.commit("desktop", "desktop: 1 setting")
+    env = [env for args, env, _ in desktop.programs.ran if args[0] == "gitleaks"][-1]
+    assert env["GITLEAKS_CONFIG"] == env["GITLEAKS_CONFIG_TOML"] == ""  # gitleaks takes that for not set
+
+
 @pytest.mark.skipif(not shutil.which("gitleaks"), reason="gitleaks isn't installed")
-def test_the_real_gitleaks_finds_a_secret_in_every_kind_of_file(desktop: Mac, logged: Logged) -> None:
+def test_the_real_gitleaks_finds_a_secret_in_every_kind_of_file(
+    desktop: Mac, logged: Logged, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     class Real(Programs):
         def _gitleaks(self, env: Mapping[str, str] | None, cwd: Path | None) -> Completed:
             return SubprocessRunner().run(self.ran[-1][0], env=env, cwd=cwd, check=False)
 
+    # A config for the user's own projects, with which it would find nothing here
+    rules = "[[rules]]\nid = 'mine'\nregex = 'nothing-like-it'\n"
+    (tmp_path / "mine.toml").write_text(rules)
+    monkeypatch.setenv("GITLEAKS_CONFIG", str(tmp_path / "mine.toml"))
+    monkeypatch.setenv("GITLEAKS_CONFIG_TOML", rules)
     repo = SettingsRepo(desktop.repo.path, Real(), lambda _: None)
     desktop.put("settings.toml", "a = 2\n")
     assert repo.commit("desktop", "desktop: 1 setting")
