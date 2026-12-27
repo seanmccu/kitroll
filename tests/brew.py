@@ -15,6 +15,7 @@ class Brew:
     def __init__(self, home: Path) -> None:
         self.home = home
         self._list, self._installs, self._cache = home / ".brew", home / ".brew-installs", home / ".brew-cache"
+        self._new_names = home / ".brew-new-names"
         self.taps: dict[str, list[object]] = {}  # the artifacts of casks from other people's taps, by token
         self.installed = True  # Homebrew itself
         self.prints = ""  # what an install says about what it can't install
@@ -50,6 +51,20 @@ class Brew:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}\n" + json.dumps({"casks": data}), encoding="utf-8")
 
+    def renames(self, old: str, new: str) -> None:
+        """Install what the first line says, and list it as the second one from then on. Homebrew's file of all casks
+        and formulae says so once something is installed, as on a new Mac: nothing has fetched it before."""
+        self._new_names.write_text(json.dumps({old: new}), encoding="utf-8")
+
+    def _write_data(self, new: Mapping[str, str]) -> None:
+        tables: dict[str, dict[str, str]] = {"brew": {}, "cask": {}, "mas": {}}
+        for old, now in new.items():
+            tables[old.split()[0]][old.split('"')[1]] = now.split('"')[1]
+        path = self._cache / "api/internal/packages.made_up.jws.json.payload"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = {"casks": {}, "cask_renames": tables["cask"], "formula_renames": tables["brew"]}
+        path.write_text("{}\n" + json.dumps(data), encoding="utf-8")
+
     def run(
         self,
         args: Sequence[str],
@@ -76,7 +91,10 @@ class Brew:
         self._installs.write_text("".join(f"{line}\n" for line in [*self.asked, *lines]), encoding="utf-8")
         # What has "broken" in its name can't be installed
         broken = [line for line in lines if "broken" in line]
-        self.here = sorted({*self.here, *lines} - set(broken))
+        new = json.loads(self._new_names.read_text(encoding="utf-8")) if self._new_names.exists() else {}
+        self.here = sorted({*self.here, *(new.get(line, line) for line in lines if line not in broken)})
+        if new:
+            self._write_data(new)
         if broken and check:
             raise CommandFailed("brew", "exit 1")
         return Completed(1 if broken else 0, b"", self.prints)
