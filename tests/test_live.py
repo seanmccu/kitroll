@@ -184,6 +184,15 @@ def test_what_a_program_left_running_doesnt_hold_up_a_scenario(tmp_path: Path) -
     assert time.monotonic() - started < 2
 
 
+def test_the_last_words_of_a_program_arrive_on_a_busy_mac(tmp_path: Path) -> None:
+    def busy() -> bool:
+        time.sleep(2)  # macOS keeps what nobody read for about a second after the program is done
+        return False
+
+    done = at_a_terminal(["/bin/sh", "-c", "echo shown >&2"], "", env=os.environ, cwd=tmp_path, until=busy)
+    assert "shown" in done.stderr
+
+
 def test_the_settings_repo_is_private_and_git_is_signed_in_to_it(
     world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
