@@ -112,6 +112,9 @@ class SystemSettings:
         """Nothing: every item has a step, so the core gives this none."""
         return iter(())
 
+    def replaced(self, items: Sequence[Item]) -> Sequence[Item]:
+        return ()
+
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         return {}
 

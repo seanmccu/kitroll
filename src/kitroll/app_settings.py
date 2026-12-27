@@ -110,6 +110,21 @@ class AppSettings:
                 problem = e
             yield from (Result(item.name, problem) for item in wanted)
 
+    def replaced(self, items: Sequence[Item]) -> list[Item]:
+        here: dict[str, dict[str, Any]] = {}
+        for identifier in {_split(item)[0] for item in items}:
+            try:
+                here[identifier] = preferences.read(self._runner, identifier)
+            except KitrollError as e:  # an apply then leaves the app alone
+                self._unsure[_group(identifier)] = str(e)
+        replaced = []
+        for item in items:
+            name, new = _setting(item)
+            old = here.get(_split(item)[0], {}).get(name)
+            if old not in (None, new):
+                replaced.append(Item(item.name, old, group=item.group))
+        return replaced
+
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         """Only for an app that runs now, and not for one that did when an apply came to it."""
         items = [item for item, _ in waits]

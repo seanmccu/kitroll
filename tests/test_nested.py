@@ -260,6 +260,19 @@ def test_the_folders_in_the_dock_are_a_list_of_paths(mac: Account, folder: Path)
     assert to_do(mac, folder) == [] and save(mac, folder) == {}
 
 
+def test_the_startup_disk_is_a_path_too(mac: Account, folder: Path) -> None:
+    disk = apples.folder(Path("/"), 7)
+    disk["tile-data"]["file-data"] = {"_CFURLString": "file:///", "_CFURLStringType": 15}
+    mac.set(DOCK, {"persistent-others": [disk]})
+    save(mac, folder)
+    assert 'persistent-others = ["/"]' in (folder / "settings.toml").read_text()
+    mac.set(DOCK, {"persistent-others": []})
+    results = apply(mac, folder)
+    (there,) = mac.here(DOCK)["persistent-others"]
+    assert [result.problem for result in results.values()] == [None] and there["tile-type"] == "directory-tile"
+    assert there["tile-data"]["file-data"]["_CFURLString"] == "/" and to_do(mac, folder) == []
+
+
 def test_a_folder_that_isnt_there_waits(mac: Account, folder: Path) -> None:
     (folder / "settings.toml").write_text('["com.apple.dock"]\npersistent-others = ["~/Code", "~/Downloads"]\n')
     ((name, result),) = apply(mac, folder).items()

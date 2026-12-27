@@ -106,8 +106,9 @@ def _app(tile: Any) -> str:
     place: str = tile["tile-data"]["file-data"]["_CFURLString"]
     if place.startswith("file://"):
         place = unquote(place.removeprefix("file://"))
+    place = place.rstrip("/") or "/"  # the startup disk is only a /
     # Safari is on a disk of its own, which macOS also shows in a shorter place. Apple's list has that one
-    return place.rstrip("/").replace("/System/Volumes/Preboot/Cryptexes/", "/System/Cryptexes/")
+    return place.replace("/System/Volumes/Preboot/Cryptexes/", "/System/Cryptexes/")
 
 
 def _made_by_macos(tiles: list[Any], apps: list[str]) -> bool:
@@ -229,6 +230,15 @@ def modifier_keys(pairs: list[Any], _: Mapping[str, Any]) -> dict[str, object]:
 
 def _modifier(pair: Any) -> str:
     return str(pair[MODIFIER])
+
+
+def one(kind: str, here: list[Any], wanted: str) -> Any:
+    """What a list has by this name. None if there is nothing."""
+    for each in here:
+        with contextlib.suppress(LookupError, TypeError, ValueError, AttributeError):
+            if LISTED[kind](each) == wanted:
+                return each
+    return None
 
 
 def with_one(kind: str, here: Any, wanted: object) -> list[Any]:
