@@ -427,7 +427,7 @@ def test_a_commit_that_cant_be_put_on_top_of_githubs_is_kept(desktop: Mac, lapto
     before = desktop.state()
     with pytest.raises(CommandFailed, match="^git rebase .* failed") as error:
         desktop.repo.pull("desktop")
-    assert "no-such-program" in error.value.unlogged
+    assert "failed to write commit object" in error.value.unlogged
     assert desktop.state() == before
     assert desktop.git("symbolic-ref", "HEAD") == "refs/heads/main"
     # It goes on once the reason is gone
