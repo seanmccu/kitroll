@@ -173,7 +173,8 @@ it stays in the history. kitroll saves nothing without gitleaks, and doesn't cou
 
 gitleaks asks git what changed, and some git settings hide that from it: with colors in every output it finds
 nothing, and it skips what git calls binary. So git and gitleaks run without the user's own git settings in the clone,
-but for what reaches the network.
+but for what reaches the network. gitleaks also runs without a config that the user has in the environment: one with
+only their own rules would find nothing here.
 
 It can only scan what git has already stored. So after a save that found a secret, git keeps a copy of the file in the
 clone on this Mac, in no commit, until it cleans up by itself. A push never sends it.
