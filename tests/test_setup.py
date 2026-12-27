@@ -52,7 +52,8 @@ if [ -e "$MAC/cut-off" ]; then
   while [[ "$(<"$CALLS")" != *"sudo -n true"* ]]; do /bin/sleep 0.1; done
   kill -9 $PPID
 fi
-[ ! -e "$MAC/broken-installer" ] && /bin/mkdir -p "$BREW" && /bin/cp "$LATER/brew" "$BREW"
+[ ! -e "$MAC/broken-installer" ] && /bin/mkdir -p "$BREW" && /bin/cp "$LATER/brew" "$BREW" &&
+  [ ! -e "$MAC/cut-off-at-its-end" ] && : > "$MAC/homebrews-path"
 """
 # What the script starts again and again, or in the background, and what only looks at the Mac
 UNCOUNTED = ("sudo -n", "sleep", "caffeinate", "sw_vers", "uname")
@@ -96,8 +97,9 @@ class NewMac:
         """The script with this Mac's Homebrew and protected file, and another kitroll to install."""
         text = SCRIPT.read_text(encoding="utf-8")
         assert PINNED
-        for name, here in (("HOMEBREW", self.homebrew), ("PROTECTED", self.protected)):
-            text, times = re.subn(rf"^{name}=/.*$", f"{name}={here}", text, flags=re.MULTILINE)
+        paths = self.folder / "homebrews-path"
+        for name, here in (("HOMEBREW", self.homebrew), ("HOMEBREWS_PATH", paths), ("PROTECTED", self.protected)):
+            text, times = re.subn(rf"^{name}=/\S*", f"{name}={here}", text, flags=re.MULTILINE)
             assert times == 1, name
         return text.replace(PINNED[0], f'KITROLL="{kitroll}"') if kitroll else text
 
@@ -212,8 +214,25 @@ def test_nothing_keeps_the_password_alive_once_the_script_is_gone(mac: NewMac) -
     assert "sudo -n true" in before and "sudo -n true" not in after
 
 
+def test_a_homebrew_that_was_cut_off_before_it_was_on_the_path_is_finished(mac: NewMac) -> None:
+    mac.with_full_disk_access()
+    mac.has("cut-off-at-its-end")
+    mac.run(URL)
+    (mac.folder / "cut-off-at-its-end").unlink()
+    assert mac.run(URL).returncode == 0 and mac.called()[: len(INSTALLS_HOMEBREW)] == INSTALLS_HOMEBREW
+    assert mac.run(URL).returncode == 0 and not set(INSTALLS_HOMEBREW) & set(mac.called())
+
+
+def test_a_homebrew_that_the_window_finds_is_there(mac: NewMac) -> None:
+    mac.with_full_disk_access()
+    shutil.copytree(mac.folder / "later", mac.homebrew / "bin")
+    assert mac.run(URL, PATH=f"{mac.env['PATH']}:{mac.homebrew / 'bin'}").returncode == 0
+    assert not set(INSTALLS_HOMEBREW) & set(mac.called())
+
+
 def test_what_is_there_already_isnt_installed_again(mac: NewMac) -> None:
     mac.with_full_disk_access()
+    mac.has("homebrews-path")
     shutil.copytree(mac.folder / "later", mac.homebrew / "bin")
     for name in ("mas", "kitroll"):
         (mac.homebrew / "bin" / name).unlink()
@@ -281,12 +300,23 @@ def test_git_stays_signed_in_when_the_apply_brings_another_gitconfig(mac: NewMac
     assert (mac.folder / "git-signs-in").exists()
 
 
-def test_it_says_so_if_new_windows_dont_find_kitroll(mac: NewMac) -> None:
+@pytest.mark.parametrize("arguments", [[], [URL]])
+def test_it_ends_with_what_to_run_if_its_window_doesnt_find_kitroll(mac: NewMac, arguments: list[str]) -> None:
     mac.with_full_disk_access()
-    assert "uv tool update-shell" not in mac.run(URL).stdout
-    (mac.folder / "on-the-path").unlink()
-    done = mac.run(URL)
-    assert done.returncode == 0 and "!! new windows don't find kitroll yet: run uv tool update-shell" in done.stdout
+    again = f"exec {mac.env['SHELL']} -l"
+    done = mac.run(*arguments)
+    assert done.returncode == 0 and done.stdout.endswith(f"run this first\n    {again}\n")
+
+    (mac.folder / "on-the-path").unlink()  # new windows don't find it either
+    done = mac.run(*arguments)
+    uv = mac.homebrew / "bin/uv"
+    assert done.returncode == 0 and done.stdout.endswith(f"run this first\n    {uv} tool update-shell && {again}\n")
+
+
+def test_it_says_nothing_about_a_window_that_finds_kitroll(mac: NewMac) -> None:
+    mac.with_full_disk_access()
+    done = mac.run(URL, PATH=f"{mac.env['PATH']}:{mac.home / '.local/bin'}")
+    assert done.returncode == 0 and "on your PATH" not in done.stdout
 
 
 @pytest.mark.parametrize(

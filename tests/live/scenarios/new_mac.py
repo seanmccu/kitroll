@@ -1,5 +1,6 @@
 """setup.sh sets up a Mac without Homebrew, git or kitroll with one command: it has what the settings repo has for it.
-Its window is closed twice on the way, and the next run goes on from there. One more run does nothing twice.
+Its window is closed twice on the way, and the next run goes on from there. One more run does nothing twice, and what it
+says to run then makes the same window find kitroll.
 
 It takes Homebrew and Apple's command line tools away first, so no other scenario can share this Mac. CI can't show two
 things. Signing in to GitHub needs a person, and the script leaves it out here, since nothing comes from GitHub. And
@@ -61,11 +62,15 @@ def run(world: World, results: Results) -> None:
     results.check("its folder is as it was", mac.tree() == tree and mac.commits() == commits)
 
     installed = receipts()
-    set_up(mac)
+    shown = set_up(mac)
     results.check("one more run installs nothing again", receipts() == installed)
     # mas and uv are new in the settings repo
     mac.kitroll("save", "--no-confirm")
     nothing_to_do(mac, "the new Mac", results)
+
+    found = found_after(mac, shown.splitlines()[-1].strip())
+    expected = [str(mac.home / ".local/bin/kitroll"), str(HOMEBREW / "bin/gitleaks")]
+    results.check("the window finds kitroll after the line that the script ends with", found == expected, str(found))
 
 
 def save_only_what_this_gives_it(mac: World) -> None:
@@ -87,20 +92,33 @@ def take_homebrew_away() -> None:
     subprocess.run(["sudo", "xcode-select", "--reset"], check=True)
 
 
-def set_up(mac: World, until: Callable[[], bool] | None = None) -> None:
+def set_up(mac: World, until: Callable[[], bool] | None = None) -> str:
     """Run the one command of the README in a new window, with a yes to each question: whether to go on without Full
-    Disk Access, and whether to apply. With until, the window is closed once that is so. Without, it has to work."""
-    # What a new window has, and not what this test runs with, such as a uv of its own
-    env = {name: value for name, value in os.environ.items() if name in ("USER", "LOGNAME", "SHELL", "TMPDIR", "LANG")}
-    env |= {"HOME": str(mac.home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "xterm-256color"}
-    env["SSL_CERT_FILE"] = str(certificates(mac))
+    Disk Access, and whether to apply. With until, the window is closed once that is so. Without, it has to work.
+    Returns what it printed."""
     command = ["/bin/bash", "-c", script(mac.source), "setup", mac.url, "--name", mac.name]
-    done = at_a_terminal(command, "y\ny\n", env=env, cwd=mac.home, seconds=RUN_SECONDS, until=until)
+    done = at_a_terminal(command, "y\ny\n", env=new_window(mac), cwd=mac.home, seconds=RUN_SECONDS, until=until)
     shown = f"{mac.home.name}$ setup.sh\n{done.stdout}{done.stderr}exit {done.returncode}\n"
     with (mac.folder / "kitroll.txt").open("a", encoding="utf-8") as screen:
         screen.write(shown)
     if done.returncode != (-signal.SIGHUP if until else 0):
         raise Stopped(f"setup.sh had to {'run until its window was closed' if until else 'work'}\n{shown}")
+    return done.stdout
+
+
+def new_window(mac: World) -> dict[str, str]:
+    """What a new window has, and not what this test runs with, such as a uv of its own."""
+    env = {name: value for name, value in os.environ.items() if name in ("USER", "LOGNAME", "TMPDIR", "LANG")}
+    env |= {"HOME": str(mac.home), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TERM": "xterm-256color"}
+    return env | {"SHELL": "/bin/zsh", "SSL_CERT_FILE": str(certificates(mac))}
+
+
+def found_after(mac: World, line: str) -> list[str]:
+    """Where a window finds kitroll and gitleaks, once somebody ran this line in it."""
+    found = mac.folder / "found"
+    typed = f"command -v kitroll gitleaks > '{found}'\n"
+    at_a_terminal(["/bin/zsh", "-c", line], typed, env=new_window(mac), cwd=mac.home, all_on_screen=True)
+    return found.read_text(encoding="utf-8").splitlines() if found.exists() else []
 
 
 def script(kitroll: Path) -> str:

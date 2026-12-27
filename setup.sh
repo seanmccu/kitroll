@@ -16,6 +16,7 @@ KITROLL="git+https://github.com/seanmccu/kitroll@1b0a5deeff85c80dd5d78cac5667a6c
 PYTHON=3.14 # as in .python-version
 OLDEST_MACOS=26 # what CI's Macs have, so the live test runs on it
 HOMEBREW=/opt/homebrew # where it is with Apple silicon
+HOMEBREWS_PATH=/etc/paths.d/homebrew # what puts it on the PATH of new windows. Its installer writes that at its end
 # Every user may read this file, but macOS lets only an app with Full Disk Access do it
 PROTECTED=/Library/Preferences/com.apple.TimeMachine.plist
 HOMEBREW_INSTALLER=https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
@@ -43,6 +44,9 @@ stop() {
 took() { ok "$1: $SECONDS s"; }
 
 over_ssh() { [ -n "${SSH_CONNECTION-}" ]; }
+
+# Whether the window that this runs in finds a program by itself. It keeps the PATH that it had
+window_finds() { PATH=$WINDOW_PATH /bin/bash -c "command -v $1" >/dev/null; }
 
 arguments() {
   while [ $# -gt 0 ]; do
@@ -113,7 +117,8 @@ full_disk_access() {
 homebrew() {
   heading "Homebrew, with Apple's command line tools and git"
   SECONDS=0
-  if [ -x "$HOMEBREW/bin/brew" ]; then
+  # One that was cut off can have brew and not be on the PATH. The installer goes on with that
+  if [ -x "$HOMEBREW/bin/brew" ] && { [ -e "$HOMEBREWS_PATH" ] || window_finds brew; }; then
     ok "it is there"
     return
   fi
@@ -220,15 +225,22 @@ set_up() {
 # What an apply brought can change these two: .gitconfig, and what sets the PATH
 check_the_rest() {
   ! on_github || let_git_in
+  local shell=${SHELL:-/bin/zsh} add_it=""
   # With the PATH that a new window starts from, and not the one from above
-  PATH=/usr/bin:/bin:/usr/sbin:/sbin "${SHELL:-/bin/zsh}" -lic 'command -v kitroll' </dev/null >/dev/null 2>&1 ||
-    warn "new windows don't find kitroll yet: run uv tool update-shell, which adds its folder to your PATH"
+  if ! PATH=/usr/bin:/bin:/usr/sbin:/sbin "$shell" -lic 'command -v kitroll' </dev/null >/dev/null 2>&1; then
+    add_it="$(command -v uv) tool update-shell && " # by its path, since this window may not find uv either
+  elif window_finds kitroll; then
+    return
+  fi
+  heading "kitroll isn't on your PATH yet. To go on in this window, run this first"
+  item "${add_it}exec $shell -l"
 }
 
 main() {
   arguments "$@"
   [ -t 0 ] && [ -t 2 ] || stop "it has questions for you, so run it in a terminal"
   supported_mac
+  WINDOW_PATH=$PATH # what the window goes on with once this script is done
   export PATH="$HOMEBREW/bin:$HOMEBREW/sbin:$HOME/.local/bin:$PATH"
   caffeinate -i -w $$ & # or the Mac goes to sleep while nobody is there
   full_disk_access
