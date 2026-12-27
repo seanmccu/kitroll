@@ -322,8 +322,8 @@ can tell. Nobody picks them, and `skip` leaves one out. [macos-settings.md](maco
 - **`data/` has one file for each setting, and not one for each profile.** So no file is named after a profile, where a
   slash, or two names that differ only in case, would need rules. It is written with `plutil`, which sorts it and keeps
   the control characters in Terminal's keys. Python can't read or write those in XML.
-- **What kitroll can't read waits,** as for every part: a domain that macOS protects, or a value that makes no sense.
-  The other settings go on, and `status` names it.
+- **What kitroll can't read waits,** as for every part: a domain that macOS protects or that `defaults` can't export, or
+  a value that makes no sense. The other settings go on, and `status` names it.
 - **An apply never restarts an app that somebody works in,** also if a setting shows only after that. The list names the
   process for each setting, and a test keeps it to those that macOS starts again by itself.
 - **A setting that isn't on the list** can be in a folder that a newer kitroll wrote. It waits, and the step for a
