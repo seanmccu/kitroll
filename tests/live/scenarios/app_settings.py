@@ -1,5 +1,6 @@
 """kitroll save puts what somebody chose in an app in the settings repo, and not the app's state or what may be private.
-kitroll apply leaves an app alone while it runs, and sets what was saved once somebody has quit it.
+kitroll apply leaves an app alone while it runs, and sets what was saved once somebody has quit it. A backup has what
+that replaces, also a value that a save leaves out.
 
 The apps are made here. One keeps a setting in memory and writes it as it quits, as many apps do: what an apply sets
 before that would be lost. The other one is sandboxed, and is started only after an apply set it."""
@@ -44,6 +45,7 @@ CHOSEN = {"theme": "made-up-dark", "zoom": 1.5, "tabs": True, "folder": str(Path
 IN_THE_FILE = CHOSEN | {"folder": f"~/{PICTURES}"}  # for an account with another name
 SHORTCUTS = {"Zoom In": "@~z"}
 LICENSE, PASSWORD = "made-up-license-of-the-live-test", "made-up-horse"
+PRIVATE = "made-up-person@example.com"  # what the theme is called just before an apply, so that a save leaves it out
 NOT_CHOSEN = {
     "licenseText": LICENSE,
     "proxyPass": PASSWORD,
@@ -54,7 +56,7 @@ NOT_CHOSEN = {
 
 def run(world: World, results: Results) -> None:
     world.values |= {PICTURES, "made-up-dark", "made-up-light"}
-    world.secrets |= {LICENSE, PASSWORD}
+    world.secrets |= {LICENSE, PASSWORD, PRIVATE}
     try:
         check(world, results)
     finally:
@@ -99,7 +101,12 @@ def check(world: World, results: Results) -> None:
     commits = world.commits()
     world.kitroll("save", "--no-confirm")
     results.check("a save doesn't take what the app wrote as it quit", world.commits() == commits, world.tree())
+    change(IDENTIFIER, {"theme": PRIVATE})
     world.kitroll("apply", "--no-confirm")
+    backup = max((world.home / ".kitroll/backup").iterdir())
+    kept = tomllib.loads((backup / "settings.toml").read_text(encoding="utf-8")).get(IDENTIFIER)
+    results.check("the backup has what was replaced", kept == {"theme": PRIVATE, "zoom": 3.5}, str(kept))
+    results.check("only the user can open the backup", backup.stat().st_mode & 0o777 == 0o700)
     here = {name: read(IDENTIFIER).get(name) for name in CHOSEN}
     results.check("an apply sets what was saved once the app has quit", here == CHOSEN, str(here))
     counted = read(IDENTIFIER).get("launchCount")

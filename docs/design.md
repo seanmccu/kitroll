@@ -193,6 +193,23 @@ The command says it: a save makes the folder match the Mac, and an apply makes t
 There is no comparison of three versions, and nothing to merge. What a save or an apply replaces is in git's history,
 or in a backup.
 
+### What a backup has
+
+An apply keeps what this Mac has in the place of each item, as it is. The part reads that again for the backup
+(`replaced`), and doesn't take it from the look before the question:
+
+- **A look leaves things out,** such as a value that may be private, or a Dock with a web page in it. An apply replaces
+  those too.
+- **A look gets old.** Somebody can edit a file while the question is open, and some apps store a change only as they
+  quit, which kitroll asks for at that point.
+- **Each part's backup comes right before that part starts,** and not all of them at the start: Homebrew can install for
+  minutes before the settings come.
+- **Without a backup, nothing is replaced.** If a part's backup fails, its items fail and wait, and the next part goes
+  on. An app export is the exception: an app that can't export
+  [gets its import all the same](#an-app-can-export-its-settings-itself).
+- **It never gets into what is compared,** where a save would put it in the settings repo. The list before the question
+  only takes the names, to say `changed` and not `new`.
+
 ### What waits
 
 An item waits if the folder has something this Mac never got: a new Mac before its first apply, or an app that couldn't
@@ -226,12 +243,12 @@ the rest, without knowing any part by name:
    step is logged as the reason, so it never has the value in it: the screen adds that after it. The part also says what
    somebody has to do first for an item that an apply couldn't get (`to_do`), such as to close an app.
 
-It also says why it can't tell whether this Mac has an item, if that is so, what `kitroll.toml` needs before this Mac
-can [take one from another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get
-items, [what needs Full Disk Access](#full-disk-access-is-said-once), and
-[which commands from `kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps:
-what it sees on the Mac and doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose,
-so it isn't one.
+It also gives [what an apply is about to replace](#what-a-backup-has), and says why it can't tell whether this Mac has
+an item, if that is so, what `kitroll.toml` needs before this Mac can [take one from
+another](#taking-something-from-another-mac), which apps have to be closed before this Mac can get items, [what needs
+Full Disk Access](#full-disk-access-is-said-once), and [which commands from
+`kitroll.toml`](#a-command-is-shown-before-it-runs) it runs. And it names its own gaps: what it sees on the Mac and
+doesn't save, so that nothing is missed quietly. A name under `skip` is left out on purpose, so it isn't one.
 
 - **A part gets everything there is to do in one call,** and says what came of each item. Homebrew installs a whole list
   at once, so an interface for one item at a time would only fit config files and settings.

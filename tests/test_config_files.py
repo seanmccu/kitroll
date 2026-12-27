@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from shelf import keep_nothing
 
 from kitroll.compare import apply, compare, gaps, still_waiting, store
 from kitroll.config_files import WELL_KNOWN, ConfigFiles
@@ -42,7 +43,7 @@ def test_files_saved_from_one_home_come_back_in_a_clean_one(tmp_path: Path) -> N
     assert (folder / "files" / VS_CODE).read_bytes() == CONTENTS[VS_CODE]  # laid out as in the home folder
 
     part, waiting, results = ConfigFiles(new, names), tmp_path / "waiting.json", list[Result]()
-    apply(compare([part], folder, [], None), waiting, results.append)
+    apply(compare([part], folder, [], None), waiting, keep_nothing, results.append)
     assert results == [Result(f"file {name}") for name in sorted(names)]
     assert all((new / name).read_bytes() == data for name, data in CONTENTS.items())
     assert mode(new / ".local/bin/tool") == 0o755 and mode(new / ".zprofile") == 0o644

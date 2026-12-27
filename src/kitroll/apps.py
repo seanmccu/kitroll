@@ -176,6 +176,9 @@ class Apps:
             else:
                 yield Result(item.name)
 
+    def replaced(self, items: Sequence[Item]) -> Sequence[Item]:
+        return ()
+
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         """Nothing says whether somebody is signed in to the App Store. So it is a step for as long as an app from there
         waits, whatever the reason."""

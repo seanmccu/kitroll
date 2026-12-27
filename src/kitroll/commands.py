@@ -452,9 +452,7 @@ def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Diffe
     is left to a person only waits then. Returns what differs after it."""
     report = kitroll.report
     changing = {change.name for change in wanted if not change.step}
-    backup = _back_up(kitroll.home, found, changing)
-    if backup:
-        report.heading(f"What this replaces is in {backup}")
+    backup = _new_backup(kitroll.home)
     if changing:
         report.heading("Applying")
     lines = {
@@ -465,6 +463,11 @@ def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Diffe
     open_ = Counter(lines.values())  # how many items of each line nothing came of yet
     failed: dict[str, KitrollError] = {}
     later: list[str] = []
+
+    def keep(part: Part, items: Sequence[Item]) -> None:
+        if replaced := part.replaced(items):
+            backup.mkdir(mode=0o700, parents=True, exist_ok=True)
+            part.store(backup, replaced)
 
     def came_of(result: Result) -> None:
         line = lines[result.name]
@@ -479,7 +482,11 @@ def _apply(kitroll: Kitroll, found: Sequence[Comparison], wanted: Sequence[Diffe
     # Homebrew runs sudo for some apps, which asks at the terminal by itself
     with kitroll.progress.show("applying, which may ask for your password", still=True):
         names = {change.name for change in wanted}
-        left = compare.apply(found, kitroll.home.waiting, came_of, names.__contains__)
+        try:
+            left = compare.apply(found, kitroll.home.waiting, keep, came_of, names.__contains__)
+        finally:  # also after Ctrl+C
+            if backup.exists():
+                report.heading(f"What this replaced is in {backup}")
     if failed:
         report.heading("Failed, and waiting for the next apply")
     for failure, problem in failed.items():
@@ -523,7 +530,10 @@ def _choose(
     wanted = [(c.part, d.saved) for c in found for d in c.differences if d.for_apply and d.saved]
     first = {item.name: advice for part, item in wanted if (advice := part.needs_first(item))}
     offered = {item.name for _, item in wanted} - first.keys()
-    choices = Choices(compare.only(found, offered.__contains__), lambda change: _line(change, to_mac=True))
+    unseen = _unseen(found)
+    choices = Choices(
+        compare.only(found, offered.__contains__), lambda change: _line(change, to_mac=True, unseen=unseen)
+    )
     choices.show(report)
     _list(report, f"To take these, first edit {mac_file}", [(f"{name}: {text}", "") for name, text in first.items()])
     _list(report, f"On this Mac, and not on {other}", [line for c in found for line in _only_here(c)])
@@ -592,18 +602,12 @@ def _take(kitroll: Kitroll, repo: SettingsRepo, name: str, other: str, taken: Co
     _left_to_you(kitroll, _steps(kitroll, _apply(kitroll, found, wanted)))
 
 
-def _back_up(home: Home, found: Sequence[Comparison], changing: Collection[str]) -> Path | None:
-    """Keep what this Mac has of the items that are about to change, laid out as its folder in the settings repo. None
-    if it has none of them."""
+def _new_backup(home: Home) -> Path:
+    """The folder for what an apply replaces, laid out as this Mac's folder in the settings repo. It isn't made yet."""
     path = home.backup / time.strftime("%Y%m%d-%H%M%S")
     while path.exists():
         path = path.with_name(f"{path.name}-2")
-    for comparison in found:
-        replaced = [change.here for change in comparison.differences if change.name in changing and change.here]
-        if replaced:
-            path.mkdir(mode=0o700, parents=True, exist_ok=True)
-            comparison.part.store(path, replaced)
-    return path if path.exists() else None
+    return path
 
 
 def _save(
@@ -714,8 +718,9 @@ def _to_apply(found: Comparison) -> Iterable[tuple[str, str]]:
     """The lines for what an apply changes."""
     changes = [change for change in found.differences if change.for_apply and not change.step]
     lines = _lines([(change.item, "") for change in changes], found.part.noun)
+    unseen = _unseen([found])
     return dict.fromkeys(
-        _line(change, to_mac=True) if lines[change.name] == change.name else (lines[change.name], "")
+        _line(change, to_mac=True, unseen=unseen) if lines[change.name] == change.name else (lines[change.name], "")
         for change in changes
     )
 
@@ -796,12 +801,22 @@ def _kind(change: Difference) -> str:
     return "new" if change.saved is None else "changed"
 
 
-def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
-    """What a save adds or changes, or an apply with to_mac: a text that can be logged, and the value apart."""
+def _unseen(found: Sequence[Comparison]) -> Collection[str]:
+    """The names of what an apply would replace on this Mac and a look at it leaves out, such as a private value."""
+    names: set[str] = set()
+    for c in found:
+        only_there = [d.saved for d in c.differences if d.for_apply and d.saved and not d.here and not d.step]
+        names |= {item.name for item in c.part.replaced(only_there)}
+    return names
+
+
+def _line(change: Difference, *, to_mac: bool = False, unseen: Collection[str] = ()) -> tuple[str, str]:
+    """What a save adds or changes, or an apply with to_mac: a text that can be logged, and the value apart.
+    unseen has the names of what this Mac has too, though the change doesn't say so."""
     old, new = (change.here, change.saved) if to_mac else (change.saved, change.here)
     assert new  # what leaves the folder has its line from _lines
     if old is None:
-        return f"{change.name}: new", new.shown
+        return f"{change.name}: {'changed' if change.name in unseen else 'new'}", new.shown
     if not (old.shown and new.shown):
         return f"{change.name}: changed", new.shown
     return change.name, f"{old.shown} -> {new.shown}"

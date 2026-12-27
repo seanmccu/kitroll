@@ -157,6 +157,9 @@ class ConfigFiles:
             else:
                 yield Result(item.name)
 
+    def replaced(self, items: Sequence[Item]) -> list[Item]:
+        return [_item(name, path) for item in items if (path := self._home / (name := _name(item))).exists()]
+
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         return {}
 
