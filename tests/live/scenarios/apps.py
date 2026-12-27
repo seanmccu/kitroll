@@ -2,7 +2,8 @@
 without uninstalling anything.
 
 Homebrew is set to uninstall what a Brewfile doesn't name, since kitroll gives it one with only what is missing. An app
-in the repo that Homebrew doesn't have must not keep the others from being installed."""
+in the repo that Homebrew doesn't have must not keep the others from being installed. A line in the repo that would run
+a command must not run it, since Homebrew runs a Brewfile as Ruby."""
 
 import subprocess
 from pathlib import Path
@@ -47,6 +48,15 @@ def run(world: World, results: Results) -> None:
     waits = [item["name"] for item in world.status()["waiting"]]
     results.check("the one that failed waits", waits == [f"cask {MADE_UP}"], str(waits))
 
+    ran = world.home / "ran"
+    code = f'brew "{FORMULA}", args: [system("touch {ran}").to_s]'
+    add_to_the_repo(world, code)
+    world.brew("uninstall", "--quiet", FORMULA)
+    world.kitroll("apply", "--no-confirm", fails=True)
+    results.check("a line with a command doesn't run it", not ran.exists())
+    results.check("the line stays in the repo, and waits", code in saved(world) and refused(world))
+    results.check("the others are installed without it", FORMULA in world.installed())
+
     world.brew("uninstall", "--quiet", "--cask", CASK)
     world.kitroll("save", "--no-confirm")
     left = saved(world)
@@ -56,6 +66,10 @@ def run(world: World, results: Results) -> None:
 
 def saved(world: World) -> set[str]:
     return set(world.saved("Brewfile").splitlines())
+
+
+def refused(world: World) -> bool:
+    return any(item["name"].startswith("Brewfile line") for item in world.status()["waiting"])
 
 
 def add_to_the_repo(world: World, line: str) -> None:

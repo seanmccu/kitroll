@@ -352,7 +352,7 @@ Save this to the settings repo? [y/N] y
 |---|---|
 | `new` | adds it to the folder |
 | `changed`, or the old and the new value | records what this Mac has |
-| `gone` | takes it out of the folder, because this Mac doesn't have it any more, or `kitroll.toml` no longer has the commands for it |
+| `gone` | takes it out of the folder, because this Mac doesn't have it any more, or `kitroll.toml` no longer lists the file or has the commands for it |
 | `under skip` | takes it out of the folder, because `skip` in `kitroll.toml` names it, or because the app has [commands](#commands-in-kitrolltoml) now and it is one of its settings |
 
 - **What waits for an apply stays in the folder.** [design.md](design.md#what-waits) says what waits and why.

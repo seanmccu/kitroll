@@ -720,7 +720,7 @@ def test_two_kitrolls_never_change_something_at_once(
     if argv[0] not in ("add-mac", "restore-mac"):
         request.getfixturevalue("saved")
     if argv[0] != "add-mac":
-        desktop.github.edit("machines/attic/kitroll.toml", "")
+        desktop.github.edit("machines/attic/kitroll.toml", 'files = [".zprofile"]\n')
         desktop.github.edit("machines/attic/files/.zprofile", "the attic's")
     held = []
 

@@ -8,7 +8,7 @@ import shutil
 import time
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -20,7 +20,7 @@ from kitroll.checklist import APPLY, Entry, entries, needs_access
 from kitroll.choosing import Choices
 from kitroll.compare import Comparison, Difference, counted, never_got, still_waiting
 from kitroll.editing import SaveList, edit
-from kitroll.errors import KitrollError
+from kitroll.errors import KitrollError, SettingsError
 from kitroll.home import Home
 from kitroll.lock import hold
 from kitroll.parts import Item, Part, Place, Result
@@ -267,7 +267,7 @@ def save(kitroll: Kitroll, *, no_confirm: bool, approve: bool) -> None:
     with kitroll.alone():
         repo, name = _set_up(kitroll)
         with kitroll.progress.show("pulling the settings repo"):
-            repo.pull(name)
+            _pull(kitroll, repo, name)
             new = kitroll.ask_to_run(repo.folder(name), no_confirm=no_confirm, approve=approve)
             kitroll.progress.step("looking at this Mac")
             found = kitroll.look(repo.folder(name))
@@ -415,7 +415,7 @@ def apply(kitroll: Kitroll, *, no_confirm: bool, approve: bool) -> None:
     with kitroll.alone():
         repo, name = _set_up(kitroll)
         with kitroll.progress.show("pulling the settings repo"):
-            repo.pull(name)
+            _pull(kitroll, repo, name)
         left = _apply_folder(kitroll, repo.folder(name), no_confirm=no_confirm, approve=approve)
         if left is not None:
             _left_to_you(kitroll, _steps(kitroll, left))
@@ -495,7 +495,7 @@ def compare_with(kitroll: Kitroll, other: str | None, take: Sequence[str]) -> No
     with kitroll.alone():
         repo, name = _set_up(kitroll)
         with kitroll.progress.show("pulling the settings repo"):
-            repo.pull(name)
+            _pull(kitroll, repo, name)
         macs = repo.macs()
         if other is None:
             lines = [
@@ -640,6 +640,21 @@ def _set_up(kitroll: Kitroll) -> tuple[SettingsRepo, str]:
     if name not in repo.macs():
         raise KitrollError(f"the settings repo has no Mac called {name}: machine.name in the settings names it")
     return repo, name
+
+
+def _pull(kitroll: Kitroll, repo: SettingsRepo, name: str) -> None:
+    """Get what GitHub has. That puts back what somebody changed in this Mac's folder, also through a config file at
+    home that is a link to there. So such a link is an error first, before an edit is lost."""
+    listed: Sequence[str] = ()
+    with suppress(SettingsError):  # GitHub can have the kitroll.toml without the mistake, and the look says so if not
+        listed = machine_file.read(repo.folder(name) / MAC_FILE).files
+    clone = repo.path.resolve()
+    if links := [file for file in listed if (kitroll.user / file).resolve().is_relative_to(clone)]:
+        raise KitrollError(
+            f"{', '.join(links)}: a link into {repo.path}, where kitroll would undo what you changed through it. "
+            "Replace it with a copy of the file"
+        )
+    repo.pull(name)
 
 
 def _by_hand(repo: SettingsRepo, name: str) -> list[str]:
@@ -788,7 +803,7 @@ def _line(change: Difference, *, to_mac: bool = False) -> tuple[str, str]:
     if old is None:
         return f"{change.name}: new", new.shown
     if not (old.shown and new.shown):
-        return f"{change.name}: changed", ""
+        return f"{change.name}: changed", new.shown
     return change.name, f"{old.shown} -> {new.shown}"
 
 
