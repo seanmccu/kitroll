@@ -1,14 +1,17 @@
 """The kitroll command. Only this module prints; the rest of the package returns values."""
 
 import argparse
+import errno
 import json
 import logging
 import os
 import platform
 import shlex
+import signal
 import sys
 import traceback
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TextIO
 
@@ -23,7 +26,7 @@ from kitroll.report import Level, Line, Report
 from kitroll.runner import SubprocessRunner
 from kitroll.settings import Setting, Settings, Source, debug_wanted, env_name, load
 
-# The exit code when the user stops kitroll with Ctrl+C, as shells have it
+# The exit code when kitroll is stopped, as shells have it for Ctrl+C. The same however it was stopped, for scripts
 STOPPED = 130
 
 DESCRIPTION = (
@@ -143,23 +146,47 @@ def main(argv: Sequence[str] | None = None) -> int:
     _log.info(f"kitroll {__version__}, {system}: {shlex.join(['kitroll', *argv])}")
     if run_log.problem:
         _message(progress, run_log.problem, "warning")
-    try:
-        code = _run_command(args, home, progress)
-    except KeyboardInterrupt:
-        _message(progress, "stopped")
-        code = STOPPED
-    except Exception as e:  # a bug: the log says where, or without one the screen
-        _log.exception("an error nobody expected")
-        if run_log.path is None:
-            with progress.hidden():
-                traceback.print_exc()
-        _message(progress, type(e).__name__, "error", unlogged=f": {e}")
-        code = 1
-    if code == 1 and run_log.path is not None:
-        _message(progress, f"the log is {run_log.path}")
-    _log.info(f"exit {code}")
-    run_log.close()
+    with _stopped_by_signals():
+        try:
+            code = _run_command(args, home, progress)
+        except KeyboardInterrupt:
+            _message(progress, "stopped")
+            code = STOPPED
+        except Exception as e:  # a bug: the log says where, or without one the screen
+            _log.exception("an error nobody expected")
+            if run_log.path is None:
+                with progress.hidden():
+                    traceback.print_exc()
+            _message(progress, type(e).__name__, "error", unlogged=f": {e}")
+            code = 1
+        if code == 1 and run_log.path is not None:
+            _message(progress, f"the log is {run_log.path}")
+        _log.info(f"exit {code}")
+        run_log.close()
     return code
+
+
+@contextmanager
+def _stopped_by_signals() -> Iterator[None]:
+    """Let a closed terminal or a dropped connection (SIGHUP) and a kill (SIGTERM) end kitroll as Ctrl+C does. By
+    themselves, they end Python without any cleanup. One that is ignored already stays so, as under nohup."""
+    signals = (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)
+    before = {each: signal.getsignal(each) for each in signals if signal.getsignal(each) != signal.SIG_IGN}
+
+    def stop(*_: object) -> None:
+        # Another one can follow at once, as when a shell ends with its terminal. It may not stop the cleanup, and not
+        # the programs that this runs either: they ignore what kitroll does
+        for each in before:
+            signal.signal(each, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    for each in before:
+        signal.signal(each, stop)
+    try:
+        yield
+    finally:
+        for each, handler in before.items():
+            signal.signal(each, handler)
 
 
 def _progress(args: argparse.Namespace) -> Progress:
@@ -267,10 +294,13 @@ def _question(text: str) -> None:
 
 
 def _print(text: str, stream: TextIO, end: str = "\n") -> None:
-    """Print. A program that has stopped reading, as in kitroll apply | head -1, is no reason to stop halfway."""
+    """Print. A program that has stopped reading, as in kitroll apply | head -1, is no reason to stop halfway. Nor is a
+    terminal that is gone, and what cleans up after that prints too."""
     try:
         print(text, end=end, file=stream, flush=True)
-    except BrokenPipeError:
+    except OSError as e:
+        if e.errno not in (errno.EPIPE, errno.EIO):
+            raise
         # The stream keeps what it couldn't write, and would fail with it again at the end
         nowhere = os.open(os.devnull, os.O_WRONLY)
         os.dup2(nowhere, stream.fileno())
