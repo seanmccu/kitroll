@@ -56,7 +56,7 @@ def fits(value: object) -> bool:
     those."""
     try:
         _value(value).encode()  # fails on text that isn't Unicode, as Python has a file name that isn't UTF-8
-    except (TypeError, UnicodeEncodeError):
+    except TypeError, UnicodeEncodeError:
         return False
     return True
 
@@ -77,7 +77,7 @@ def _table(name: str, items: Mapping[str, object], notes: Mapping[str, str]) -> 
         try:
             line = f"{quote_key(key)} = {_value(items[key])}"
             line.encode()  # fails on text that isn't Unicode, as Python has a file name that isn't UTF-8
-        except (TypeError, UnicodeEncodeError):
+        except TypeError, UnicodeEncodeError:
             # Without the cause, which can quote the value
             raise KitrollError(
                 f"can't write {quote_key(key)} in [{quote_key(name)}] as TOML: it isn't Unicode text, a number, "
