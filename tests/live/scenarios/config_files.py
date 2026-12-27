@@ -1,7 +1,8 @@
 """kitroll save saves the config files listed in kitroll.toml, and kitroll apply brings them back.
 
 One is changed after the save, one deleted, and one can't be run any more. In between, a secret in a listed file has to
-stop a save, with the real gitleaks."""
+stop a save, with the real gitleaks. At the end, one is taken off the list, and links lead to files that kitroll doesn't
+take."""
 
 from machines import MAC, TOKEN, Results, World
 
@@ -48,3 +49,34 @@ def run(world: World, results: Results) -> None:
     nothing = not status["to_save"] and not status["waiting"] and world.commits() == commits
     nothing = nothing and sorted((world.home / ".kitroll/backup").glob("*/files/*")) == backups
     results.check("a second save and apply find nothing to do", nothing)
+
+    unlisted(world, results)
+    links(world, results)
+
+
+def unlisted(world: World, results: Results) -> None:
+    world.keep(SETTINGS, SCRIPT)
+    world.write(PROFILE, CHANGED)
+    world.kitroll("apply", "--no-confirm")
+    text = (world.home / PROFILE).read_text()
+    results.check("an apply leaves a file that was taken off the list", text == CHANGED, text)
+    world.kitroll("save", "--no-confirm")
+    results.check("and the next save takes it out of the settings repo", not world.saved(f"files/{PROFILE}"))
+
+
+def links(world: World, results: Results) -> None:
+    commits = world.commits()
+    world.write(".netrc", "machine example.com login made-up password made-up-password\n")
+    (world.home / "netrc").symlink_to(".netrc")
+    world.keep(SETTINGS, SCRIPT, "netrc")
+    world.kitroll("save", "--no-confirm", fails=True)
+    results.check("a link to a file that kitroll never takes stops a save", world.commits() == commits)
+
+    world.keep(SETTINGS, SCRIPT)
+    script = world.home / SCRIPT
+    script.unlink()
+    script.symlink_to(world.home / f".kitroll/repo/machines/{MAC}/files/{SCRIPT}")
+    edited = "#!/bin/sh\necho 'an edit through a made-up link'\n"
+    world.write(SCRIPT, edited)
+    world.kitroll("save", "--no-confirm", fails=True)
+    results.check("a save doesn't undo an edit through a link into the clone", script.read_text() == edited)

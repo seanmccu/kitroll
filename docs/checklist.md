@@ -40,8 +40,9 @@ In this order. Only the step to run `kitroll apply` again can come earlier:
 | [your own steps](#your-own-steps) | only you know them | nothing |
 
 Two more are rare. If the settings repo has something that this kitroll doesn't know, the step is to update kitroll. And
-if it has [what an app exported](app-settings.md#a-pair-of-commands), and `kitroll.toml` no longer has the commands for
-it, the step says what to add there.
+if it has something that `kitroll.toml` no longer asks for, the step says what to add there, in case you want it back: a
+[config file](settings-repo.md#config-files) that isn't under `files` any more, or
+[what an app exported](app-settings.md#a-pair-of-commands) without the commands for it. The next save takes it out.
 
 - **What this Mac has already isn't on the list,** and neither is what `skip` names. Your own steps always are: kitroll
   can't see whether they are done.

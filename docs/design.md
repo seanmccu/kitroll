@@ -205,6 +205,9 @@ folder, such an item looks like one that was removed from the Mac, and the next 
 - **Without a list, everything in the folder that differs waits.** A new Mac that takes over the folder of an old one
   has none yet, so its first save can't empty that folder.
 - **An item leaves the list once the Mac has it,** however it got there.
+- **What `kitroll.toml` doesn't ask for never waits,** such as a config file that was taken off `files`. It is left to a
+  person, in case they want it back, and the next save takes it out of the folder, also after an apply. The apply
+  doesn't write it: a part reads only what is listed, so it would replace what it never saw, without a backup.
 - **What a part can't tell waits too.** Homebrew doesn't list App Store apps without the program `mas`, for example, and
   says nothing about it. Those would look like removed ones. But a save doesn't put them on the list: this Mac had them.
   Once kitroll can tell again, the next save takes what the Mac has by then. On the list, they would wait for an apply,
