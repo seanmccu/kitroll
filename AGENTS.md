@@ -13,7 +13,7 @@ uv run --locked mypy
 uv run --locked pytest
 ```
 
-`pytest` also fails below 95% coverage. Add `--no-cov` when you run only some of the tests.
+`pytest` also fails below 99% coverage. Add `--no-cov` when you run only some of the tests.
 
 A change isn't done until all of these pass. CI runs them on every pull request; run them before you push.
 
@@ -31,14 +31,14 @@ real setting, and never install, update, remove, quit or start an app.
   says.
 - **Tests give the code a fake** in place of `defaults`, `brew`, `mas` and any other program that reads or changes the
   Mac. They do use real files and real git repos, in temporary folders. `conftest.py` puts a `defaults`, a `killall`,
-  an `osascript` and an `open` that only fail in front of the real ones, for a test that forgets.
+  an `osascript`, an `open` and an editor that only fail in front of the real ones, for a test that forgets.
 - **The live test runs only in a VM.** It uses the real programs, so it refuses any other Mac. Don't work around that.
 - **Don't try a change out on the Mac you work on** with a command that writes a setting, installs something or quits an
   app. Ask the maintainer first.
 
 ## Code
 
-- Python 3.12 or newer, fully typed: mypy runs in strict mode on `src/` and `tests/`.
+- Python 3.14 or newer, fully typed: mypy runs in strict mode on `src/` and `tests/`.
 - Every change in behavior comes with a test that fails without it.
 - Keep functions small and side effects at the edges: the command line in `cli.py`, logic elsewhere, so tests need no
   terminal and no network.
@@ -75,6 +75,8 @@ real setting, and never install, update, remove, quit or start an app.
 ## Commits and pull requests
 
 - One logical change per commit. The subject says what changed; the body says why and how it was checked.
+- No credit to an AI tool: no `Co-Authored-By` trailer on a commit and no "Generated with" line in a pull request or an
+  issue. A squash merge copies both into `main`. `.claude/settings.json` turns Claude Code's own lines off.
 - Update `README.md`, `CONTRIBUTING.md` and the pages in `docs/` in the same change when commands, layout or behavior
   they describe change. The README links to files by their full URL, since PyPI shows it too.
 - Write docs and messages in plain, direct language.

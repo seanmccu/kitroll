@@ -24,8 +24,11 @@ WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+|[=:]")
 SECRET = (
     # What signs somebody in. "author" isn't one of them
     r"token|secret|pass-?(word|code|phrase|key)|passwd|\bpwd\b|credential|cookie|auth(?!or(?!i))|api-?key"
+    # Only as the last word of a name, since passThrough is none. In a text, what it stands for comes after it
+    r"|\bpass(?=$|-[=:])"
     # What was paid for, and Paddle, which sells apps and keeps the license
     r"|licen[cs]|serial|registration|purchase|receipt|\bpaddle\b"
+    r"|\b(registered|reg|activation|unlock)-?(to|name|code)\b"
     # Who somebody is
     r"|account|e-?mail|phone-?number|full-?name|\buser-?(name|id|info)s?\b|\buser$"
 )

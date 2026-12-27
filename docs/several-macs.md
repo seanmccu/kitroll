@@ -118,10 +118,10 @@ $ kitroll compare desktop
     cask slides
 Which of these do you want to take? [numbers such as 3 5-8, or Return for none] 1 3
 ==> Saved laptop: taken from desktop, 1 config file, 1 app
-==> What this replaces is in /Users/you/.kitroll/backup/20260102-090000
 ==> Applying
     ok file .zprofile
     ok cask editor
+==> What this replaced is in /Users/you/.kitroll/backup/20260102-090000
 ```
 
 - **What you take is saved in the laptop's folder and applied,** without a second question. The desktop's folder is

@@ -31,7 +31,7 @@ def _read(path: Path) -> dict[str, object]:
     """A file that isn't as kitroll wrote it approves nothing, so kitroll asks again."""
     try:
         approved = json.loads(path.read_bytes())
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError, ValueError:
         return {}
     return approved if isinstance(approved, dict) else {}
 

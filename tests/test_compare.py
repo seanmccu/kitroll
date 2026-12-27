@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
-from shelf import Shelf
+from shelf import Shelf, keep_nothing
 
 from kitroll import waiting
 from kitroll.compare import (
@@ -47,7 +47,7 @@ class Setup:
     def apply(self) -> dict[str, str | None]:
         """What came of each item, None for one that is done."""
         results: list[Result] = []
-        apply(self.compare(), self.list, results.append)
+        apply(self.compare(), self.list, keep_nothing, results.append)
         assert len({result.name for result in results}) == len(results)
         return {result.name: None if result.problem is None else str(result.problem) for result in results}
 
@@ -137,7 +137,7 @@ def test_an_apply_of_only_some_leaves_the_others_and_what_waits_of_them(listed: 
         waiting.write(setup.list, {"thing waits": "why", "thing done": "why"})
     wanted = {"thing done", "thing fails", "thing step"}
     results: list[Result] = []
-    left = apply(setup.compare(), setup.list, results.append, wanted.__contains__)
+    left = apply(setup.compare(), setup.list, keep_nothing, results.append, wanted.__contains__)
     (after,), (again,) = left, setup.compare()  # it is what another look finds
     assert (after.differences, after.waiting) == (again.differences, again.waiting)
     assert [result.name for result in results] == ["thing done", "thing fails"] == shelf.asked[0]
@@ -167,7 +167,7 @@ def test_the_waiting_list_is_written_before_anything_changes(tmp_path: Path) -> 
     setup = Setup(tmp_path, shelf)
     shelf.store(setup.folder, [Item("thing a", "x"), Item("thing b", "x")])
     seen = []
-    apply(setup.compare(), setup.list, lambda _: seen.append(waiting.read(setup.list)))
+    apply(setup.compare(), setup.list, keep_nothing, lambda _: seen.append(waiting.read(setup.list)))
     assert seen[0] == {"thing a": INTERRUPTED, "thing b": INTERRUPTED}
 
 
@@ -351,3 +351,16 @@ def test_what_is_skipped_isnt_taken_from_another_mac(skip: str, left: list[str],
 
 def test_an_item_never_shows_its_value_by_accident() -> None:
     assert SECRET not in repr(Item("setting com.example.viewer key", SECRET, SECRET))
+
+
+@pytest.mark.parametrize("waits", [None, {"cup": "a step for a person"}])
+def test_what_kitroll_toml_doesnt_ask_for_never_waits(waits: dict[str, str] | None, tmp_path: Path) -> None:
+    shelf = Shelf({}, steps={"cup": "ask for it"})
+    shelf.first = {"cup": "ask for it"}
+    setup = Setup(tmp_path, shelf)
+    shelf.store(setup.folder, [Item("cup", "blue"), Item("plate", "white")])
+    waiting.write(setup.list, waits)
+    assert "cup" not in still_waiting(setup.compare())
+    assert setup.apply() == {"plate": None}
+    assert setup.save() == "1 thing" and saved(setup, shelf) == {"plate": "white"}
+    assert waiting.read(setup.list) == {}

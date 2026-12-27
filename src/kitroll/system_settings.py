@@ -33,10 +33,10 @@ class Setting:
 
 # pmset has the settings for each source of power apart: its heading, what kitroll calls it, and pmset's option for it
 SOURCES = {"AC Power:": ("ac", "-c"), "Battery Power:": ("battery", "-b"), "UPS Power:": ("ups", "-u")}
-SLEEP = (1, 10, 2147483647)  # on Apple silicon, on Intel, and in a VM
+SLEEP = (1, 2147483647)  # the second one in a VM
 # The settings of pmset that System Settings has too, by pmset's names: what the value is, and the defaults for each of
-# the SOURCES, from Apple's IOPMEnergyPrefs.c. The others, such as hibernatemode, depend on the model: on another Mac,
-# each would be a step that nobody should do
+# the SOURCES with Apple silicon, from Apple's IOPMEnergyPrefs.c. The others, such as hibernatemode, depend on the
+# model: on another Mac, each would be a step that nobody should do
 POWER: dict[str, tuple[str, tuple[int, ...], tuple[int, ...], tuple[int, ...]]] = {
     "autorestart": ("start up after a power failure: 1 is on", (0,), (0,), (0,)),
     "autorestartatconnect": ("start up when power is connected: 1 is on", (0,), (0,), (0,)),
@@ -45,8 +45,8 @@ POWER: dict[str, tuple[str, tuple[int, ...], tuple[int, ...], tuple[int, ...]]] 
     "lessbright": ("dim the display a little: 1 is on", (0,), (1,), (1,)),
     "lowpowermode": ("Low Power Mode: 1 is on", (0,), (0,), (0,)),
     "powermode": ("energy mode: 0 is automatic, 1 low power, 2 high power", (0,), (0,), (0,)),
-    # On a battery it is off on Intel. For a UPS macOS has it off, or takes what it has for a battery
-    "powernap": ("Power Nap: 1 is on", (1,), (1, 0), (0, 1)),
+    # For a UPS macOS has it off, or takes what it has for a battery
+    "powernap": ("Power Nap: 1 is on", (1,), (1,), (0, 1)),
     "sleep": ("minutes until the Mac sleeps: 0 is never", SLEEP, SLEEP, SLEEP),
     "womp": ("wake for network access: 1 is on", (1,), (0,), (0,)),
 }
@@ -111,6 +111,9 @@ class SystemSettings:
     def apply(self, items: Sequence[Item]) -> Iterator[Result]:
         """Nothing: every item has a step, so the core gives this none."""
         return iter(())
+
+    def replaced(self, items: Sequence[Item]) -> Sequence[Item]:
+        return ()
 
     def to_do(self, waits: Sequence[tuple[Item, str]]) -> Mapping[str, Step]:
         return {}

@@ -14,6 +14,9 @@ pull request.
 | `--name NAME` | which Mac in the repo this one is. Not needed if there is only one |
 | nothing | it stops once kitroll is installed, and names the two commands to go on with. This is for your first Mac, or for [one more](several-macs.md#which-command) |
 
+**It needs a Mac with Apple silicon and macOS 26 or newer.** On any other it stops at its start, before it installs or
+asks for anything.
+
 ## What it does
 
 1. **It asks for [Full Disk Access](full-disk-access.md),** if the app that it runs in doesn't have it, and opens System

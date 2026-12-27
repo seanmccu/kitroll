@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from bundles import install
 from privacy import COLUMNS, LIMITED, REFUSED, UNKNOWN, Privacy, extension, listing
+from shelf import keep_nothing
 from system import EXTENSIONS, System
 
 from kitroll import permissions, waiting
@@ -355,7 +356,7 @@ def test_on_a_mac_that_differs_it_waits_for_a_person(mac: Mac, folder: Path, tmp
     save(mac, folder)
     mac.allow(ACCESSIBILITY, VIEWER, REFUSED)
     mac.lists(listing())
-    apply(compare([part], folder, [], None), left, results.append)
+    apply(compare([part], folder, [], None), left, keep_nothing, results.append)
     assert results == [] and list(part.apply([])) == []  # kitroll doesn't do these
     assert waiting.read(left) == {
         TUNNELS: (
