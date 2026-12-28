@@ -362,8 +362,9 @@ def test_add_says_what_it_is_for_if_it_gets_an_app(desktop: Machine, capsys: Cap
     assert not desktop.home.repo.exists()
 
 
-def test_add_refuses_a_url_with_a_password_and_never_shows_it(desktop: Machine, capsys: Capture) -> None:
-    assert desktop.run("add", f"https://you:{SECRET}@example.com/m.git", "--name", "desktop", "--no-confirm") == 1
+@pytest.mark.parametrize("password", [SECRET, f"/{SECRET}", f"made/{SECRET}"])
+def test_add_refuses_a_url_with_a_password_and_never_shows_it(password: str, desktop: Machine, capsys: Capture) -> None:
+    assert desktop.run("add", f"https://you:{password}@example.com/m.git", "--name", "desktop", "--no-confirm") == 1
     out, err = capsys.readouterr()
     assert "the URL has a user name, password or token in it" in err
     assert SECRET not in out + err + desktop.log() and nothing_left(desktop)

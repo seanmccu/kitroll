@@ -89,6 +89,20 @@ def test_what_signs_in_to_a_host_is_hidden_in_a_url(logged: Logged) -> None:
     assert SECRET not in logged()
 
 
+@pytest.mark.parametrize("mark", ["/", "#", "?"])
+def test_a_password_with_a_mark_that_ends_a_host_is_hidden_whole(mark: str, logged: Logged) -> None:
+    """It should have been escaped in the URL."""
+    SubprocessRunner().run(python("pass", f"https://you:made{mark}{SECRET}@example.com/m.git"))
+    assert "https://***@example.com/m.git" in logged()
+    assert "you:made" not in logged() and SECRET not in logged()
+
+
+@pytest.mark.parametrize("url", ["https://example.com:8080/you/m@2.git", "https://[::1]/you/m@2.git"])
+def test_an_at_sign_in_a_path_is_no_sign_in(url: str, logged: Logged) -> None:
+    SubprocessRunner().run(python("pass", url))
+    assert url in logged()
+
+
 def stopped(code: str, *args: str, ready: Path) -> None:
     """Run it until it takes too long, which has to be after it is ready: it makes that file. On a slow machine it gets
     more time for that."""
