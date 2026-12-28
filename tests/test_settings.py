@@ -103,6 +103,11 @@ def test_a_secret_in_the_repos_url_is_an_error_that_doesnt_show_it(home: Home) -
         ("https://token@example.com/m.git", True),
         ("https://you:token@example.com", True),
         ("ssh://git:token@example.com/m.git", True),
+        ("https://example.com:8080/you/m@2.git", False),
+        ("https://[::1]/you/m@2.git", False),
+        ("https://you:made/up@example.com/m.git", True),
+        ("https://you:made#up@example.com/m.git", True),
+        ("ssh://you:made?up@example.com/m.git", True),
     ],
 )
 def test_which_urls_can_carry_a_secret(url: str, secret: bool) -> None:

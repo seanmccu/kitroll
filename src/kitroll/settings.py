@@ -18,6 +18,7 @@ from kitroll import home as home_folder
 from kitroll import toml_file
 from kitroll.errors import SettingsError
 from kitroll.home import Home
+from kitroll.log import UNESCAPED
 
 PREFIX = "KITROLL_"
 # These aren't settings: they say where the settings are, and whether to show the log as it happens
@@ -136,7 +137,9 @@ def has_credentials(url: str) -> bool:
     if not separator:
         return False
     user, at, _ = re.split(r"[/?#]", rest, maxsplit=1)[0].rpartition("@")
-    return bool(at) and (":" in user or scheme.lower() != "ssh")
+    if at:
+        return ":" in user or scheme.lower() != "ssh"
+    return re.match(UNESCAPED, rest) is not None
 
 
 def _flatten(table: Mapping[str, Any], stop_at: Collection[str] = (), parent: str = "") -> dict[str, Any]:

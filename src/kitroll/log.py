@@ -19,8 +19,10 @@ from typing import TextIO
 FORMAT = "%(asctime)s %(levelname)s %(message)s"  # the time is this Mac's
 KEEP = 10  # how many logs of each command stay, with this run's
 
+# A user and a password with a /, # or ? in it, which should have been escaped. A number after the colon is a port
+UNESCAPED = r"[^/?#\s:@\[]*:(?!\d+(?:[/?#\s]|$))\S*@"
 # What signs in to a host in a URL. In an HTTPS one, a user name alone can be a token
-SIGN_IN = re.compile(r"(?<=://)[^/?#\s]*@")
+SIGN_IN = re.compile(rf"(?<=://)(?:[^/?#\s]*@|{UNESCAPED})")
 
 LOGGER = logging.getLogger("kitroll")  # every module's logger is below it
 # Without a handler, as when the log can't be written, Python prints warnings and errors on standard error
