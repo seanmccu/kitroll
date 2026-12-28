@@ -26,15 +26,14 @@ env:
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
-  # Every job runs on the maintainer's own machines (github.com/seanmccu/runshed, a fresh VM or sandbox per job),
-  # never on GitHub's paid runners. A job waits while they're off. Only while this repo is private: on a public one,
-  # anyone could run code on those machines.
+  # Every job runs on GitHub's runners, never on a machine of the maintainer's: anyone can open a pull request, and with
+  # it run code there.
 
   python:
     # Only on macOS, since kitroll is only for Macs. With the Python in .python-version, the oldest pyproject.toml
     # allows. Then the package is built and run from its wheel, outside the checkout, as a user would install it.
     name: Python from .python-version (macos)
-    runs-on: [self-hosted, runshed-macos]
+    runs-on: macos-26 # the oldest macOS that kitroll supports
     timeout-minutes: 15
     defaults:
       run:
@@ -67,7 +66,7 @@ jobs:
 
   secrets:
     name: Secret scan
-    runs-on: [self-hosted, runshed-linux]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,7 +106,7 @@ jobs:
     name: "kitroll: all checks"
     needs: [python, secrets, live, new-mac]
     if: always()
-    runs-on: [self-hosted, runshed-linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every job passed or was skipped

@@ -1,10 +1,13 @@
 # Contributing to kitroll
 
-kitroll is being rebuilt, and nothing has been released. What is planned is in the
-[open issues](https://github.com/seanmccu/kitroll/issues).
-
-- **Questions and ideas** are welcome, as an issue.
-- **A change** starts as an issue too, so you don't write something that doesn't fit.
+- **Bug reports and questions** are welcome, as an issue. Say which macOS you have, and paste what the command printed.
+  It names your apps and files and shows values of settings, so take out what you don't want to share.
+- **Attach the log** of a command that failed: its last line says where that is. It has no values of your settings and
+  nothing of what is in your files, but it names them, so look through it first. [cli.md](docs/cli.md#the-log) says what
+  is in it.
+- **Small fixes** are welcome as a pull request right away.
+- **Anything larger** starts as an issue, so you don't write something that doesn't fit. What is planned is in the
+  [open issues](https://github.com/seanmccu/kitroll/issues).
 
 One person maintains this, so an answer can take a while. Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 
@@ -44,9 +47,8 @@ scenario is in [live-test](.agents/skills/live-test/SKILL.md).
 CI (`.github/workflows/ci.yml`) runs the same checks on macOS, runs kitroll from its built wheel, and scans
 the whole history for secrets. It runs on every pull request into any branch, on every push to `main`, and weekly on
 `main`. The live test (`.github/workflows/live.yml`) runs only on pull requests into `main`, weekly, and when somebody
-starts it by hand. While this repo is private, its jobs run on the maintainer's machines through
-[runshed](https://github.com/seanmccu/runshed). One job, `kitroll: all checks`, passes only when all the others passed
-or were skipped; it's the check `main` requires. Renovate (`renovate.json`) opens weekly update PRs, grouped, for
+starts it by hand. All jobs run on GitHub's runners. One job, `kitroll: all checks`, passes only when all the others
+passed or were skipped; it's the check `main` requires. Renovate (`renovate.json`) opens weekly update PRs, grouped, for
 versions at least 14 days old.
 
 ## Docs

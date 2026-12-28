@@ -2,9 +2,9 @@
 Its window is closed twice on the way, and the next run goes on from there. One more run does nothing twice, and what it
 says to run then makes the same window find kitroll.
 
-It takes Homebrew and Apple's command line tools away first, so no other scenario can share this Mac. CI can't show two
-things. Signing in to GitHub needs a person, and the script leaves it out here, since nothing comes from GitHub. And
-nobody asks for the administrator's password, since this Mac's sudo needs none."""
+It takes Homebrew, Xcode and Apple's command line tools away first, so no other scenario can share this Mac. CI can't
+show two things. Signing in to GitHub needs a person, and the script leaves it out here, since nothing comes from
+GitHub. And nobody asks for the administrator's password, since this Mac's sudo needs none."""
 
 import os
 import re
@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.request import urlopen
 
-from machines import MAC, ROOT, Results, Stopped, World, at_a_terminal, refuse_a_real_mac
+from machines import MAC, ROOT, Results, Stopped, World, apps, at_a_terminal, refuse_a_real_mac
 
 from scenarios.several_macs import (
     CASK_ITEM,
@@ -48,6 +48,7 @@ def run(world: World, results: Results) -> None:
     give(world, NEW)
 
     take_homebrew_away()
+    world.apps = apps()  # without Xcode
     no_git = subprocess.run(["/usr/bin/xcode-select", "--print-path"], capture_output=True).returncode != 0
     results.check("this Mac has no Homebrew and no git", no_git and not HOMEBREW.exists())
 
@@ -87,7 +88,9 @@ def take_homebrew_away() -> None:
         uninstaller = answer.read().decode()
     quiet = os.environ | {"NONINTERACTIVE": "1"}
     subprocess.run(["/bin/bash", "-c", uninstaller], env=quiet, check=True, capture_output=True)
-    left = [str(HOMEBREW), str(APPLES_TOOLS), "/etc/paths.d/homebrew"]
+    # GitHub's Macs come with several Xcodes, each with a git
+    xcodes = map(str, Path("/Applications").glob("Xcode*.app"))
+    left = [str(HOMEBREW), str(APPLES_TOOLS), "/etc/paths.d/homebrew", *xcodes]
     subprocess.run(["sudo", "rm", "-rf", *left], check=True)
     subprocess.run(["sudo", "xcode-select", "--reset"], check=True)
 

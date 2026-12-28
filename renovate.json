@@ -1,5 +1,76 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Dependency update PRs: the shared rules in field-notes (one weekly run, each version at least 14 days old, grouped by what moves together, GitHub Actions pinned by commit).",
-  "extends": ["github>seanmccu/field-notes"]
+  "description": "Dependency update PRs: one weekly run, each version at least 14 days old, grouped by what moves together, GitHub Actions pinned by commit. The rules are all in this file, since a public repo can't use a preset from a private one.",
+  "extends": [
+    "config:recommended",
+    "schedule:weekly",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "America/Chicago",
+  "minimumReleaseAge": "14 days",
+  "internalChecksFilter": "strict",
+  "prHourlyLimit": 0,
+  "labels": [
+    "dependencies"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": ".github/workflows: tools by exact version in env. '# renovate: datasource=X depName=Y' directly above NAME: version",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\n\\s*[A-Z0-9_]+: (?<currentValue>\\S+)"
+      ]
+    }
+  ],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": [
+      "dependencies",
+      "security"
+    ]
+  },
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": "CI's actions: one pull request, majors included (CI on the pull request is the test), so one action's minor and major never come as two.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "CI actions",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "uv in the workflows and the build backend (uv_build, which Renovate matches as uv-build) move together, so CI never builds with one uv and another backend.",
+      "matchPackageNames": [
+        "astral-sh/uv",
+        "uv-build"
+      ],
+      "matchFileNames": [
+        ".github/workflows/**",
+        "pyproject.toml"
+      ],
+      "groupName": "uv",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "gitleaks in CI: Renovate changes the version only, and the secret scan fails until the sha256 below it is that version's.",
+      "matchFileNames": [
+        ".github/workflows/**"
+      ],
+      "matchPackageNames": [
+        "gitleaks/gitleaks"
+      ],
+      "addLabels": [
+        "needs-pin"
+      ],
+      "prBodyNotes": [
+        "**Before merging:** this PR changes the version only. On this branch set `GITLEAKS_SHA256` below it in the workflow, commit and push: the secret scan fails until then. It is the line for `gitleaks_<version>_linux_x64.tar.gz` in `gitleaks_<version>_checksums.txt` of the tool's GitHub release."
+      ]
+    }
+  ]
 }

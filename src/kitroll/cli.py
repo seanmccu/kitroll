@@ -30,8 +30,8 @@ from kitroll.settings import Setting, Settings, Source, debug_wanted, env_name, 
 STOPPED = 130
 
 DESCRIPTION = (
-    "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it. "
-    "kitroll is being rebuilt. So far it knows apps and their settings, macOS settings and config files."
+    "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it: its apps and their "
+    "settings, macOS settings and config files."
 )
 
 _log = logging.getLogger(__name__)

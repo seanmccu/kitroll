@@ -25,9 +25,10 @@ asks for anything.
 2. **It installs [Homebrew](https://brew.sh),** with Homebrew's own installer, which brings Apple's command line tools
    and git. That needs an administrator's password.
 3. **It installs `gh`, `gitleaks`, `mas` and `uv`** with Homebrew.
-4. **It signs in to GitHub** with `gh`, if your settings repo is there: it shows a code, which you enter in a browser on
-   any device. git then signs in with `gh` too, which is a line in `.gitconfig`. `gh` asks about that first: take the
-   answer that it recommends.
+4. **It signs in to GitHub** with `gh`, if the URL of your settings repo starts with `https://github.com/`: it shows a
+   code, which you enter in a browser on any device. git then signs in with `gh` too, which is a line in `.gitconfig`.
+   `gh` asks about that first: take the answer that it recommends. For a repo anywhere else, or an SSH URL, git has to
+   be signed in before you run the command.
 5. **It installs kitroll** with uv, at the version that the script names.
 6. **It runs `kitroll restore`,** which has questions of its own: whether to run the commands in your
    `kitroll.toml`, whether to apply what it lists, and whether somebody is signed in to the App Store, if apps from
@@ -75,20 +76,3 @@ It works, but for what needs the Mac's screen:
 
 - It doesn't store the administrator's password, and it answers none of kitroll's questions.
 - It uninstalls nothing, and doesn't choose a name for the Mac.
-
-## While this repo is private
-
-The command above can't download the script without a sign-in, so for now it takes three. The script skips what the
-first two did:
-
-```
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-```
-/opt/homebrew/bin/brew install gh && /opt/homebrew/bin/gh auth login --hostname github.com --git-protocol https --web
-```
-
-```
-/bin/bash -c "$(/opt/homebrew/bin/gh api repos/seanmccu/kitroll/contents/setup.sh -H 'Accept: application/vnd.github.raw')" setup https://github.com/you/my-macs.git --name desktop
-```
