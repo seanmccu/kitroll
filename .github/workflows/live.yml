@@ -1,6 +1,5 @@
 # The live test (tests/live), on a Mac that is thrown away afterwards. ci.yml calls it twice: for all scenarios that
-# can share a Mac, and for new-mac. Started by hand, it runs without CI's other checks, and can run only one scenario:
-# CI has one Mac, which runs one job at a time.
+# can share a Mac, and for new-mac. Started by hand, it runs without CI's other checks, and can run only one scenario.
 name: Live test
 
 on:
