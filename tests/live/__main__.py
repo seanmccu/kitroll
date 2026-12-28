@@ -5,12 +5,14 @@ and apps. pytest doesn't run it, and it refuses to run on a Mac that isn't a VM.
   uv run --locked python tests/live run                       every scenario, with this checkout's kitroll, but not
                                                               one that needs a Mac of its own
   uv run --locked python tests/live run --only config-files   one scenario
+  uv run --locked python tests/live run --part 1/2            the first half of them, for two Macs that share the work
   uv run --locked python tests/live run --kitroll <wheel>     with the kitroll in that wheel
 
 How to use it: .agents/skills/live-test/SKILL.md"""
 
 import argparse
 import os
+import re
 import tempfile
 import time
 import traceback
@@ -32,7 +34,9 @@ class Outcome:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="tests/live", description="Tests kitroll on a Mac that is thrown away.")
     parser.add_argument("what", choices=("list", "run"), help="list what each scenario checks, or run them")
-    parser.add_argument("--only", action="append", metavar="SCENARIO", help="run only this one. Can be repeated")
+    some = parser.add_mutually_exclusive_group()
+    some.add_argument("--only", action="append", metavar="SCENARIO", help="run only this one. Can be repeated")
+    some.add_argument("--part", type=part, default=(1, 1), metavar="N/M", help="run only this part of all, such as 1/2")
     parser.add_argument("--keep", action="store_true", help="keep each scenario's folder, also if it passed")
     parser.add_argument("--kitroll", type=Path, metavar="WHEEL", help="the kitroll to test (default: this checkout's)")
     args = parser.parse_args(argv)
@@ -45,6 +49,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     refuse_a_real_mac()
     chosen = [scenario for scenario in scenarios if (scenario.name in args.only if args.only else not scenario.alone)]
+    number, parts = args.part
+    chosen = chosen[len(chosen) * (number - 1) // parts : len(chosen) * number // parts]
     if unknown := set(args.only or ()) - {scenario.name for scenario in chosen}:
         parser.error(f"there is no scenario {', '.join(sorted(unknown))}: list shows them")
 
@@ -58,6 +64,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         with open(summary, "a", encoding="utf-8") as page:
             page.write(text)
     return 1 if any(outcome.result == "failed" for outcome in outcomes) else 0
+
+
+def part(text: str) -> tuple[int, int]:
+    """Which part of how many, from a text such as 1/2."""
+    found = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not found or not 1 <= int(found[1]) <= int(found[2]):
+        raise argparse.ArgumentTypeError(f"{text} is no part, such as 1/2")
+    return int(found[1]), int(found[2])
 
 
 def run(scenario: Scenario, kitroll: Kitroll, *, keep: bool) -> Outcome:

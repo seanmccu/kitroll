@@ -152,7 +152,9 @@ class World:
             f'\textraHeader = "Authorization: {self.server.sign_in}"\n[credential]\n\thelper =\n',
             encoding="utf-8",
         )
-        self.env = {name: value for name, value in os.environ.items() if not LEFT_OUT.fullmatch(name)} | {
+        # Homebrew asks cargo what it installed. In a home folder without a toolchain, rustup downloads all of Rust
+        ours = {"RUSTUP_HOME": str(Path.home() / ".rustup")} | os.environ
+        self.env = {name: value for name, value in ours.items() if not LEFT_OUT.fullmatch(name)} | {
             "HOME": str(self.home),
             "SSL_CERT_FILE": str(self.server.certificate),
             "MADE_UP_TOKEN": TOKEN,

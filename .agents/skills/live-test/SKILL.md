@@ -20,9 +20,9 @@ that, also not by calling a scenario another way.
 ## Run it
 
 CI's job `live` runs the scenarios against the wheel it builds: on each pull request into `main`, and weekly on `main`.
-`new-mac` needs a Mac of its own, so it is in a job next to it. Pushes and pull requests into other branches skip both.
-For any other branch, push it and start the live test by hand, with one scenario or, without `-f`, with all that can
-share a Mac:
+Two Macs do half of them each. `new-mac` needs a Mac of its own, so it is in a job next to them. Pushes and pull
+requests into other branches skip all of these. For any other branch, push it and start the live test by hand, with one
+scenario or, without `-f`, with all that can share a Mac:
 
 ```
 gh workflow run live.yml --ref <branch> -f scenario=<scenario>
@@ -35,15 +35,16 @@ In a VM of your own, `uv run --locked python tests/live run` tests this checkout
 | Option | What it does |
 |---|---|
 | `--only <scenario>` | runs only this one. Can be repeated. One that needs a Mac of its own runs only this way: it takes Homebrew away |
+| `--part 1/2` | runs only the first half of those that can share a Mac, by name. `2/2` runs the others |
 | `--kitroll <wheel>` | tests the kitroll in a wheel, such as one that `uv build --wheel` makes, in place of this checkout's |
 | `--keep` | keeps each scenario's folder, also if it passed |
 
 The run installs what the scenarios need with Homebrew.
 
 - **`FAIL`** is a bug, in kitroll or in the test. The other scenarios still run. The scenario's folder stays, and CI
-  keeps it as the artifact `failed-scenarios`, or `failed-scenarios-<scenario>` from a run of one: `home` is the home
-  folder, with kitroll's logs in `.kitroll/logs`, `server` has the settings repo, and `kitroll.txt` is what kitroll
-  showed. In a scenario with more Macs, each other one has its home folder next to `home`, and each line in
+  keeps it as the artifact `failed-scenarios-part-<number>`, or `failed-scenarios-<scenario>` from a run of one: `home`
+  is the home folder, with kitroll's logs in `.kitroll/logs`, `server` has the settings repo, and `kitroll.txt` is what
+  kitroll showed. In a scenario with more Macs, each other one has its home folder next to `home`, and each line in
   `kitroll.txt` with a command starts with the folder it ran in.
 - **`SKIP`** says why this Mac can't show what the scenario checks.
 - **If the weekly run fails and `main` didn't change,** something new in Homebrew, an app or macOS broke kitroll or the
@@ -53,7 +54,8 @@ The run installs what the scenarios need with Homebrew.
 
 A new home folder, and a new settings repo, `world.url`, which git is signed in to. The repo is on the disk, behind a
 small HTTPS server that asks for a sign-in: kitroll takes no repo that is only a folder, and checks that this one is
-private as it does for a user.
+private as it does for a user. Rust's toolchain is the one of the Mac it runs on (`RUSTUP_HOME`): Homebrew asks `cargo`
+what it installed, and in a new home folder that downloads all of Rust.
 
 `world.another(name)` is another Mac with the same settings repo, for a scenario that needs several. It has a home
 folder of its own, so its own config files and its own kitroll. But it is the same VM, so the settings and apps are

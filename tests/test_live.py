@@ -147,6 +147,26 @@ def test_a_scenario_that_needs_a_mac_of_its_own_runs_only_when_it_is_named(
     assert [scenario.name for scenario in every() if scenario.alone] == ["new-mac"]
 
 
+def test_the_parts_have_every_scenario_that_can_share_a_mac_once(
+    live: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ran: list[str] = []
+
+    def scenario(name: str, *, alone: bool = False) -> Scenario:
+        return Scenario(name, "", lambda world, _: ran.append(world.kitroll("config") and name), alone=alone)
+
+    names = ["a", "b", "c", "d", "e"]
+    monkeypatch.setattr(live, "every", lambda: [scenario("alone", alone=True), *map(scenario, names)])
+    assert live.main(["run", "--part", "1/2"]) == 0
+    assert ran == ["a", "b"] and "Not run: alone, c, d, e" in capsys.readouterr().out
+    assert live.main(["run", "--part", "2/2"]) == 0
+    assert ran == names
+    for wrong in ("0/2", "3/2", "1", "half"):
+        with pytest.raises(SystemExit):
+            live.main(["run", "--part", wrong])
+        assert f"{wrong} is no part, such as 1/2" in capsys.readouterr().err
+
+
 def test_homebrew_is_never_taken_away_from_a_real_mac(monkeypatch: pytest.MonkeyPatch) -> None:
     def too_late(*_: object, **__: object) -> None:
         raise AssertionError("this may only be reached in a VM")
@@ -277,6 +297,13 @@ def test_another_mac_has_a_home_folder_of_its_own_and_the_same_settings_repo(wor
     assert world.saved("kitroll.toml") == "files = ['a']\n" and laptop.saved("kitroll.toml") == "files = []\n"
     laptop.keep(".zprofile")
     assert (laptop.home / ".kitroll/repo/machines/laptop/kitroll.toml").read_text() == 'files = [".zprofile"]\n'
+
+
+def test_every_mac_shares_the_rust_of_the_one_it_runs_on(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RUSTUP_HOME", raising=False)
+    assert world.another("laptop").env["RUSTUP_HOME"] == str(Path.home() / ".rustup")
+    monkeypatch.setenv("RUSTUP_HOME", "/made-up/rustup")
+    assert world.another("tablet").env["RUSTUP_HOME"] == "/made-up/rustup"
 
 
 def test_the_checks_after_a_scenario_cover_every_mac(world: World, capsys: pytest.CaptureFixture[str]) -> None:
