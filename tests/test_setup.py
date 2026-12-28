@@ -11,7 +11,6 @@ from machines import ROOT, at_a_terminal
 
 SCRIPT = ROOT / "setup.sh"
 URL = "https://github.com/you/my-macs.git"
-OWN_REPO = "https://github.com/seanmccu/kitroll"
 PANE = "open x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles"
 PINNED = re.search(r'^KITROLL="(.*)"$', SCRIPT.read_text(encoding="utf-8"), re.MULTILINE)
 assert PINNED
@@ -379,8 +378,8 @@ def test_shellcheck_finds_nothing() -> None:
     assert done.returncode == 0, done.stdout
 
 
-def test_what_it_installs_is_pinned() -> None:
-    assert PINNED
-    assert re.fullmatch(rf"git\+{re.escape(OWN_REPO)}@[0-9a-f]{{40}}", PINNED[1])
+def test_it_installs_a_release_that_can_be_updated() -> None:
+    """The first one or newer: 0.0.0 has nothing in it, and uv tool upgrade leaves an exact version as it is."""
+    assert PINNED and PINNED[1] == "kitroll>=0.1.0"
     python = (ROOT / ".python-version").read_text().strip()
     assert f"\nPYTHON={python} " in SCRIPT.read_text(encoding="utf-8")

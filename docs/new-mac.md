@@ -29,7 +29,7 @@ asks for anything.
    code, which you enter in a browser on any device. git then signs in with `gh` too, which is a line in `.gitconfig`.
    `gh` asks about that first: take the answer that it recommends. For a repo anywhere else, or an SSH URL, git has to
    be signed in before you run the command.
-5. **It installs kitroll** with uv, at the version that the script names.
+5. **It installs kitroll** with uv: the newest release from PyPI.
 6. **It runs `kitroll restore`,** which has questions of its own: whether to run the commands in your
    `kitroll.toml`, whether to apply what it lists, and whether somebody is signed in to the App Store, if apps from
    there are on the list. Sign in before you say yes to that, or say no and do it later. It ends with

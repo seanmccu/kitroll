@@ -11,8 +11,9 @@
 # runs nothing.
 set -euo pipefail
 
-# The kitroll that it installs: a commit on main, until there is a release. The tests put their own in this line
-KITROLL="git+https://github.com/seanmccu/kitroll@ddc95987da58d883f255e1188ef4c6f99d361ca4"
+# The kitroll that it installs: the newest release. With an exact version, uv tool upgrade wouldn't update it later, and
+# without any, uv takes the empty 0.0.0 that held the name if it can't use a newer one. The tests put their own here
+KITROLL="kitroll>=0.1.0"
 PYTHON=3.14 # as in .python-version
 OLDEST_MACOS=26 # what CI's Macs have, so the live test runs on it
 HOMEBREW=/opt/homebrew # where it is with Apple silicon
@@ -190,7 +191,7 @@ let_git_in() {
 install_kitroll() {
   heading "kitroll"
   SECONDS=0
-  # Does nothing if it is this one already
+  # Does nothing if one is there already
   uv tool install --quiet --python "$PYTHON" "$KITROLL" || stop "kitroll couldn't be installed"
   took "$(kitroll --version)"
 }

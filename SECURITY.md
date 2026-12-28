@@ -29,4 +29,4 @@ These limits are known, and aren't vulnerabilities on their own:
 
 ## Supported versions
 
-Only the latest release gets fixes. There is none yet.
+Only the latest release gets fixes. `uv tool upgrade kitroll` installs it.

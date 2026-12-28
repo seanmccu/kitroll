@@ -88,6 +88,8 @@ Once a Mac is set up:
 `save` and `apply` list what they would change, and ask first. What an apply replaces is kept in `~/.kitroll/backup`.
 [docs/cli.md](https://github.com/seanmccu/kitroll/blob/main/docs/cli.md) has every command and option.
 
+**Update kitroll** with `uv tool upgrade kitroll`, on every Mac.
+
 **Apps aren't pinned.** An apply installs the newest version of what is missing. It uninstalls nothing, and leaves the
 apps that are there as they are.
 
