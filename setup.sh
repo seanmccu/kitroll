@@ -24,9 +24,9 @@ TOOLS=(gh gitleaks mas uv)
 
 USAGE="usage: setup [<repo-url> [--name NAME]]
 
-Installs Homebrew, gh, gitleaks, mas, uv and kitroll, and signs in to GitHub. Then it runs kitroll restore with the
-URL of your settings repo, and the name of the Mac in there that this one is. If this Mac is set up already, it runs
-kitroll apply. Without a URL it stops after the install."
+Installs Homebrew, gh, gitleaks, mas, uv and kitroll, and signs in to GitHub if your settings repo is there. Then it
+runs kitroll restore with the URL of that repo, and the name of the Mac in there that this one is. If this Mac is set
+up already, it runs kitroll apply. Without a URL it stops after the install."
 
 url="" name=""
 
@@ -159,7 +159,8 @@ tools() {
   took "installed ${missing[*]}"
 }
 
-on_github() { [[ "$KITROLL $url" == *github.com* ]]; }
+# Only for HTTPS: with an SSH URL, git signs in with a key, which gh has no part in
+on_github() { [[ "$url" =~ ^https://([^/@]*@)?github\.com/ ]]; }
 
 github() {
   on_github || return 0
@@ -178,9 +179,7 @@ github() {
 
 # git gets its sign-in from gh, if it has none that works
 let_git_in() {
-  local repo=https://github.com/seanmccu/kitroll
-  [[ "$url" != https://github.com/* ]] || repo=$url
-  ! GIT_TERMINAL_PROMPT=0 git ls-remote "$repo" >/dev/null 2>&1 || return 0
+  ! GIT_TERMINAL_PROMPT=0 git ls-remote "$url" >/dev/null 2>&1 || return 0
   if gh auth setup-git --hostname github.com; then
     ok "git signs in to GitHub with gh from now on, which is in .gitconfig"
   else
@@ -212,6 +211,7 @@ set_up() {
     heading "Installed. Set this Mac up with one of these"
     item "kitroll add <repo-url>: adds it to your settings repo as a new one, such as your first Mac"
     item "kitroll restore <repo-url> --name <name>: makes it one that the repo has"
+    item "git has to be signed in to where that repo is. For GitHub: gh auth login --git-protocol https --web"
     return
   fi
   [ "$code" != 130 ] || exit 130 # Ctrl+C
