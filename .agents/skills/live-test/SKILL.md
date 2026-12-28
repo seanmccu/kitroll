@@ -61,6 +61,9 @@ what it installed, and in a new home folder that downloads all of Rust.
 folder of its own, so its own config files and its own kitroll. But it is the same VM, so the settings and apps are
 shared: change them to what the other Mac has before the scenario goes on with it. `several_macs.py` is an example.
 
+`world.uses(kitroll)` runs another kitroll from then on. `update.py` starts with the last release from PyPI, and then
+installs the kitroll under test in its place, as an update does.
+
 `world.kitroll(..., typed="n\n")` runs kitroll with somebody at a terminal who types that. Without `typed` nobody is
 there to answer, so a command that asks needs its option, such as `--no-confirm`. For what a user does in their editor,
 set git's `core.editor` to a command: `choosing_what_to_save.py` is an example.

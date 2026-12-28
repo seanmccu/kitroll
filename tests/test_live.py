@@ -360,18 +360,48 @@ def test_a_scenario_can_answer_what_kitroll_asks_at_the_terminal(world: World, t
         laptop.close(keep=False)
 
 
-def test_a_wheel_is_tested_in_place_of_this_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    wheel = tmp_path / "kitroll-9.9-py3-none-any.whl"
+def a_wheel(folder: Path, version: str) -> Path:
+    """The wheel of a kitroll that only says its version."""
+    wheel, about = folder / f"kitroll-{version}-py3-none-any.whl", f"kitroll-{version}.dist-info"
     files = {
-        "kitroll/__init__.py": "def main():\n    print('kitroll 9.9')\n",
-        "kitroll-9.9.dist-info/METADATA": "Metadata-Version: 2.1\nName: kitroll\nVersion: 9.9\n",
-        "kitroll-9.9.dist-info/WHEEL": "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-        "kitroll-9.9.dist-info/entry_points.txt": "[console_scripts]\nkitroll = kitroll:main\n",
-        "kitroll-9.9.dist-info/RECORD": "",
+        "kitroll/__init__.py": f"def main():\n    print('kitroll {version}')\n",
+        f"{about}/METADATA": f"Metadata-Version: 2.1\nName: kitroll\nVersion: {version}\n",
+        f"{about}/WHEEL": "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        f"{about}/entry_points.txt": "[console_scripts]\nkitroll = kitroll:main\n",
+        f"{about}/RECORD": "",
     }
     with ZipFile(wheel, "w") as archive:
         for name, text in files.items():
             archive.writestr(name, text)
+    return wheel
+
+
+def test_an_update_takes_the_place_of_the_kitroll_that_was_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("UV_OFFLINE", "1")
+    old = machines.install_as_tool(str(a_wheel(tmp_path, "9.8")), tmp_path)
+    assert old.version == "9.8"
+    new = machines.install_as_tool(str(a_wheel(tmp_path, "9.9")), tmp_path)
+    assert new.command == old.command and new.version == "9.9"
+    assert new.imported_from(dict(os.environ)).resolve().is_relative_to(new.package.resolve())
+
+
+def test_an_earlier_kitroll_may_run_only_where_the_scenario_says_so(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world.kitroll("config")
+    log = next((world.home / ".kitroll/logs").glob("*.log"))
+    log.with_name("earlier.log").write_text("2026-12-27 12:00:00,000 INFO kitroll 0.0.9, Python 3.14.0\n")
+    assert checked(world, capsys) == ["the kitroll under test is what ran"]
+    world.earlier = {"0.0.9"}
+    assert checked(world, capsys) == []
+    log.unlink()  # only the earlier one ran
+    assert checked(world, capsys) == ["the kitroll under test is what ran"]
+
+
+def test_a_wheel_is_tested_in_place_of_this_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    wheel = a_wheel(tmp_path, "9.9")
     monkeypatch.setenv("UV_OFFLINE", "1")
     kitroll = machines.install(wheel, tmp_path)
     assert kitroll.version == "9.9" and kitroll.about == f"the wheel {wheel.name}"

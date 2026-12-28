@@ -100,6 +100,15 @@ def install(wheel: Path, folder: Path) -> Kitroll:
     return Kitroll(python.with_name("kitroll"), venv, f"the wheel {wheel.name}", wheel.resolve())
 
 
+def install_as_tool(what: str, folder: Path) -> Kitroll:
+    """Install a kitroll as its users do, with uv tool, but in this folder. It takes the place of the one there."""
+    tools = folder / "tools"
+    env = os.environ | {"UV_TOOL_DIR": str(tools), "UV_TOOL_BIN_DIR": str(folder / "commands")}
+    command = [os.environ.get("UV", "uv"), "--no-config", "tool", "install", "--quiet", "--python", sys.executable]
+    subprocess.run([*command, "--reinstall", what], env=env, check=True)
+    return Kitroll(tools / "kitroll/bin/kitroll", tools / "kitroll", what)
+
+
 class Stopped(Exception):
     """A command ended in another way than the scenario needs, so the scenario can't go on."""
 
@@ -123,6 +132,7 @@ class World:
     def __init__(self, kitroll: Kitroll) -> None:
         self._kitroll = kitroll
         self.source = kitroll.source
+        self.earlier: set[str] = set()  # the versions that ran on this Mac before an update to the one under test
         self.folder = Path(tempfile.mkdtemp(prefix="kitroll-live-", dir=os.environ.get("RUNNER_TEMP")))
         self.server = GitServer(self.folder / "server")
         self.url = self.server.url
@@ -138,8 +148,13 @@ class World:
         own, so it has its own files and its own kitroll, and shares the settings and apps. What is checked after the
         scenario covers it too."""
         other = copy(self)
+        other.earlier = set()
         other._move_in(name, name)
         return other
+
+    def uses(self, kitroll: Kitroll) -> None:
+        """Run this kitroll from now on, such as the last release until an update."""
+        self._kitroll = kitroll
 
     def _move_in(self, name: str, folder: str) -> None:
         """Make the home folder of the Mac with this name, with a git that is signed in."""
@@ -263,7 +278,9 @@ class World:
         """What ran on this Mac in place of the kitroll under test. Nothing if it was that one."""
         ran = set(re.findall(r"^\S+ \S+ INFO kitroll (\S+), Python ", self.logs(), flags=re.MULTILINE))
         code = self._kitroll.imported_from(self.env)
-        ours = ran == {self._kitroll.version} and code.resolve().is_relative_to(self._kitroll.package.resolve())
+        ours = ran == self.earlier | {self._kitroll.version} and code.resolve().is_relative_to(
+            self._kitroll.package.resolve()
+        )
         return "" if ours else f"{', '.join(ran) or 'no log'}, from {code}, in the home folder {self.home.name}"
 
     def close(self, *, keep: bool) -> None:
