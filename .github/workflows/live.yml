@@ -34,6 +34,7 @@ jobs:
       - name: The scenarios, with the wheel
         env:
           SCENARIO: ${{ inputs.scenario }}
+          UV_PYTHON_PREFERENCE: only-managed # not Homebrew's Python: new-mac takes Homebrew away
         run: |
           uv build --wheel -o "$RUNNER_TEMP/wheels"
           uv run --locked python tests/live run --kitroll "$RUNNER_TEMP"/wheels/kitroll-*.whl \
