@@ -103,13 +103,17 @@ def run(world: World, results: Results) -> None:
 
 
 def make_terminals_profiles() -> None:
-    """Terminal writes its profiles when it is opened for the first time, which nobody has done on GitHub's Macs. Closed
-    before it is done with that, it starts over at the next one, and drops the profiles that aren't Apple's."""
-    done = {"Window Settings", "HasMigratedDefaults", "DefaultProfilesVersion"}
-    if not done <= read(TERMINAL).keys():
-        subprocess.run(["open", "-a", "Terminal"], check=True)
-        until(lambda: done <= read(TERMINAL).keys())
-        quit_terminal()
+    """Terminal writes its profiles when it is opened for the first time, which nobody has done on GitHub's Macs. When
+    it is opened for the second time, it changes them once more, and says so in the last of these."""
+
+    def has(name: str) -> Callable[[], bool]:
+        return lambda: name in read(TERMINAL)
+
+    for is_written in (has("Window Settings"), has("DefaultProfilesVersion")):
+        if not is_written():
+            subprocess.run(["open", "-a", "Terminal"], check=True)
+            until(is_written)
+            quit_terminal()
 
 
 def check(world: World, results: Results, before: dict[tuple[str, str], Any]) -> None:
