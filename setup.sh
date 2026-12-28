@@ -12,7 +12,7 @@
 set -euo pipefail
 
 # The kitroll that it installs: a commit on main, until there is a release. The tests put their own in this line
-KITROLL="git+https://github.com/seanmccu/kitroll@1b0a5deeff85c80dd5d78cac5667a6c1385c5ca5"
+KITROLL="git+https://github.com/seanmccu/kitroll@ddc95987da58d883f255e1188ef4c6f99d361ca4"
 PYTHON=3.14 # as in .python-version
 OLDEST_MACOS=26 # what CI's Macs have, so the live test runs on it
 HOMEBREW=/opt/homebrew # where it is with Apple silicon
