@@ -19,8 +19,8 @@ RESTART_SECONDS = 30  # how long macOS may take to start a process again
 ONE_MAC = "currentHost "
 SHOTS = "Kitroll Made Up Screenshots"
 SOUND = "Library/Sounds/Kitroll Made Up.aiff"
-# What the image of CI's VM sets on purpose: full keyboard navigation for its own setup, and no screen saver
-IMAGE = {("NSGlobalDomain", "AppleKeyboardUIMode"), ("currentHost com.apple.screensaver", "idleTime")}
+# What the image of CI's VM sets on purpose: less to draw
+IMAGE = {("com.apple.universalaccess", name) for name in ("reduceMotion", "reduceTransparency")}
 # What is chosen while a Mac is set up. It is always saved
 SETUP = {("NSGlobalDomain", "AppleLocale"), ("NSGlobalDomain", "AppleLanguages")}
 SETUP_DATA = f"machines/{MAC}/data/com.apple.HIToolbox/AppleEnabledInputSources.plist"

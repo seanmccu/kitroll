@@ -28,7 +28,7 @@ share a Mac:
 gh workflow run live.yml --ref <branch> -f scenario=<scenario>
 ```
 
-For a trial, or a run with the code turned off, name its scenario: CI has one Mac, which runs one job at a time.
+For a trial, or a run with the code turned off, name its scenario: one takes a few minutes, and all of them much longer.
 
 In a VM of your own, `uv run --locked python tests/live run` tests this checkout's kitroll:
 

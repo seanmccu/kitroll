@@ -44,9 +44,8 @@ scenario is in [live-test](.agents/skills/live-test/SKILL.md).
 CI (`.github/workflows/ci.yml`) runs the same checks on macOS, runs kitroll from its built wheel, and scans
 the whole history for secrets. It runs on every pull request into any branch, on every push to `main`, and weekly on
 `main`. The live test (`.github/workflows/live.yml`) runs only on pull requests into `main`, weekly, and when somebody
-starts it by hand. While this repo is private, its jobs run on the maintainer's machines through
-[runshed](https://github.com/seanmccu/runshed). One job, `kitroll: all checks`, passes only when all the others passed
-or were skipped; it's the check `main` requires. Renovate (`renovate.json`) opens weekly update PRs, grouped, for
+starts it by hand. All jobs run on GitHub's runners. One job, `kitroll: all checks`, passes only when all the others
+passed or were skipped; it's the check `main` requires. Renovate (`renovate.json`) opens weekly update PRs, grouped, for
 versions at least 14 days old.
 
 ## Docs
