@@ -103,10 +103,12 @@ def run(world: World, results: Results) -> None:
 
 
 def make_terminals_profiles() -> None:
-    """Terminal writes its profiles when it is opened for the first time, which nobody has done on GitHub's Macs."""
-    if "Window Settings" not in read(TERMINAL):
+    """Terminal writes its profiles when it is opened for the first time, which nobody has done on GitHub's Macs. Closed
+    before it is done with that, it starts over at the next one, and drops the profiles that aren't Apple's."""
+    done = {"Window Settings", "HasMigratedDefaults", "DefaultProfilesVersion"}
+    if not done <= read(TERMINAL).keys():
         subprocess.run(["open", "-a", "Terminal"], check=True)
-        until(lambda: "Window Settings" in read(TERMINAL))
+        until(lambda: done <= read(TERMINAL).keys())
         quit_terminal()
 
 
