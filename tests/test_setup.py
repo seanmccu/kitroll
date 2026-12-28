@@ -93,22 +93,19 @@ class NewMac:
     def with_full_disk_access(self) -> None:
         self.protected.chmod(0o644)
 
-    def script(self, kitroll: str | None = None) -> str:
-        """The script with this Mac's Homebrew and protected file, and another kitroll to install."""
+    def script(self) -> str:
+        """The script with this Mac's Homebrew and protected file."""
         text = SCRIPT.read_text(encoding="utf-8")
-        assert PINNED
         paths = self.folder / "homebrews-path"
         for name, here in (("HOMEBREW", self.homebrew), ("HOMEBREWS_PATH", paths), ("PROTECTED", self.protected)):
             text, times = re.subn(rf"^{name}=/\S*", f"{name}={here}", text, flags=re.MULTILINE)
             assert times == 1, name
-        return text.replace(PINNED[0], f'KITROLL="{kitroll}"') if kitroll else text
+        return text
 
-    def run(
-        self, *arguments: str, typed: str = "", kitroll: str | None = None, **env: str
-    ) -> subprocess.CompletedProcess[str]:
+    def run(self, *arguments: str, typed: str = "", **env: str) -> subprocess.CompletedProcess[str]:
         """Run it as the README says, with somebody at the terminal. What it called is in self.called()."""
         self.calls.write_text("")
-        command = ["/bin/bash", "-c", self.script(kitroll), "setup", *arguments]
+        command = ["/bin/bash", "-c", self.script(), "setup", *arguments]
         return at_a_terminal(command, typed, env=self.env | env, cwd=self.home)
 
     def called(self) -> list[str]:
@@ -281,14 +278,17 @@ def test_without_a_url_it_only_installs_and_names_the_two_commands(mac: NewMac) 
     assert "kitroll add <repo-url>" in done.stdout and "kitroll restore <repo-url>" in done.stdout
     ran = [line for line in mac.called() if line.startswith("kitroll")]
     assert ran == ["kitroll --version"]
-    assert f"git ls-remote {OWN_REPO}" in mac.called()
+    assert "gh auth login" in done.stdout
 
 
-def test_github_is_only_for_what_comes_from_there(mac: NewMac) -> None:
+@pytest.mark.parametrize(
+    "arguments", [[], ["https://git.example.com/github.com/my-macs.git"], ["git@github.com:you/my-macs.git"]]
+)
+def test_it_signs_in_to_github_only_for_a_settings_repo_there(mac: NewMac, arguments: list[str]) -> None:
     mac.with_full_disk_access()
-    assert mac.run("https://git.example.com/my-macs.git", kitroll="/a/kitroll.whl").returncode == 0
+    assert mac.run(*arguments).returncode == 0
     assert not [line for line in mac.called() if line.startswith(("gh", "git"))]
-    assert "uv tool install --quiet --python 3.14 /a/kitroll.whl" in mac.called()
+    assert INSTALLS_KITROLL[0] in mac.called()  # which is on GitHub, where anyone can read it
 
 
 def test_git_stays_signed_in_when_the_apply_brings_another_gitconfig(mac: NewMac) -> None:
