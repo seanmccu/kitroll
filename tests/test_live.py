@@ -279,6 +279,13 @@ def test_another_mac_has_a_home_folder_of_its_own_and_the_same_settings_repo(wor
     assert (laptop.home / ".kitroll/repo/machines/laptop/kitroll.toml").read_text() == 'files = [".zprofile"]\n'
 
 
+def test_every_mac_shares_the_rust_of_the_one_it_runs_on(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RUSTUP_HOME", raising=False)
+    assert world.another("laptop").env["RUSTUP_HOME"] == str(Path.home() / ".rustup")
+    monkeypatch.setenv("RUSTUP_HOME", "/made-up/rustup")
+    assert world.another("tablet").env["RUSTUP_HOME"] == "/made-up/rustup"
+
+
 def test_the_checks_after_a_scenario_cover_every_mac(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     laptop = world.another("laptop")
     world.kitroll("config")

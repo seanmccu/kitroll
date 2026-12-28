@@ -53,7 +53,8 @@ The run installs what the scenarios need with Homebrew.
 
 A new home folder, and a new settings repo, `world.url`, which git is signed in to. The repo is on the disk, behind a
 small HTTPS server that asks for a sign-in: kitroll takes no repo that is only a folder, and checks that this one is
-private as it does for a user.
+private as it does for a user. Rust's toolchain is the one of the Mac it runs on (`RUSTUP_HOME`): Homebrew asks `cargo`
+what it installed, and in a new home folder that downloads all of Rust.
 
 `world.another(name)` is another Mac with the same settings repo, for a scenario that needs several. It has a home
 folder of its own, so its own config files and its own kitroll. But it is the same VM, so the settings and apps are
