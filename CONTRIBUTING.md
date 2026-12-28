@@ -41,8 +41,8 @@ uv run --locked python tests/live run    # run them, on a Mac in a VM
 ```
 
 It changes the settings and apps of the Mac it runs on, so on one that isn't a VM, `run` stops with an error and changes
-nothing. CI runs it, with a job of its own for `new-mac`, which takes Homebrew away. How to use it and how to add a
-scenario is in [live-test](.agents/skills/live-test/SKILL.md).
+nothing. CI runs it on two Macs that do half each, with a job of its own for `new-mac`, which takes Homebrew away. How
+to use it and how to add a scenario is in [live-test](.agents/skills/live-test/SKILL.md).
 
 CI (`.github/workflows/ci.yml`) runs the same checks on macOS, runs kitroll from its built wheel, and scans
 the whole history for secrets. It runs on every pull request into any branch, on every push to `main`, and weekly on
