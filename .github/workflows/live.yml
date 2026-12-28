@@ -19,7 +19,7 @@ jobs:
   live:
     name: macos
     runs-on: macos-26 # as in ci.yml
-    timeout-minutes: 30
+    timeout-minutes: 45 # all scenarios took 27 on a slow day
     defaults:
       run:
         shell: bash

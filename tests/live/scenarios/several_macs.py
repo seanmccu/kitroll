@@ -7,6 +7,8 @@ Settings and apps belong to the whole Mac, so before it plays another one, it is
 
 import subprocess
 import tomllib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -45,9 +47,16 @@ AFTER_TAKING = replace(CHANGED, path_bar=None)
 
 
 def run(world: World, results: Results) -> None:
+    with put_back(world):
+        check(world, results)
+
+
+@contextmanager
+def put_back(world: World) -> Iterator[None]:
+    """Give this Mac back the settings that it had, and take away the apps, however this ends."""
     before = read(DOCK).get(SIZE), read(FINDER).get(PATH_BAR)
     try:
-        check(world, results)
+        yield
     finally:
         give(world, Setup("", (), *before))
         subprocess.run(["killall", "Dock", "Finder"], capture_output=True)
