@@ -2,9 +2,9 @@
 Its window is closed twice on the way, and the next run goes on from there. One more run does nothing twice, and what it
 says to run then makes the same window find kitroll.
 
-It takes Homebrew, Xcode and Apple's command line tools away first, so no other scenario can share this Mac. CI can't show two
-things. Signing in to GitHub needs a person, and the script leaves it out here, since nothing comes from GitHub. And
-nobody asks for the administrator's password, since this Mac's sudo needs none."""
+It takes Homebrew, Xcode and Apple's command line tools away first, so no other scenario can share this Mac. CI can't
+show two things. Signing in to GitHub needs a person, and the script leaves it out here, since nothing comes from
+GitHub. And nobody asks for the administrator's password, since this Mac's sudo needs none."""
 
 import os
 import re

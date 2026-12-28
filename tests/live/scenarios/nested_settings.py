@@ -83,6 +83,7 @@ OWN_KEY = {"HIDKeyboardModifierMappingSrc": COMMAND_KEY, "HIDKeyboardModifierMap
 
 def run(world: World, results: Results) -> None:
     world.values |= {COMMAND, APP.stem, FOLDER.name}
+    make_terminals_profiles()
     before = {(domain, name): read(domain).get(name) for domain, name in CHANGED}
     was_open = bool(ids("Terminal"))
     try:
@@ -99,6 +100,14 @@ def run(world: World, results: Results) -> None:
         shutil.rmtree(FOLDER, ignore_errors=True)
         if was_open:
             subprocess.run(["open", "-a", "Terminal"])
+
+
+def make_terminals_profiles() -> None:
+    """Terminal writes its profiles when it is opened for the first time, which nobody has done on GitHub's Macs."""
+    if "Window Settings" not in read(TERMINAL):
+        subprocess.run(["open", "-a", "Terminal"], check=True)
+        until(lambda: "Window Settings" in read(TERMINAL))
+        quit_terminal()
 
 
 def check(world: World, results: Results, before: dict[tuple[str, str], Any]) -> None:
