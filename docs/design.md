@@ -1,8 +1,7 @@
 # kitroll design
 
 This is the design kitroll is built to. Issues and pull requests can point at its sections; a change to the design
-changes this file in the same pull request. What is decided but not built yet is in
-[issue 9](https://github.com/seanmccu/kitroll/issues/9), and moves here with the change that builds it.
+changes this file in the same pull request.
 
 ## Macs only
 

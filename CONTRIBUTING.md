@@ -1,10 +1,13 @@
 # Contributing to kitroll
 
-kitroll is being rebuilt, and nothing has been released. What is planned is in the
-[open issues](https://github.com/seanmccu/kitroll/issues).
-
-- **Questions and ideas** are welcome, as an issue.
-- **A change** starts as an issue too, so you don't write something that doesn't fit.
+- **Bug reports and questions** are welcome, as an issue. Say which macOS you have, and paste what the command printed.
+  It names your apps and files and shows values of settings, so take out what you don't want to share.
+- **Attach the log** of a command that failed: its last line says where that is. It has no values of your settings and
+  nothing of what is in your files, but it names them, so look through it first. [cli.md](docs/cli.md#the-log) says what
+  is in it.
+- **Small fixes** are welcome as a pull request right away.
+- **Anything larger** starts as an issue, so you don't write something that doesn't fit. What is planned is in the
+  [open issues](https://github.com/seanmccu/kitroll/issues).
 
 One person maintains this, so an answer can take a while. Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 

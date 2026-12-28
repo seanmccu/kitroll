@@ -71,7 +71,7 @@ def test_every_link_to_this_repo_works(page: Path) -> None:
         (f"{ON_GITHUB}docs/cli.md#no-such-heading", "no such heading"),
         ("#no-such-heading", "no such heading"),
         (f"{ON_GITHUB}docs/cli.md#exit-codes", None),
-        ("#set-up-a-new-mac", None),
+        ("#your-first-mac", None),
         ("https://example.com/no-such-page", None),
     ],
 )

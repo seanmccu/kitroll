@@ -2,13 +2,9 @@
 
 **Save how your Mac is set up, and set up another one from it.**
 
-> **kitroll is being rebuilt, and nothing has been released.** This page says what it will be. So far it saves
-> apps and their settings, config files and the most common macOS settings. The plan and its order are in
-> [0.1.0: set up a clean Mac in 20 minutes](https://github.com/seanmccu/kitroll/issues/9).
-
 A new Mac takes hours to set up: the apps, the settings in every pane, each app's own settings, the config files.
-kitroll will save all of that in a private git repo of your own, and set up another Mac from it. The goal for 0.1.0 is a
-clean Mac in 20 minutes, not counting large downloads.
+kitroll saves all of that in a private git repo of your own, and sets up another Mac from it. In a test with 9 apps, a
+clean Mac took about 6 minutes, not counting the time it waited for answers.
 
 - **Apps and command-line tools,** installed again by Homebrew.
 - **macOS settings,** such as the Dock and its apps, Finder, keyboard shortcuts and the trackpad, without picking them
@@ -26,46 +22,60 @@ you choose it.
 
 **What it's not for:** Windows and Linux, documents and photos, and passwords, licenses or any other secret.
 
-## Set up a new Mac
+[Getting started](#getting-started) · [Commands](#commands) · [What it doesn't save](#what-it-doesnt-save) ·
+[Docs](#docs)
 
-One command in Terminal, for a Mac that your settings repo has: it was wiped, or takes the place of an old one.
+## Getting started
+
+You make one private git repo for your settings. Then you add your first Mac to it, and set up others from it.
+
+### Your first Mac
+
+1. **Make a private git repo,** empty, such as `my-macs` on GitHub. kitroll refuses one that anyone can read.
+2. **Install kitroll and what it needs,** with one command in Terminal:
+
+   ```
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/seanmccu/kitroll/main/setup.sh)"
+   ```
+
+   That is [Homebrew](https://brew.sh) with git, `gh`, `mas`, `uv`, and
+   [gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save. What is there already
+   stays as it is. If it ends with a line to run first, run that.
+3. **Sign git in to where your repo is.** For GitHub, `gh auth login --git-protocol https --web` does it.
+4. **Add this Mac to the repo:**
+
+   ```
+   kitroll add https://github.com/you/my-macs.git
+   ```
+
+   It asks what this Mac is called, and opens a list of what is on it in your editor. Delete the lines of what it
+   shouldn't save. After a yes, the rest goes to a folder for this Mac in the repo.
+5. **Name the config files you want to keep** in `~/.kitroll/repo/machines/<name>/kitroll.toml`, such as
+   `files = [".zprofile", ".gitconfig"]`, and run `kitroll save`.
+
+### A new Mac, or one that was wiped
+
+One command in Terminal restores the Mac that your settings repo calls `desktop`:
 
 ```
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/seanmccu/kitroll/main/setup.sh)" setup https://github.com/you/my-macs.git --name desktop
 ```
 
-It installs Homebrew, git, kitroll and what that needs, signs in to GitHub, and restores the Mac called `desktop`. It
-asks before it changes your setup. If it stops, run it again: it goes on from there.
-[docs/new-mac.md](https://github.com/seanmccu/kitroll/blob/main/docs/new-mac.md) says what each step does, what differs
-over SSH, and what to run while this repo is private.
+It installs the same as on your first Mac, signs in to GitHub if your repo is there, and runs `kitroll restore`. That
+lists what the Mac called `desktop` has, and brings it to this one after a yes. Then it goes through what is left to
+you. If it stops, run it again: it goes on from there.
+[docs/new-mac.md](https://github.com/seanmccu/kitroll/blob/main/docs/new-mac.md) says what each step does, and what
+differs over SSH.
 
-## Start
+### One more Mac beside the first
 
-**Your first Mac** needs a private git repo of your own, which can be empty, and what kitroll needs. The command above
-installs that if you leave out what comes after `setup`. By hand, it is [Homebrew](https://brew.sh), git, signed in to
-where your repos are, and [gitleaks](https://github.com/gitleaks/gitleaks), which looks for secrets before every save.
+Set it up as your first Mac, with a name of its own, and take over from the other one what you choose, with
+`kitroll compare`. [docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an
+example.
 
-**Add this Mac to the settings repo as a new one:**
+## Commands
 
-```
-kitroll add https://github.com/you/my-macs.git
-```
-
-It asks what this Mac is called, and opens a list of what is on it in your editor. Delete the lines of what it shouldn't
-save. After a yes, the rest goes to a folder for this Mac in the repo. List the config files you want to keep in
-`~/.kitroll/repo/machines/<name>/kitroll.toml`, such as `files = [".zprofile", ".gitconfig"]`.
-
-**Restore a Mac from the repo,** after it was wiped, or on a new one in its place:
-
-```
-kitroll restore https://github.com/you/my-macs.git --name desktop
-```
-
-It takes over that Mac's name and folder, lists what that has, and brings it to this Mac after a yes. Then it goes
-through what is left to you. For a new Mac that is only much like another one, add it and take over what you choose.
-[docs/several-macs.md](https://github.com/seanmccu/kitroll/blob/main/docs/several-macs.md) has an example.
-
-From then on:
+Once a Mac is set up:
 
 | Command | What it does |
 |---|---|
