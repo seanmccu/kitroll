@@ -1,7 +1,7 @@
 [project]
 name = "kitroll"
-# The maintainer picks each version. 0.0.0 until the first release, 0.1.0
-version = "0.0.0"
+# The maintainer picks each version
+version = "0.1.0"
 description = "Save how a Mac is set up in a private git repo of your own, and set up another Mac from it"
 readme = "README.md"
 license = "MIT"

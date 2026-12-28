@@ -59,12 +59,16 @@ checks the links to this repo, and that `docs/cli.md` has the commands, options 
 
 ## Releases
 
-There is none yet. `.github/workflows/release.yml` only holds the name on PyPI: run by hand, it publishes a 0.0.0 with
-nothing in it but the name and description. It uses trusted publishing, so no token is stored anywhere, and runs in the
-`pypi` environment. Releases from a `v*` tag come with 0.1.0.
+`.github/workflows/release.yml` publishes to PyPI through trusted publishing, so no token is stored anywhere. Each
+file carries a [PEP 740](https://peps.python.org/pep-0740/) attestation saying which repo, workflow and tag built it,
+which PyPI shows and anyone can verify.
 
-Until then, `setup.sh` installs kitroll at a commit on `main`, in its line `KITROLL=`. A change that a new Mac needs is
-only there once that line names a commit that has it, in a pull request after it.
+To release, push a tag `vX.Y.Z` matching the version in `pyproject.toml`, on a commit that is on `main` and passed CI
+there. The workflow refuses any other. Only the repo's admins can push `v*` tags. The workflow runs in the `pypi`
+environment, which only runs from `main` and `v*` tags.
+
+`setup.sh` installs the newest release. So a change to it that needs a change in kitroll goes to `main` only once the
+release that has it is out.
 
 ## Layout
 
@@ -95,6 +99,6 @@ only there once that line names a commit that has it, in a pull request after it
 | `LICENSE` | MIT |
 | `.github/workflows/ci.yml` | CI |
 | `.github/workflows/live.yml` | the live test, which CI calls and which can be started by hand |
-| `.github/workflows/release.yml` | holds the name on PyPI |
+| `.github/workflows/release.yml` | releases to PyPI |
 | `.github/CODEOWNERS` | who approves changes |
 | `renovate.json` | dependency updates |
