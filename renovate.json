@@ -1,12 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Dependency update PRs: one weekly run, each version at least 14 days old, grouped by what moves together, GitHub Actions pinned by commit. The rules are all in this file, since a public repo can't use a preset from a private one.",
+  "description": "Dependency update PRs: one weekly run, on Mondays (all day, since Renovate's service may run a repo only once a day, at any hour), each version at least 14 days old, grouped by what moves together, GitHub Actions pinned by commit. The rules are all in this file, since a public repo can't use a preset from a private one.",
   "extends": [
     "config:recommended",
-    "schedule:weekly",
     "helpers:pinGitHubActionDigests"
   ],
   "timezone": "America/Chicago",
+  "schedule": [
+    "* * * * 1"
+  ],
   "minimumReleaseAge": "14 days",
   "internalChecksFilter": "strict",
   "prHourlyLimit": 0,
@@ -33,7 +35,10 @@
     ]
   },
   "lockFileMaintenance": {
-    "enabled": true
+    "enabled": true,
+    "schedule": [
+      "* * * * 1"
+    ]
   },
   "packageRules": [
     {
